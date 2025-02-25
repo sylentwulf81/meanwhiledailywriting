@@ -67,7 +67,7 @@ struct AboutInspirationView: View {
                 Divider()
                 
                 VStack() {
-                    Text("_Meanwhile... is not associated with David Lynch, The David Lynch Foundation, or any related entities. References to such do not imply affiliation or endorsement of this product._")
+                    Text("_Meanwhile... is not directly or indirectly associated with David Lynch, The David Lynch Foundation, or any related entities. References to such do not imply affiliation or endorsement of this product._")
                 }
                 .foregroundColor(.secondary)
                 

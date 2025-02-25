@@ -1,27 +1,31 @@
-//
-//  SettingsView.swift
-//  meanwhile
-//
-//  Created by Damien Lavizzo on 2/25/25.
-//
-
 import SwiftUI
 import UIKit
 
 struct SettingsView: View {
-    // Add the environment object for theme management
+    // add the environment object for theme management
+    // must be passed to each View that needs styling
+    
     @EnvironmentObject var themeManager: ThemeManager
+    @StateObject private var viewModel = WritingViewModel()
     
     @AppStorage("minimumWordCountEnabled") var isMinimumWordCountEnabled = false
     @AppStorage("minimumWordCountValue") var minimumWordCountValue: Int = 100
     
+    // sets states for user actions / decisions
     @State private var darkModeEnabled = false;
     @State private var useSystemDefaultsEnabled = false;
     @State private var developerSettingsEnabled = false;
     @State private var developerMenuDisplay = false;
     @State private var showDeveloperModeAlert = false;
     
-    // Initialize daily word count
+    // sets states for developer actions
+    @State private var showAdvanceDateAlert = false
+    @State private var showResetDateAlert = false
+    @State private var showResetDataAlert = false
+    @State private var showMinimumWordCountInfo = false
+    @State private var dateAdvanceMessage = ""
+    
+    // initializes daily word count
     @State private var selectedWordCountOption: Int = UserDefaults.standard.integer(forKey: "dailyWordCountOption") == 0 ? 1 : UserDefaults.standard.integer(forKey: "dailyWordCountOption")
     
     var darkModeImage: String {
@@ -58,7 +62,6 @@ struct SettingsView: View {
             
             
             Section(header: Text("Writing Settings")) {
-                // Will allow the user to select / edit their daily word count
                 Picker(selection: $selectedWordCountOption, label: Text("Daily Word Count")) {
                     Text("100").tag(1)
                     Text("250").tag(2)
@@ -73,16 +76,26 @@ struct SettingsView: View {
                 }
                 Toggle("Enable Minimum Word Count", isOn: $isMinimumWordCountEnabled)
                 if (isMinimumWordCountEnabled) {
-                    HStack(spacing: 0) {
-                        Text("Minumum Word Count: \(minimumWordCountValue)").frame(maxWidth: .infinity, alignment: .leading)
-                        Image(systemName: "info.circle").frame(maxWidth: .infinity, alignment: .trailing)
+                    HStack {
+                        Text("Minimum Word Count: \(minimumWordCountValue)")
+                        Spacer()
+                        Button(action: {
+                            showMinimumWordCountInfo = true
+                        }) {
+                            Image(systemName: "info.circle")
+                                .foregroundColor(.blue)
+                        }
                     }
- 
+                    .alert("Minimum Word Count", isPresented: $showMinimumWordCountInfo) {
+                        Button("OK", role: .cancel) {}
+                    } message: {
+                        Text("The minimum word count feature ensures you write at least this many words before completing your daily entry. This can be helpful to establish a baseline writing habit.")
+                    }
                 }
 
             }
             
-            // Developer settings section
+            // developer settings section
             Section(header: Text("Developer Settings"), footer: Text("These settings should only be used for debugging and testing while the app is in Alpha. Do not use in production. Some debugging settings may cause the app to crash or cause system instability.")) {
                 Toggle("Enable Developer Settings", isOn: $developerSettingsEnabled)
                     .onChange(of: developerSettingsEnabled) { oldValue, newValue in
@@ -97,11 +110,59 @@ struct SettingsView: View {
             
             if developerSettingsEnabled {
                 Section(header: Text("System Developer Settings")) {
-                    Text("Advance Date")
-                    Text("Reset Date to Today")
-                    Text("Reset All User Data")
-                    Text("Break Word Count Limit")
+                    Button(action: {
+                        advanceDate()
+                    }) {
+                        HStack {
+                            Text("Advance Date")
+                            Spacer()
+                            Image(systemName: "calendar.badge.plus")
+                        }
+                    }
+                    .alert("Date Advanced", isPresented: $showAdvanceDateAlert) {
+                        Button("OK", role: .cancel) {}
+                    } message: {
+                        Text(dateAdvanceMessage)
+                    }
+                    
+                    Button(action: {
+                        showResetDateAlert = true
+                    }) {
+                        HStack {
+                            Text("Today")
+                            Spacer()
+                            Image(systemName: "calendar")
+                        }
+                    }
+                    .alert("Reset Date", isPresented: $showResetDateAlert) {
+                        Button("Cancel", role: .cancel) {}
+                        Button("Reset", role: .destructive) {
+                            resetDateToToday()
+                        }
+                    } message: { // verbose warning
+                        Text("Are you sure you want to reset the date to today? This will reset any date modifications made for testing.")
+                    }
+                    
+                    Button(action: {
+                        showResetDataAlert = true
+                    }) {
+                        HStack {
+                            Text("Reset App Data")
+                            Spacer()
+                            Image(systemName: "trash")
+                                .foregroundColor(.red)
+                        }
+                    }
+                    .alert("Reset All Data", isPresented: $showResetDataAlert) {
+                        Button("Cancel", role: .cancel) {}
+                        Button("Reset Everything", role: .destructive) {
+                            resetAllUserData()
+                        }
+                    } message: { // verbose warning
+                        Text("⚠️ WARNING: This will delete ALL app data including entries and settings. This action cannot be undone.")
+                    }
                 }
+                
                 Section(header: Text("Display Developer Settings")) {
                     Button("Force Light Mode") {
                         themeManager.setTheme(.light)
@@ -119,9 +180,80 @@ struct SettingsView: View {
         }
         .navigationTitle("Settings")
     }
+    
+    /* ----- begin developer functions ----- */
+    
+    
+    private func advanceDate() {
+        // get the current override date or use the current date
+        let currentDate = UserDefaults.standard.object(forKey: "debugDateOverride") as? Date ?? Date()
+        
+        // push date ahead by one day
+        // fixes erroneous "tomorrow" date handling
+        let calendar = Calendar.current
+        if let advancedDate = calendar.date(byAdding: .day, value: 1, to: currentDate) {
+            // store new date
+            UserDefaults.standard.set(advancedDate, forKey: "debugDateOverride")
+            
+            let dateFormatter = DateFormatter()
+            dateFormatter.dateStyle = .full
+            
+            let oldDateString = dateFormatter.string(from: currentDate)
+            let newDateString = dateFormatter.string(from: advancedDate)
+            
+            // set feedback message
+            dateAdvanceMessage = "Date advanced from \(oldDateString) to \(newDateString)"
+            showAdvanceDateAlert = true
+            
+            // notify the app that the date has changed
+            NotificationCenter.default.post(name: Notification.Name("DebugDateChanged"), object: nil)
+        }
+    }
+    
+    private func resetDateToToday() {
+
+        UserDefaults.standard.removeObject(forKey: "debugDateOverride")
+        
+        // notify the app that data has been changed
+        NotificationCenter.default.post(name: Notification.Name("DebugDateChanged"), object: nil)
+    }
+    
+    private func resetAllUserData() {
+        // clear all entries from UserDefaults for WriteEntry testing
+        UserDefaults.standard.removeObject(forKey: "savedEntries")
+        
+        // reset user preferences while preserving superuser settings
+        let developerMode = UserDefaults.standard.bool(forKey: "developerSettingsEnabled")
+        
+        // return domain name
+        let domainName = Bundle.main.bundleIdentifier!
+        
+        // removes all user defaults
+        UserDefaults.standard.removePersistentDomain(forName: domainName)
+        
+        // if we were in developer mode, return to it after reset
+        if developerMode {
+            UserDefaults.standard.set(true, forKey: "developerSettingsEnabled")
+        }
+        
+        // stored-in-memory handling
+        viewModel.entries = []
+        
+        // reset all date overrides and set date to today
+        UserDefaults.standard.removeObject(forKey: "debugDateOverride")
+        
+        // set writing settings to defaults
+        UserDefaults.standard.set(1, forKey: "dailyWordCountOption")
+        UserDefaults.standard.set(100, forKey: "dailyWordCount")
+        UserDefaults.standard.set(false, forKey: "minimumWordCountEnabled")
+        UserDefaults.standard.set(100, forKey: "minimumWordCountValue")
+        
+        // verbose notification that data has been reset
+        NotificationCenter.default.post(name: Notification.Name("AppDataReset"), object: nil)
+    }
 }
 
-// For preview only
+// preview settings (mode settings currently broken in xcode)
 #Preview {
     NavigationStack {
         SettingsView()
