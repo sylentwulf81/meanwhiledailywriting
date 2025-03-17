@@ -6,43 +6,166 @@
 //
 
 import SwiftUI
+import UserNotifications
+import CloudKit
+
 /*
  Apple "strongly recommends" (read: requires) Apps to explicitly prompt the user for notification
  permissions before allowing notifications. Apple guidelines also suggest allowing the user to toggle
  notifications at the app level along with the built-in, system-level toggles.
  */
 
+class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil) -> Bool {
+        // Request notification permissions
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+    
+    // Handle notification when app is in foreground
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .sound])
+    }
+    
+    // Handle notification response
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
+        NotificationManager.shared.clearBadgeCount()
+        completionHandler()
+    }
+}
 
 @main
 struct meanwhileApp: App {
-    
-    @StateObject private var themeManager = ThemeManager()
-    
-    init() {
-        if let storedDate = UserDefaults.standard.object(forKey: "todaysPromptDate") as? Date {
-            // if we have a date stored, proceed
-            if !Calendar.current.isDateInToday(storedDate) {
-                // if its a new day, generate new prompt and date
-                UserDefaults.standard.set(promptArray.randomElement() ?? "Placeholder", forKey: "todaysPrompt")
-                UserDefaults.standard.set(Date(), forKey: "todaysPromptDate")
-            }
-            // if prompt date is today, no generation
-        } else {
-            // if there is no value in UserDefaults, assume onboarding
-            UserDefaults.standard.set(promptArray.randomElement() ?? "Placeholder", forKey: "todaysPrompt")
-            UserDefaults.standard.set(Date(), forKey: "todaysPromptDate")
-        }
-        
-    }
+    @StateObject private var themeManager = ThemeManager.shared
+    @StateObject private var languageManager = LanguageManager.shared
+    @AppStorage("reminderEnabled") private var reminderEnabled = false
+    @AppStorage("reminderTime") private var reminderTimeString = "19:00"
+    @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+    @Environment(\.scenePhase) var scenePhase
+    @State private var uiRefreshID = UUID()
     
     var body: some Scene {
-        
         WindowGroup {
             ContentView()
+                .id(uiRefreshID) // This forces a full UI refresh when ID changes
                 .environmentObject(themeManager)
+                .environmentObject(languageManager)
                 .preferredColorScheme(themeManager.colorScheme)
+                .onAppear {
+                    setupApp()
+                }
+                .onChange(of: scenePhase) { oldPhase, newPhase in
+                    guard newPhase == .active else { return }
+                    
+                    if remindersNeedUpdate() {
+                        setupNotifications()
+                    }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: Notification.Name("AppNeedsFullRefresh"))) { _ in
+                    // Force full UI refresh by changing the ID
+                    uiRefreshID = UUID()
+                }
         }
     }
     
+    init() {
+        // No async work in init
+        setupTheme()
+    }
+    
+    private func setupTheme() {
+        // Any non-async setup work can go here
+    }
+    
+    private func setupApp() {
+        Task {
+            await setupPrompts()
+        }
+        
+        // Setup notifications if enabled
+        setupNotifications()
+        
+        // Check for milestones asynchronously with progressive loading
+        Task {
+            // First clear any existing cache
+            WritingMilestone.clearAchievementCache()
+            
+            // Sync achievements from CloudKit in background
+            Task.detached(priority: .background) {
+                await AchievementsManager.shared.syncWithCloud()
+                
+                // After cloud sync completes, check milestones in background
+                await MainActor.run {
+                    // Check for any milestones that should be awarded
+                    AchievementsManager.shared.checkAllMilestones()
+                }
+            }
+        }
+    }
+    
+    private func setupPrompts() async {
+        // Load prompts from API or generate locally
+        // Since PromptManager will handle this on demand, no need to pre-load
+        // The getPrompt method will be called when needed
+    }
+    
+    // Function to determine if reminders need to be re-registered
+    private func remindersNeedUpdate() -> Bool {
+        let lastUpdateDate = UserDefaults.standard.object(forKey: "lastNotificationUpdate") as? Date
+        
+        // If never updated or changed settings, update
+        if lastUpdateDate == nil || reminderEnabled {
+            return true
+        }
+        
+        // Re-register if more than 1 day has passed
+        let calendar = Calendar.current
+        guard let lastUpdate = lastUpdateDate,
+              let daysSinceUpdate = calendar.dateComponents([.day], from: lastUpdate, to: Date()).day else {
+            return true
+        }
+        
+        return daysSinceUpdate > 0
+    }
+    
+    // Setup daily reminder notifications
+    private func setupNotifications() {
+        // Clear existing notifications
+        UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+        
+        guard reminderEnabled else { return }
+        
+        // Parse reminder time
+        let components = reminderTimeString.split(separator: ":")
+        guard components.count == 2,
+              let hour = Int(components[0]),
+              let minute = Int(components[1]) else {
+            return
+        }
+        
+        // Create notification content
+        let content = UNMutableNotificationContent()
+        content.title = "Writing Reminder"
+        content.body = "It's time for your daily writing session!"
+        content.sound = .default
+        
+        // Schedule notification at selected time
+        var dateComponents = DateComponents()
+        dateComponents.hour = hour
+        dateComponents.minute = minute
+        
+        let trigger = UNCalendarNotificationTrigger(dateMatching: dateComponents, repeats: true)
+        let request = UNNotificationRequest(identifier: "dailyWritingReminder", content: content, trigger: trigger)
+        
+        // Add notification to center
+        UNUserNotificationCenter.current().add(request) { error in
+            if let error = error {
+                print("Error scheduling notification: \(error.localizedDescription)")
+            } else {
+                // Save update timestamp
+                UserDefaults.standard.set(Date(), forKey: "lastNotificationUpdate")
+            }
+        }
+    }
 }
 

@@ -1,0 +1,404 @@
+import SwiftUI
+
+// MARK: - Main Writing View
+struct WritingView: View {
+    @ObservedObject var viewModel: WritingViewModel
+    @EnvironmentObject var themeManager: ThemeManager
+    @Environment(\.dismiss) var dismiss
+
+    @State private var content: String = ""
+    @State private var prompt: String = ""
+    @State private var showingConfirmation: Bool = false
+    @State private var showingCancelConfirmation: Bool = false
+    @State private var wordCount: Int = 0
+    @State private var sessionStartTime: Date = Date()
+
+    // Cached theme-related colors
+    @State private var textEditorBackground: Color = .clear
+    @State private var promptBackground: Color = .clear
+    @State private var tagBackgroundColor: Color = .clear
+    @State private var tagTextColor: Color = .clear
+
+    // Storage keys
+    private let draftContentKey = "draftWritingContent"
+    private let draftPromptKey = "draftWritingPrompt"
+
+    // App storage
+    @AppStorage("writingMode") private var writingMode: WritingEntry.WritingMode = .dailyHabit
+    @AppStorage("minimumWordCountValue") private var minimumWordCountValue = 100
+
+    // For editing
+    var editingEntry: WritingEntry?
+
+    init(viewModel: WritingViewModel, editingEntry: WritingEntry? = nil) {
+        self.viewModel = viewModel
+        self.editingEntry = editingEntry
+    }
+
+    var body: some View {
+        NavigationView {
+            ZStack {
+                // Background
+                themeManager.currentTheme.background
+                    .ignoresSafeArea()
+
+                // Main content
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 16) {
+                        PromptSectionView(
+                            prompt: prompt,
+                            backgroundColor: promptBackground,
+                            textColor: themeManager.currentTheme.text,
+                            subtitleColor: themeManager.currentTheme.subtitle
+                        )
+                        
+                        WritingTextEditorView(
+                            content: $content,
+                            backgroundColor: textEditorBackground,
+                            textColor: themeManager.currentTheme.text,
+                            subtitleColor: themeManager.currentTheme.subtitle,
+                            isStorytellerMode: writingMode == .storyteller
+                        )
+                        
+                        DateAndModeTagView(
+                            isEditing: editingEntry != nil,
+                            writingMode: writingMode,
+                            tagBackgroundColor: tagBackgroundColor,
+                            tagTextColor: tagTextColor,
+                            subtitleColor: themeManager.currentTheme.subtitle
+                        )
+                        
+                        WordCountView(
+                            wordCount: wordCount,
+                            writingMode: writingMode,
+                            minimumWordCount: minimumWordCountValue,
+                            isBelowMinimum: isBelowMinimumWordCount,
+                            isAboveMaximum: isAboveMaximumWordCount,
+                            textColor: themeManager.currentTheme.text,
+                            subtitleColor: themeManager.currentTheme.subtitle
+                        )
+                    }
+                    .padding()
+                }
+                
+                // Micro Celebration overlay
+                VStack {
+                    Spacer()
+                    MicroCelebration(wordCount: wordCount)
+                        .padding(.bottom, 100)
+                }
+            }
+            .navigationTitle(navigationTitle)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    saveButton
+                }
+                ToolbarItem(placement: .navigationBarLeading) {
+                    cancelButton
+                }
+            }
+        }
+        .alert(editingEntry != nil ? "Confirm Update" : "Confirm Save", isPresented: $showingConfirmation) {
+            Button("Cancel", role: .cancel) { }
+            Button(editingEntry != nil ? "Update" : "Save", role: .none) {
+                if let entry = editingEntry {
+                    // Use Task to wrap the async call
+                    Task {
+                        _ = await viewModel.updateEntry(entry: entry, newContent: content)
+                    }
+                } else {
+                    // Use Task to wrap the async call
+                    Task {
+                        // Record writing session for insights
+                        let sessionDuration = Date().timeIntervalSince(sessionStartTime)
+                        WritingInsightsManager.shared.recordSession(wordCount: wordCount, duration: sessionDuration)
+                        
+                        _ = await viewModel.saveEntry(prompt: prompt, content: content)
+                    }
+                }
+                clearDraftAndDismiss()
+            }
+        } message: {
+            saveConfirmationMessage
+        }
+        .alert("Discard Writing?", isPresented: $showingCancelConfirmation) {
+            Button("Keep Writing", role: .cancel) { }
+            Button("Discard", role: .destructive) {
+                clearDraftAndDismiss()
+            }
+        } message: {
+            Text("Are you sure you want to discard your writing? Your progress will be lost.")
+        }
+        .preferredColorScheme(themeManager.currentTheme.preferredColorScheme)
+        .onAppear {
+            updateThemeColors()
+            loadInitialData()
+            sessionStartTime = Date()
+        }
+        .onChange(of: content) { oldContent, newContent in
+            let components = newContent.components(separatedBy: .whitespacesAndNewlines)
+            wordCount = components.filter { !$0.isEmpty }.count
+            saveDraftContent()
+        }
+        .onChange(of: writingMode) { _, newContent in
+            updateThemeColors()
+        }
+        .interactiveDismissDisabled(content.trimmingCharacters(in: .whitespacesAndNewlines).count > 1)
+    }
+    
+    // MARK: - Extracted Views
+    
+    private var saveButton: some View {
+        Button(editingEntry != nil ? "Update" : "Save") {
+            showSaveConfirmation()
+        }
+        .foregroundColor(themeManager.currentTheme.accent)
+        .disabled(
+            wordCount == 0 ||
+            isBelowMinimumWordCount ||
+            isAboveMaximumWordCount
+        )
+    }
+    
+    private var cancelButton: some View {
+        Button("Cancel") {
+            if content.trimmingCharacters(in: .whitespacesAndNewlines).count > 1 {
+                showingCancelConfirmation = true
+            } else {
+                clearDraftAndDismiss()
+            }
+        }
+        .foregroundColor(themeManager.currentTheme.accent)
+    }
+    
+    private var saveConfirmationMessage: some View {
+        Group {
+            if editingEntry != nil {
+                Text("Do you want to update this story?")
+            } else if writingMode == .dailyHabit {
+                Text("Once you save this entry, you won't be able to edit it. Are you sure you want to continue?")
+            } else {
+                Text("You can edit this story later if needed. Save now?")
+            }
+        }
+    }
+
+    // MARK: - Helper Properties & Methods
+
+    private var isBelowMinimumWordCount: Bool {
+        writingMode == .dailyHabit && wordCount < minimumWordCountValue
+    }
+
+    private var isAboveMaximumWordCount: Bool {
+        writingMode == .storyteller && wordCount > 1000
+    }
+
+    private var navigationTitle: String {
+        if editingEntry != nil {
+            return "Edit Story"
+        } else {
+            return writingMode == .dailyHabit ? "Today's Writing" : "New Story"
+        }
+    }
+
+    private func updateThemeColors() {
+        textEditorBackground = themeManager.currentTheme.callout.opacity(0.3)
+        promptBackground = themeManager.currentTheme.callout.opacity(0.5)
+        tagBackgroundColor = writingMode == .dailyHabit ? themeManager.currentTheme.accent.opacity(0.2) : Color.orange.opacity(0.2)
+        tagTextColor = writingMode == .dailyHabit ? themeManager.currentTheme.accent : .orange
+    }
+
+    private func loadInitialData() {
+        if let entry = editingEntry {
+            content = entry.content
+            prompt = entry.prompt
+            writingMode = entry.writingMode
+        } else {
+            // Load draft content synchronously
+            if let savedContent = UserDefaults.standard.string(forKey: draftContentKey),
+               !savedContent.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                content = savedContent
+            }
+            if let savedPrompt = UserDefaults.standard.string(forKey: draftPromptKey) {
+                prompt = savedPrompt
+            }
+            
+            // Set the prompt based on the selected genre
+            prompt = viewModel.getPromptForGenre(viewModel.selectedGenre)
+        }
+    }
+
+    private func showSaveConfirmation() {
+        showingConfirmation = true
+    }
+
+    private func saveDraftContent() {
+        if editingEntry == nil {
+            UserDefaults.standard.set(content, forKey: draftContentKey)
+            UserDefaults.standard.set(prompt, forKey: draftPromptKey)
+        }
+    }
+
+    private func clearDraftAndDismiss() {
+        UserDefaults.standard.removeObject(forKey: draftContentKey)
+        UserDefaults.standard.removeObject(forKey: draftPromptKey)
+        dismiss()
+    }
+}
+
+// MARK: - Component Views
+
+struct PromptSectionView: View {
+    let prompt: String
+    let backgroundColor: Color
+    let textColor: Color
+    let subtitleColor: Color
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Prompt")
+                .font(.headline)
+                .foregroundColor(subtitleColor)
+
+            Text(prompt)
+                .font(.body)
+                .foregroundColor(textColor)
+                .padding()
+                .background {
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(backgroundColor)
+                }
+        }
+    }
+}
+
+struct WritingTextEditorView: View {
+    @Binding var content: String
+    let backgroundColor: Color
+    let textColor: Color
+    let subtitleColor: Color
+    let isStorytellerMode: Bool
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(isStorytellerMode ? "Your Story" : "Your Writing")
+                .font(.headline)
+                .foregroundColor(subtitleColor)
+
+            OptimizedTextEditor(text: $content)
+                .foregroundColor(textColor)
+                .frame(minHeight: 200)
+                .padding(8)
+                .background(backgroundColor)
+                .cornerRadius(8)
+        }
+    }
+}
+
+struct DateAndModeTagView: View {
+    let isEditing: Bool
+    let writingMode: WritingEntry.WritingMode
+    let tagBackgroundColor: Color
+    let tagTextColor: Color
+    let subtitleColor: Color
+    
+    var body: some View {
+        HStack {
+            Text(isEditing ? "Editing Entry" : Date().formatted(date: .long, time: .omitted))
+                .font(.subheadline)
+                .foregroundColor(subtitleColor)
+
+            Spacer()
+
+            // Writing mode tag
+            Text(writingMode.displayName)
+                .font(.caption)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(tagBackgroundColor)
+                .foregroundColor(tagTextColor)
+                .cornerRadius(4)
+        }
+    }
+}
+
+struct WordCountView: View {
+    let wordCount: Int
+    let writingMode: WritingEntry.WritingMode
+    let minimumWordCount: Int
+    let isBelowMinimum: Bool
+    let isAboveMaximum: Bool
+    let textColor: Color
+    let subtitleColor: Color
+    
+    var body: some View {
+        HStack {
+            Text("Word count:")
+                .foregroundColor(subtitleColor)
+
+            Text("\(wordCount)")
+                .foregroundColor(
+                    isBelowMinimum || isAboveMaximum ?
+                        .red : textColor
+                )
+
+            if writingMode == .dailyHabit {
+                // Show minimum for Daily Habit mode
+                Text("(min: \(minimumWordCount))")
+                    .foregroundColor(isBelowMinimum ? .red : subtitleColor)
+                    .font(.caption)
+            } else {
+                // Show maximum for Storyteller mode
+                Text("/ 1000 max")
+                    .foregroundColor(isAboveMaximum ? .red : subtitleColor)
+                    .font(.caption)
+            }
+        }
+        .font(.caption)
+    }
+}
+
+// MARK: - Optimized TextEditor
+
+struct OptimizedTextEditor: UIViewRepresentable {
+    @Binding var text: String
+
+    func makeUIView(context: Context) -> UITextView {
+        let textView = UITextView()
+        textView.font = UIFont.preferredFont(forTextStyle: .body)
+        textView.backgroundColor = .clear
+        textView.delegate = context.coordinator
+        return textView
+    }
+
+    func updateUIView(_ uiView: UITextView, context: Context) {
+        // Only update if text has changed to avoid cursor jumping
+        if uiView.text != text {
+            uiView.text = text
+        }
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(self)
+    }
+
+    class Coordinator: NSObject, UITextViewDelegate {
+        var parent: OptimizedTextEditor
+
+        init(_ parent: OptimizedTextEditor) {
+            self.parent = parent
+        }
+
+        func textViewDidChange(_ textView: UITextView) {
+            parent.text = textView.text
+        }
+    }
+}
+
+// MARK: - Preview
+
+#Preview {
+    WritingView(viewModel: WritingViewModel())
+        .environmentObject(ThemeManager())
+}
