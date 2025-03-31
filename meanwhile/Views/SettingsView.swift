@@ -10,8 +10,7 @@ struct SettingsView: View {
     @AppStorage("minimumWordCountValue") var minimumWordCountValue: Int = 100
     @AppStorage("developerSettingsEnabled") var developerSettingsEnabled = false
     @AppStorage("useCloudStorage") private var useCloudStorage = true
-    @AppStorage("isPreviewMode") private var isPreviewMode: Bool = false
-    @AppStorage("isPreviewModeEnabled") private var isPreviewModeEnabled: Bool = false
+    // Preview mode removed
     @AppStorage("reminderEnabled") private var reminderEnabled = false
     @AppStorage("reminderTime") private var reminderTimeString = "19:00" // Default to 7:00 PM
     
@@ -26,7 +25,7 @@ struct SettingsView: View {
     @State private var showRestoreError = false
     @State private var showBackupSuccess = false
     @State private var showBackupError = false
-    @State private var showPreviewModeAlert = false
+
     @State private var restoreErrorMessage = ""
     @State private var backupErrorMessage = ""
     @State private var backupSuccessMessage = ""
@@ -40,8 +39,43 @@ struct SettingsView: View {
     
     var body: some View {
         Form {
-            // Writing section
-            WritingSectionView(viewModel: viewModel)
+            // Writing Mode section
+            Section {
+                HStack {
+                    Text("Writing Mode")
+                        .foregroundColor(themeManager.currentTheme.text)
+                    Spacer()
+                    Button(action: {
+                        showWritingModeInfo = true
+                    }) {
+                        Image(systemName: "info.circle")
+                            .foregroundColor(themeManager.currentTheme.accent)
+                    }
+                }
+                
+                Picker("", selection: $writingMode) {
+                    Text("Daily Habit").tag("dailyHabit")
+                    Text("Storyteller").tag("storyteller")
+                }
+                .pickerStyle(.segmented)
+                .tint(themeManager.currentTheme.accent)
+                
+                if writingMode == "dailyHabit" {
+                    Picker("Minimum Word Count", selection: $minimumWordCountValue) {
+                        Text("100").tag(100)
+                        Text("250").tag(250)
+                        Text("300").tag(300)
+                    }
+                    .foregroundColor(themeManager.currentTheme.subtitle)
+                    .tint(themeManager.currentTheme.accent)
+                } else {
+                    Text("Maximum Word Count: 1000")
+                        .foregroundColor(themeManager.currentTheme.subtitle)
+                }
+            } header: {
+                Text("Writing")
+                    .foregroundColor(themeManager.currentTheme.title)
+            }
             
             // Appearance section
             Section {
@@ -82,6 +116,9 @@ struct SettingsView: View {
             // Progress & Stats section
             ProgressSectionView()
             
+            // Premium section
+            SubscriptionSectionView()
+            
             // iCloud section
             ICloudSectionView(
                 viewModel: viewModel,
@@ -92,8 +129,7 @@ struct SettingsView: View {
                 showBackupSuccess: $showBackupSuccess,
                 showRestoreError: $showRestoreError,
                 backupSuccessMessage: $backupSuccessMessage,
-                restoreErrorMessage: $restoreErrorMessage,
-                isPreviewModeActive: isPreviewModeActive
+                restoreErrorMessage: $restoreErrorMessage
             )
             
             // Reminder section
@@ -107,24 +143,32 @@ struct SettingsView: View {
             if developerSettingsEnabled {
                 DevelopmentSectionView(viewModel: viewModel)
             }
+            
+            // Extra space for the bottom tab bar
+            Section {
+                Color.clear.frame(height: 20)
+                    .listRowBackground(Color.clear)
+            }
         }
         .navigationTitle("Settings".localized)
         .navigationBarTitleDisplayMode(.inline)
         .scrollContentBackground(.hidden)
         .background(themeManager.currentTheme.background)
         .safeAreaInset(edge: .bottom) {
-            Color.clear.frame(height: 20)
+            Color.clear.frame(height: 10)
         }
         .preferredColorScheme(themeManager.currentTheme.preferredColorScheme)
-        .alert("Writing Modes".localized, isPresented: $showWritingModeInfo) {
+        .alert("Writing Modes", isPresented: $showWritingModeInfo) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Daily Habit: Minimum 100 words with no maximum. Entries are tagged as daily writings.\n\nStoryteller: Write up to 1000 words. These entries can be edited later and are tagged as stories.".localized)
+            Text("Daily Habit: Minimum 100 words with no maximum. Entries are tagged as daily writings.\n\nStoryteller: Write up to 1000 words. These entries can be edited later and are tagged as stories.")
         }
         .alert("Reset All Data".localized, isPresented: $showResetDataAlert) {
             Button("Cancel".localized, role: .cancel) {}
             Button("Reset Everything".localized, role: .destructive) {
-                resetAllUserData()
+                Task {
+                    await resetAllUserData()
+                }
             }
         } message: {
             Text("⚠️ WARNING: This will delete / reset ALL app data including entries and persistent settings. This action cannot be undone.".localized)
@@ -146,23 +190,9 @@ struct SettingsView: View {
     
     // MARK: - Helper Functions
     
-    private var isPreviewModeActive: Bool {
-        // First do a quick check of the flags
-        let flagsActive = isPreviewMode || isPreviewModeEnabled
-        
-        // If flags show inactive, we're done
-        if !flagsActive {
-            return false
-        }
-        
-        // If flags show active, check for seed data as confirmation
-        return viewModel.entries.contains(where: {
-            $0.content.contains("I found it when the floorboard creaked") ||
-            $0.content.contains("mysterious object you found")
-        })
-    }
+    // isPreviewModeActive function removed
     
-    private func resetAllUserData() {
+    private func resetAllUserData() async {
         // Clear all entries
         viewModel.entries = []
         
@@ -175,7 +205,11 @@ struct SettingsView: View {
         }
         
         // Reset streak data
-        HabitsManager.shared.resetAllData()
+        do {
+            try await HabitsManager.resetAllData()
+        } catch {
+            print("Error resetting habits data: \(error.localizedDescription)")
+        }
         
         // Restore developer mode if it was enabled
         if developerMode {

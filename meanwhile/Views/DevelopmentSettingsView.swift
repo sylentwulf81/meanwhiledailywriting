@@ -1,5 +1,6 @@
 import SwiftUI
 import UserNotifications
+import CloudKit
 
 struct PromptTesterView: View {
     @State private var selectedGenre: PromptGenre = .basic
@@ -7,10 +8,17 @@ struct PromptTesterView: View {
     @State private var isGenerating = false
     @State private var errorMessage: String? = nil
     @State private var showCopyConfirmation = false
-    @State private var promptHistory: [String] = []
+    @State private var promptHistory: [(text: String, source: PromptSource)] = []
+    @State private var promptSource: PromptSource = .local
+    @State private var isLoadingShared = false
+    @State private var sharedPrompts: [String] = []
+    @State private var lastGenerationTime: Date?
+    @State private var remainingCooldown: TimeInterval = 0
+    private let generationCooldown: TimeInterval = 300 // 5 minutes cooldown
     @EnvironmentObject var themeManager: ThemeManager
     
     private let localGenerator = LocalPromptGenerator.shared
+    private let cloudKitManager = CloudKitManager.shared
     
     var body: some View {
         Form {
@@ -21,6 +29,14 @@ struct PromptTesterView: View {
                     }
                 }
                 .pickerStyle(.menu)
+                
+                if let lastGen = lastGenerationTime, remainingCooldown > 0 {
+                    HStack {
+                        Image(systemName: "timer")
+                        Text("Next generation available in: \(Int(remainingCooldown))s")
+                            .foregroundColor(.secondary)
+                    }
+                }
                 
                 Button(action: { Task { await generatePrompt() } }) {
                     HStack {
@@ -34,11 +50,11 @@ struct PromptTesterView: View {
                     }
                     .frame(maxWidth: .infinity)
                     .padding()
-                    .background(themeManager.currentTheme.accent)
+                    .background(canGenerate ? themeManager.currentTheme.accent : Color.gray)
                     .foregroundColor(.white)
                     .cornerRadius(10)
                 }
-                .disabled(isGenerating)
+                .disabled(!canGenerate)
                 .buttonStyle(.plain)
                 
                 if let error = errorMessage {
@@ -46,20 +62,50 @@ struct PromptTesterView: View {
                         .foregroundColor(.red)
                         .font(.caption)
                 }
-                
-                if !prompt.isEmpty {
-                    PromptView(prompt: $prompt, showCopyConfirmation: $showCopyConfirmation)
+            }
+            
+            Section(header: Text("Shared Prompts")) {
+                Button(action: { Task { await loadSharedPrompts() } }) {
+                    HStack {
+                        if isLoadingShared {
+                            ProgressView()
+                                .progressViewStyle(.circular)
+                        } else {
+                            Image(systemName: "arrow.triangle.2.circlepath")
+                            Text("Load Shared Prompts")
+                        }
+                    }
                 }
                 
-                GenreContextView(selectedGenre: selectedGenre)
+                ForEach(sharedPrompts, id: \.self) { sharedPrompt in
+                    VStack(alignment: .leading) {
+                        Text(sharedPrompt)
+                            .font(.body)
+                        Button("Use This Prompt") {
+                            Task {
+                                await useSharedPrompt(sharedPrompt)
+                            }
+                        }
+                        .font(.caption)
+                        .foregroundColor(themeManager.currentTheme.accent)
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+            
+            if !prompt.isEmpty {
+                Section(header: Text("Current Prompt")) {
+                    PromptView(prompt: $prompt,
+                             showCopyConfirmation: $showCopyConfirmation,
+                             promptSource: promptSource)
+                }
             }
             
             if !promptHistory.isEmpty {
-                Section(header: Text("Recent Prompts")) {
-                    LazyVStack(alignment: .leading, spacing: 8) {
-                        ForEach(promptHistory, id: \.self) { historicalPrompt in
-                            Text(historicalPrompt)
-                                .font(.caption)
+                Section(header: Text("History")) {
+                    ForEach(promptHistory, id: \.text) { historyItem in
+                        VStack(alignment: .leading) {
+                            Text(historyItem.text)
                                 .padding()
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .background(Color.secondary.opacity(0.1))
@@ -69,10 +115,35 @@ struct PromptTesterView: View {
                 }
             }
         }
-        .navigationTitle("Prompt Tester")
+        .onAppear {
+            startCooldownTimer()
+        }
+    }
+    
+    private var canGenerate: Bool {
+        guard let lastGen = lastGenerationTime else { return true }
+        return Date().timeIntervalSince(lastGen) >= generationCooldown
+    }
+    
+    private func startCooldownTimer() {
+        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+            if let lastGen = lastGenerationTime {
+                let elapsed = Date().timeIntervalSince(lastGen)
+                if elapsed < generationCooldown {
+                    remainingCooldown = generationCooldown - elapsed
+                } else {
+                    remainingCooldown = 0
+                }
+            }
+        }
     }
     
     private func generatePrompt() async {
+        guard canGenerate else {
+            errorMessage = "Please wait for the cooldown period to end"
+            return
+        }
+        
         await MainActor.run {
             isGenerating = true
             errorMessage = nil
@@ -80,18 +151,42 @@ struct PromptTesterView: View {
         }
         
         do {
-            let generatedPrompt = await localGenerator.generatePrompt(for: selectedGenre)
-            
-            await MainActor.run {
-                if !generatedPrompt.isEmpty {
-                    prompt = generatedPrompt
-                    promptHistory.insert(generatedPrompt, at: 0)
+            // Try to get a shared prompt first
+            if let sharedPrompt = try? await cloudKitManager.fetchSharedPrompts(for: selectedGenre, limit: 1).first {
+                await MainActor.run {
+                    prompt = sharedPrompt
+                    promptSource = .local
+                    promptHistory.insert((text: sharedPrompt, source: .local), at: 0)
                     if promptHistory.count > 10 {
                         promptHistory.removeLast()
                     }
+                    isGenerating = false
+                }
+                
+                // Increment usage count
+                try? await cloudKitManager.incrementPromptUsage(sharedPrompt)
+                return
+            }
+            
+            // If no shared prompt available, generate new one
+            let generatedPrompt = await localGenerator.generatePrompt(for: selectedGenre)
+            
+            await MainActor.run {
+                if !generatedPrompt.text.isEmpty {
+                    prompt = generatedPrompt.text
+                    promptSource = generatedPrompt.source
+                    promptHistory.insert((text: generatedPrompt.text, source: generatedPrompt.source), at: 0)
+                    if promptHistory.count > 10 {
+                        promptHistory.removeLast()
+                    }
+                    lastGenerationTime = Date()
                 }
                 isGenerating = false
             }
+            
+            // Share the new prompt
+            try? await cloudKitManager.saveSharedPrompt(generatedPrompt.text, genre: selectedGenre)
+            
         } catch {
             await MainActor.run {
                 errorMessage = "Failed to generate prompt: \(error.localizedDescription)"
@@ -99,11 +194,44 @@ struct PromptTesterView: View {
             }
         }
     }
+    
+    private func loadSharedPrompts() async {
+        await MainActor.run {
+            isLoadingShared = true
+            errorMessage = nil
+        }
+        
+        do {
+            let prompts = try await cloudKitManager.fetchSharedPrompts(for: selectedGenre, limit: 5)
+            await MainActor.run {
+                sharedPrompts = prompts
+                isLoadingShared = false
+            }
+        } catch {
+            await MainActor.run {
+                errorMessage = "Failed to load shared prompts: \(error.localizedDescription)"
+                isLoadingShared = false
+            }
+        }
+    }
+    
+    private func useSharedPrompt(_ sharedPrompt: String) async {
+        prompt = sharedPrompt
+        promptSource = .local
+        promptHistory.insert((text: sharedPrompt, source: .local), at: 0)
+        if promptHistory.count > 10 {
+            promptHistory.removeLast()
+        }
+        
+        // Increment usage count
+        try? await cloudKitManager.incrementPromptUsage(sharedPrompt)
+    }
 }
 
 struct PromptView: View {
     @Binding var prompt: String
     @Binding var showCopyConfirmation: Bool
+    let promptSource: PromptSource
     
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -112,6 +240,16 @@ struct PromptView: View {
                     Text("Generated Prompt:")
                         .font(.caption)
                         .foregroundColor(.secondary)
+                    switch promptSource {
+                    case .ai:
+                        Text("(AI Generated)")
+                            .font(.caption)
+                            .foregroundColor(.blue)
+                    case .local:
+                        Text("(Local Library)")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
                     Spacer()
                     Button(action: copyPrompt) {
                         Image(systemName: showCopyConfirmation ? "checkmark.circle.fill" : "doc.on.doc")
@@ -206,8 +344,7 @@ struct TimerSection: View {
 
 // MARK: - Development Settings View
 struct DevelopmentSettingsView: View {
-    @AppStorage("isPreviewMode") private var isPreviewMode: Bool = false
-    @AppStorage("isPreviewModeEnabled") private var isPreviewModeEnabled: Bool = false
+    // Preview mode removed
     @State private var debugDateOverride: Date? = UserDefaults.standard.object(forKey: "debugDateOverride") as? Date
     @AppStorage("disableWritingLockout") private var disableWritingLockout = false
     @State private var showingDatePicker = false
@@ -237,21 +374,7 @@ struct DevelopmentSettingsView: View {
                 disableWritingLockout: disableWritingLockout
             )
             
-            Section(header: Text("Preview Mode")) {
-                // Preview Mode Toggle
-                PreviewModeToggle(viewModel: viewModel)
-                
-                if isPreviewMode || isPreviewModeEnabled {
-                    Button(action: { showingDatePicker = true }) {
-                        HStack {
-                            Text("Debug Date Override")
-                            Spacer()
-                            Text(debugDateOverride?.formatted(.dateTime.day().month().year()) ?? "None")
-                                .foregroundColor(.secondary)
-                        }
-                    }
-                }
-            }
+            // Preview Mode section removed
             
             Section(header: Text("Writing Controls")) {
                 Toggle("Disable Writing Lockout", isOn: $disableWritingLockout)
@@ -271,71 +394,17 @@ struct DevelopmentSettingsView: View {
                     Label("Reset Daily Prompts", systemImage: "arrow.clockwise")
                 }
                 
-                // Demo entry cleanup button
-                Button(action: {
+                Button("Clean Up Duplicate Entries") {
                     Task {
-                        await cleanupSeedDataFromCloud()
+                        await cleanupDuplicateEntries()
                     }
-                }) {
-                    HStack {
-                        Image(systemName: "trash.fill")
-                        Text("Remove Demo Entries from iCloud")
-                    }
-                    .foregroundColor(isCleaningUp ? .gray : .red)
-                }
-                .disabled(isCleaningUp)
-                
-                // Add Fix Duplicate Entries button
-                Button(action: {
-                    Task {
-                        await removeDuplicateEntries()
-                    }
-                }) {
-                    HStack {
-                        Image(systemName: "exclamationmark.triangle")
-                        Text("Fix Duplicate Entries")
-                    }
-                    .foregroundColor(isCleaningUp ? .gray : .orange)
                 }
                 .disabled(isCleaningUp)
             }
             
-            Section(header: Text("Notification Settings")) {
-                Button(action: {
-                    showNotificationTestMenu = true
-                }) {
-                    HStack {
-                        Image(systemName: "bell.badge")
-                        Text("Test Notifications")
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.caption)
-                            .foregroundColor(.gray)
-                    }
-                }
-                .sheet(isPresented: $showNotificationTestMenu) {
-                    NotificationTestView(
-                        showTestNotificationAlert: $showTestNotificationAlert,
-                        testNotificationMessage: $testNotificationMessage
-                    )
-                }
-                
-                Button(action: {
-                    checkNotificationPermissions()
-                }) {
-                    HStack {
-                        Image(systemName: "checkmark.shield.fill")
-                        Text("Check Notification Permissions")
-                    }
-                }
-                
-                Button(action: {
-                    requestNotificationPermissions()
-                }) {
-                    HStack {
-                        Image(systemName: "shield.fill")
-                        Text("Request Notification Permissions")
-                    }
+            Section(header: Text("Test Features")) {
+                NavigationLink(destination: NotificationTestView(showTestNotificationAlert: $showTestNotificationAlert, testNotificationMessage: $testNotificationMessage)) {
+                    Label("Test Notifications", systemImage: "bell.fill")
                 }
             }
             
@@ -354,20 +423,6 @@ struct DevelopmentSettingsView: View {
                     showHabitsResetAlert = true
                 }) {
                     Label("Reset Habit Data", systemImage: "arrow.counterclockwise")
-                }
-            }
-            
-            Section(header: Text("Test Features")) {
-                NavigationLink(destination: MicroCelebrationTesterView()) {
-                    Label("Test Micro-Celebrations", systemImage: "party.popper.fill")
-                }
-                
-                NavigationLink(destination: AchievementToastTesterView()) {
-                    Label("Test Achievement Toasts", systemImage: "bell.badge.fill")
-                }
-                
-                NavigationLink(destination: NotificationTestView(showTestNotificationAlert: $showTestNotificationAlert, testNotificationMessage: $testNotificationMessage)) {
-                    Label("Test Notifications", systemImage: "bell.fill")
                 }
             }
         }
@@ -401,7 +456,7 @@ struct DevelopmentSettingsView: View {
             Text(cleanupSuccessMessage)
         }
         .alert("Notification Test", isPresented: $showTestNotificationAlert) {
-            Button("OK", role: .cancel) { }
+            Button("OK") { }
         } message: {
             Text(testNotificationMessage)
         }
@@ -409,7 +464,7 @@ struct DevelopmentSettingsView: View {
             Button("Cancel", role: .cancel) { }
             Button("Reset", role: .destructive) {
                 Task {
-                    HabitsManager.shared.resetAllData()
+                    try await HabitsManager.resetAllData()
                 }
             }
         } message: {
@@ -426,63 +481,23 @@ struct DevelopmentSettingsView: View {
                 await updateTimes()
             }
         }
+        .confirmationDialog("Test Notification", isPresented: $showNotificationTestMenu) {
+            Button("Send in 5 seconds") {
+                sendTestNotification(in: 5)
+            }
+            Button("Send in 10 seconds") {
+                sendTestNotification(in: 10)
+            }
+            Button("Send in 30 seconds") {
+                sendTestNotification(in: 30)
+            }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("When would you like to receive the test notification?")
+        }
     }
     
-    private func cleanupSeedDataFromCloud() async {
-        isCleaningUp = true
-        var removedCount = 0
-        
-        // Define patterns that identify seed/demo entries
-        let seedContentPatterns = [
-            "I found it when the floorboard creaked",
-            "mysterious object you found",
-            "Last night's dream felt more real",
-            "I was replacing the carpet when my crowbar slipped",
-            "My earliest memory is sitting in my grandmother's garden",
-            "The first time I thought it was a power surge",
-            "The watch was half-buried beneath the rosebushes",
-            "Mr. Chen, it's been quite some time",
-            "I knew immediately it was me—not a twin or a doppelgänger"
-        ]
-        
-        // Find all entries that match seed data patterns
-        let seedEntries = viewModel.entries.filter { entry in
-            for pattern in seedContentPatterns {
-                if entry.content.contains(pattern) {
-                    return true
-                }
-            }
-            return false
-        }
-        
-        if seedEntries.isEmpty {
-            await MainActor.run {
-                cleanupSuccessMessage = "No demo entries found to remove."
-                showCleanupSuccess = true
-                isCleaningUp = false
-            }
-            return
-        }
-        
-        // Remove each seed entry from both local storage and iCloud
-        for entry in seedEntries {
-            do {
-                // Remove from iCloud
-                try await CloudKitManager.shared.deleteEntry(entry)
-                // Remove from local store
-                await viewModel.deleteEntry(entry)
-                removedCount += 1
-            } catch {
-                print("Error removing seed entry \(entry.id): \(error.localizedDescription)")
-            }
-        }
-        
-        await MainActor.run {
-            cleanupSuccessMessage = "Successfully removed \(removedCount) demo entries from both local storage and iCloud."
-            showCleanupSuccess = true
-            isCleaningUp = false
-        }
-    }
+    // cleanupSeedDataFromCloud function removed
     
     private func updateTimes() async {
         let nextTime = await getNextWritingTime()
@@ -522,28 +537,17 @@ struct DevelopmentSettingsView: View {
         }
     }
     
-    private func removeDuplicateEntries() async {
+    private func cleanupDuplicateEntries() async {
         isCleaningUp = true
         
-        // Group entries by content to find duplicates
-        var contentGroups: [String: [WritingEntry]] = [:]
-        let calendarCache = Calendar.current
-        
-        // Find duplicate entries
-        for entry in viewModel.entries {
-            // Create a composite key from content, prompt and date
-            let dateString = calendarCache.dateComponents([.year, .month, .day], from: entry.date).description
-            let compositeKey = "\(entry.content)_\(entry.prompt)_\(dateString)"
-            
-            if contentGroups[compositeKey] == nil {
-                contentGroups[compositeKey] = [entry]
-            } else {
-                contentGroups[compositeKey]!.append(entry)
-            }
+        // Group entries by date to find duplicates
+        let entries = viewModel.entries
+        let entriesByDate = Dictionary(grouping: entries) { entry in
+            Calendar.current.startOfDay(for: entry.date)
         }
         
-        // Find groups with duplicates
-        let duplicateGroups = contentGroups.filter { $0.value.count > 1 }
+        // Find groups with multiple entries
+        let duplicateGroups = entriesByDate.filter { $0.value.count > 1 }
         
         if duplicateGroups.isEmpty {
             await MainActor.run {
@@ -556,6 +560,7 @@ struct DevelopmentSettingsView: View {
         
         // Keep only one entry from each duplicate group
         var removedCount = 0
+        var errorCount = 0
         for (_, group) in duplicateGroups {
             // Keep the first entry, remove the rest
             for i in 1..<group.count {
@@ -563,18 +568,64 @@ struct DevelopmentSettingsView: View {
                 do {
                     try await CloudKitManager.shared.deleteEntry(group[i])
                     // Remove from local store
-                    await viewModel.deleteEntry(group[i])
+                    try await viewModel.deleteEntry(group[i])
                     removedCount += 1
+                } catch let error as CKError {
+                    print("CloudKit error removing duplicate entry \(group[i].id): \(error.localizedDescription)")
+                    errorCount += 1
                 } catch {
                     print("Error removing duplicate entry \(group[i].id): \(error.localizedDescription)")
+                    errorCount += 1
                 }
             }
         }
         
         await MainActor.run {
-            cleanupSuccessMessage = "Successfully removed \(removedCount) duplicate entries."
+            if errorCount > 0 {
+                cleanupSuccessMessage = "Removed \(removedCount) duplicate entries with \(errorCount) errors."
+            } else {
+                cleanupSuccessMessage = "Successfully removed \(removedCount) duplicate entries."
+            }
             showCleanupSuccess = true
             isCleaningUp = false
+        }
+    }
+    
+    private func checkAndRequestNotificationPermissions() async {
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        
+        switch settings.authorizationStatus {
+        case .notDetermined:
+            do {
+                let granted = try await center.requestAuthorization(options: [.alert, .sound, .badge])
+                if granted {
+                    await showNotificationOptions()
+                } else {
+                    testNotificationMessage = "Notification permission denied"
+                    showTestNotificationAlert = true
+                }
+            } catch {
+                testNotificationMessage = "Error requesting notification permission: \(error.localizedDescription)"
+                showTestNotificationAlert = true
+            }
+            
+        case .denied:
+            testNotificationMessage = "Please enable notifications in Settings"
+            showTestNotificationAlert = true
+            
+        case .authorized, .provisional, .ephemeral:
+            await showNotificationOptions()
+            
+        @unknown default:
+            testNotificationMessage = "Unknown notification authorization status"
+            showTestNotificationAlert = true
+        }
+    }
+    
+    private func showNotificationOptions() async {
+        await MainActor.run {
+            showNotificationTestMenu = true
         }
     }
     
@@ -585,151 +636,20 @@ struct DevelopmentSettingsView: View {
         content.sound = .default
         
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: TimeInterval(seconds), repeats: false)
-        // Use a unique identifier for each test notification based on the time
-        let identifier = "testNotification-\(seconds)-\(Date().timeIntervalSince1970)"
-        let request = UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
+        let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: trigger)
         
-        UNUserNotificationCenter.current().add(request) { error in
-            DispatchQueue.main.async {
-                if let error = error {
-                    self.testNotificationMessage = "Error scheduling notification: \(error.localizedDescription)"
-                } else {
-                    self.testNotificationMessage = "Test notification scheduled successfully! You should receive it in \(seconds) seconds. Please ensure your app is in the background or lock your screen to see the notification."
+        Task {
+            do {
+                try await UNUserNotificationCenter.current().add(request)
+                await MainActor.run {
+                    testNotificationMessage = "Test notification scheduled for \(seconds) seconds from now"
+                    showTestNotificationAlert = true
                 }
-                self.showTestNotificationAlert = true
-            }
-        }
-    }
-    
-    private func testDailyReminder() {
-        // For testing, create a notification that will show after 10 seconds
-        // but using the same format as the daily reminder
-        
-        let content = UNMutableNotificationContent()
-        content.title = "It's Writing Time!"
-        content.body = "Remember to take a moment to write in your journal today."
-        content.sound = .default
-        
-        // Use time interval trigger for immediate testing
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 10, repeats: false)
-        let request = UNNotificationRequest(
-            identifier: "dailyWritingReminderTest",
-            content: content,
-            trigger: trigger
-        )
-        
-        // Cancel any existing daily reminders first to avoid confusion
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["dailyWritingReminder"])
-        
-        // Schedule the test notification
-        UNUserNotificationCenter.current().add(request) { error in
-            DispatchQueue.main.async {
-                if let error = error {
-                    self.testNotificationMessage = "Error scheduling daily reminder test: \(error.localizedDescription)"
-                } else {
-                    self.testNotificationMessage = "Daily reminder test scheduled for 10 seconds from now. Please ensure your app is in the background to see the notification."
+            } catch {
+                await MainActor.run {
+                    testNotificationMessage = "Error scheduling notification: \(error.localizedDescription)"
+                    showTestNotificationAlert = true
                 }
-                self.showTestNotificationAlert = true
-            }
-        }
-        
-        // Reset the actual reminder after 15 seconds
-        DispatchQueue.main.asyncAfter(deadline: .now() + 15) {
-            // Restore the original reminder settings
-            if let reminderTimeString = UserDefaults.standard.string(forKey: "reminderTime"),
-               let reminderEnabled = UserDefaults.standard.object(forKey: "reminderEnabled") as? Bool {
-                // Create formatter
-                let formatter = DateFormatter()
-                formatter.dateFormat = "HH:mm"
-                
-                if let reminderTime = formatter.date(from: reminderTimeString) {
-                    NotificationManager.shared.scheduleDailyReminder(at: reminderTime, enabled: reminderEnabled)
-                }
-            }
-        }
-    }
-    
-    private func checkNotificationPermissions() {
-        UNUserNotificationCenter.current().getNotificationSettings { settings in
-            DispatchQueue.main.async {
-                var statusMessage = "Unknown"
-                
-                switch settings.authorizationStatus {
-                case .authorized:
-                    statusMessage = "Authorized"
-                case .denied:
-                    statusMessage = "Denied"
-                case .notDetermined:
-                    statusMessage = "Not Determined"
-                case .provisional:
-                    statusMessage = "Provisional"
-                case .ephemeral:
-                    statusMessage = "Ephemeral"
-                @unknown default:
-                    statusMessage = "Unknown"
-                }
-                
-                let alert = UIAlertController(
-                    title: "Notification Status",
-                    message: "Authorization: \(statusMessage)\nAlert: \(settings.alertSetting.rawValue)\nSound: \(settings.soundSetting.rawValue)\nBadge: \(settings.badgeSetting.rawValue)",
-                    preferredStyle: .alert
-                )
-                alert.addAction(UIAlertAction(title: "OK", style: .default))
-                
-                if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-                   let rootViewController = windowScene.windows.first?.rootViewController {
-                    rootViewController.present(alert, animated: true)
-                }
-            }
-        }
-    }
-    
-    private func requestNotificationPermissions() {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { granted, error in
-            DispatchQueue.main.async {
-                let status = granted ? "granted" : "denied"
-                let errorMsg = error?.localizedDescription ?? "None"
-                
-                let alert = UIAlertController(
-                    title: "Permission \(status)",
-                    message: "Error: \(errorMsg)",
-                    preferredStyle: .alert
-                )
-                alert.addAction(UIAlertAction(title: "OK", style: .default))
-                
-                if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-                   let rootViewController = windowScene.windows.first?.rootViewController {
-                    rootViewController.present(alert, animated: true)
-                }
-            }
-        }
-    }
-    
-    private func listPendingNotifications() {
-        UNUserNotificationCenter.current().getPendingNotificationRequests { requests in
-            DispatchQueue.main.async {
-                if requests.isEmpty {
-                    self.testNotificationMessage = "No pending notifications found."
-                } else {
-                    var message = "Pending Notifications:\n"
-                    for (index, request) in requests.enumerated() {
-                        let triggerInfo: String
-                        
-                        if let trigger = request.trigger as? UNTimeIntervalNotificationTrigger {
-                            let nextTriggerDate = trigger.nextTriggerDate()?.description ?? "unknown"
-                            triggerInfo = "Time Interval: \(trigger.timeInterval) sec, Next: \(nextTriggerDate)"
-                        } else if let trigger = request.trigger as? UNCalendarNotificationTrigger {
-                            let nextTriggerDate = trigger.nextTriggerDate()?.description ?? "unknown"
-                            triggerInfo = "Calendar: \(trigger.dateComponents), Next: \(nextTriggerDate)"
-                        } else {
-                            triggerInfo = "Unknown trigger type"
-                        }
-                        
-                        message += "\n\(index+1). ID: \(request.identifier)\nTitle: \(request.content.title)\nTrigger: \(triggerInfo)\n"
-                    }
-                    self.testNotificationMessage = message
-                }
-                self.showTestNotificationAlert = true
             }
         }
     }
@@ -892,217 +812,3 @@ struct NotificationTestView: View {
     }
 }
 
-// MARK: - Micro-Celebration Tester View
-struct MicroCelebrationTesterView: View {
-    @State private var selectedWordCount: Int = 100
-    @State private var showCelebration: Bool = false
-    @State private var celebrationWordCount: Int = 100
-    @EnvironmentObject var themeManager: ThemeManager
-    
-    let milestones = [100, 250, 500, 750, 1000]
-    
-    var body: some View {
-        ZStack {
-            themeManager.currentTheme.background.ignoresSafeArea()
-            
-            VStack(spacing: 20) {
-                Text("Test Micro-Celebrations")
-                    .font(.headline)
-                    .padding(.top)
-                
-                // Word count selection
-                Picker("Select Word Count", selection: $selectedWordCount) {
-                    ForEach(milestones, id: \.self) { count in
-                        Text("\(count) words").tag(count)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-                
-                // Button to trigger celebration
-                Button(action: {
-                    celebrationWordCount = selectedWordCount
-                    showCelebration.toggle()
-                }) {
-                    Text("Show Celebration")
-                        .padding()
-                        .frame(maxWidth: .infinity)
-                        .background(themeManager.currentTheme.accent)
-                        .foregroundColor(.white)
-                        .cornerRadius(10)
-                        .padding(.horizontal)
-                }
-                
-                Spacer()
-                
-                // Preview area
-                ZStack {
-                    RoundedRectangle(cornerRadius: 16)
-                        .fill(themeManager.currentTheme.callout)
-                        .frame(height: 300)
-                        .shadow(radius: 5)
-                    
-                    if !showCelebration {
-                        Text("Press the button to see the celebration")
-                            .foregroundColor(themeManager.currentTheme.subtitle)
-                    }
-                    
-                    // This is a trick - we create a new MicroCelebration each time
-                    // the showCelebration state changes, forcing it to animate
-                    if showCelebration {
-                        MicroCelebration(wordCount: celebrationWordCount)
-                            .id(UUID()) // Force a new instance each time
-                    }
-                }
-                .padding()
-                
-                Spacer()
-                
-                // Explanation
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("About Micro-Celebrations")
-                        .font(.headline)
-                        .foregroundColor(themeManager.currentTheme.title)
-                    
-                    Text("Micro-celebrations appear automatically when you reach certain word count milestones (100, 250, 500, 750, and 1000 words) while writing. You should see colorful particles and a congratulatory message.")
-                        .font(.caption)
-                        .foregroundColor(themeManager.currentTheme.subtitle)
-                    
-                    Text("If you don't see anything, try selecting a different word count or viewing this in light mode.")
-                        .font(.caption)
-                        .foregroundColor(themeManager.currentTheme.subtitle)
-                        .padding(.top, 4)
-                }
-                .padding()
-                .background(themeManager.currentTheme.callout)
-                .cornerRadius(10)
-                .padding(.horizontal)
-                .padding(.bottom)
-            }
-        }
-        .navigationTitle("Micro-Celebrations")
-        .preferredColorScheme(themeManager.currentTheme.preferredColorScheme) // Match app theme
-    }
-}
-
-// MARK: - Achievement Toast Tester View
-struct AchievementToastTesterView: View {
-    @EnvironmentObject var themeManager: ThemeManager
-    
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 20) {
-                Text("Test Achievement Toasts")
-                    .font(.headline)
-                    .padding(.top)
-                
-                // Test multiple toasts at once
-                Button(action: {
-                    // Show multiple achievement toasts at once
-                    showMultipleToasts()
-                }) {
-                    Text("Test Multiple Toasts")
-                        .font(.headline)
-                        .foregroundColor(.white)
-                        .padding()
-                        .frame(maxWidth: .infinity)
-                        .background(themeManager.currentTheme.accent)
-                        .cornerRadius(10)
-                }
-                .padding(.horizontal)
-                
-                // Streak Milestones
-                Section {
-                    Text("Streak Milestones")
-                        .font(.title3)
-                        .foregroundColor(themeManager.currentTheme.text)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                        ForEach(WritingMilestone.streakMilestones) { milestone in
-                            achievementButton(milestone)
-                        }
-                    }
-                }
-                .padding()
-                
-                // Lifetime Milestones
-                Section {
-                    Text("Lifetime Milestones")
-                        .font(.title3)
-                        .foregroundColor(themeManager.currentTheme.text)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                        ForEach(WritingMilestone.lifetimeMilestones) { milestone in
-                            achievementButton(milestone)
-                        }
-                    }
-                }
-                .padding()
-                
-                // Special Achievements
-                Section {
-                    Text("Special Achievements")
-                        .font(.title3)
-                        .foregroundColor(themeManager.currentTheme.text)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                        ForEach(AchievementsManager.specialAchievements) { milestone in
-                            achievementButton(milestone)
-                        }
-                    }
-                }
-                .padding()
-            }
-            .padding(.bottom)
-        }
-        .background(themeManager.currentTheme.background)
-        .navigationTitle("Test Achievement Toasts")
-    }
-    
-    private func showMultipleToasts() {
-        // Show 5 different achievement toasts in succession
-        let achievements = [
-            WritingMilestone.streakMilestones.first!,
-            WritingMilestone.lifetimeMilestones.first!,
-            AchievementsManager.specialAchievements.first!,
-            WritingMilestone.streakMilestones[1],
-            WritingMilestone.lifetimeMilestones[1]
-        ]
-        
-        // Show them with a slight delay between each
-        for (index, achievement) in achievements.enumerated() {
-            DispatchQueue.main.asyncAfter(deadline: .now() + Double(index) * 0.5) {
-                ToastManager.shared.showAchievementToast(milestone: achievement)
-            }
-        }
-    }
-    
-    private func achievementButton(_ milestone: WritingMilestone) -> some View {
-        Button(action: {
-            ToastManager.shared.showAchievementToast(milestone: milestone)
-        }) {
-            HStack {
-                Image(systemName: milestone.iconName)
-                    .foregroundColor(themeManager.currentTheme.accent)
-                
-                VStack(alignment: .leading) {
-                    Text(milestone.name)
-                        .font(.headline)
-                        .foregroundColor(themeManager.currentTheme.text)
-                    
-                    Text(milestone.description)
-                        .font(.caption)
-                        .foregroundColor(themeManager.currentTheme.subtitle)
-                        .lineLimit(1)
-                }
-            }
-            .padding()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(themeManager.currentTheme.elementBackground)
-            .cornerRadius(8)
-        }
-    }
-}

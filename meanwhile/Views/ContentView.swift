@@ -15,8 +15,9 @@ struct ContentView: View {
     @State private var isSyncing = false
     @State private var showingCloudError = false
     @State private var cloudErrorMessage = ""
-    @State private var isLoading = true
+    @State private var isLoading = false
     @State private var syncTask: Task<Void, Never>?
+    @State private var lastThemeUpdate = Date()
     
     private let isIPad = UIDevice.current.userInterfaceIdiom == .pad
     private let syncTimer = Timer.publish(every: 900, on: .main, in: .common).autoconnect()
@@ -31,18 +32,42 @@ struct ContentView: View {
         }
         .onAppear {
             updateAppearanceWithTheme()
-            syncTask?.cancel()
-            syncTask = Task {
-                await performSync()
+            
+            // Only start a sync if it's been more than 5 seconds since last theme change
+            // This prevents unnecessary syncs when just changing themes
+            if Date().timeIntervalSince(lastThemeUpdate) > 5 {
+                syncTask?.cancel()
+                syncTask = Task {
+                    await performSync()
+                    // Ensure loading state is set to false regardless of sync outcome
+                    if isLoading {
+                        await MainActor.run {
+                            isLoading = false
+                        }
+                    }
+                }
+            } else {
+                // Make sure we clear loading state even when skipping sync
+                isLoading = false
             }
         }
         .onChange(of: themeManager.currentTheme.id) { _, _ in
             updateAppearanceWithTheme()
+            lastThemeUpdate = Date() // Track when theme was last changed
         }
         .onReceive(syncTimer) { _ in
             Task {
-                try? await Task.sleep(nanoseconds: 100_000_000)
-                await performSync()
+                // Only perform sync if it's been more than 5 seconds since last theme change
+                if Date().timeIntervalSince(lastThemeUpdate) > 5 {
+                    try? await Task.sleep(nanoseconds: 100_000_000)
+                    await performSync()
+                    // Ensure loading state is set to false regardless of sync outcome
+                    if isLoading {
+                        await MainActor.run {
+                            isLoading = false
+                        }
+                    }
+                }
             }
         }
         .onDisappear {
@@ -65,32 +90,41 @@ struct ContentView: View {
 private extension ContentView {
     func iPhoneLayout() -> some View {
         ZStack(alignment: .bottom) {
+            // 1. Full background
             themeManager.currentTheme.background
                 .ignoresSafeArea()
             
+            // 2. Main content
             VStack(spacing: 0) {
                 tabContent
-                    .safeAreaInset(edge: .bottom) {
-                        Color.clear.frame(height: 49)
-                    }
+                
+                // 3. Tab bar
+                TabBar(selectedTab: $selectedTab)
             }
             
-            TabBar(selectedTab: $selectedTab)
-                .background(themeManager.currentTheme.background)
-            
+            // 4. Floating button
             if selectedTab == 0 && !isViewingEntry {
                 floatingWriteButton
+                    .offset(x: 100, y: -70)
+                    .zIndex(1)
             }
         }
+        .ignoresSafeArea(.keyboard)
     }
     
     func iPadLayout() -> some View {
         HStack(spacing: 0) {
+     
             ipadSidebar
-            tabContent
             
-            if selectedTab == 0 && !isViewingEntry {
-                iPadWriteButton
+            ZStack(alignment: .bottomTrailing) {
+                tabContent
+                
+                if selectedTab == 0 && !isViewingEntry {
+                    iPadWriteButton
+                        .padding(.trailing, 0)
+                        .padding(.bottom, 0)
+                }
             }
         }
     }
@@ -106,15 +140,14 @@ private extension ContentView {
             ZStack {
                 Circle()
                     .fill(themeManager.currentTheme.button)
-                    .frame(width: 70, height: 70)
-                    .shadow(color: Color.black.opacity(0.25), radius: 6, x: 0, y: 3)
+                    .frame(width: 75, height: 75)
+                    .shadow(color: Color.black.opacity(0.2), radius: 4, x: 0, y: 2)
                 
                 Image(systemName: "pencil.line")
-                    .font(.system(size: 28, weight: .semibold))
+                    .font(.system(size: 30, weight: .semibold))
                     .foregroundColor(themeManager.currentTheme.buttonelement)
             }
         }
-        .offset(y: -30)
         .zIndex(1)
     }
     
@@ -129,18 +162,15 @@ private extension ContentView {
             ZStack {
                 Circle()
                     .fill(themeManager.currentTheme.button)
-                    .frame(width: 70, height: 70)
-                    .shadow(color: Color.black.opacity(0.25), radius: 6, x: 0, y: 3)
+                    .frame(width: 60, height: 60)
+                    .shadow(color: Color.black.opacity(0.25), radius: 4, x: 0, y: 2)
                 
                 Image(systemName: "pencil.line")
-                    .font(.system(size: 28, weight: .semibold))
+                    .font(.system(size: 25, weight: .semibold))
                     .foregroundColor(themeManager.currentTheme.buttonelement)
             }
         }
-        .padding(.trailing, 0)
-        .padding(.bottom, 0)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-        .animation(.easeInOut, value: selectedTab)
+        .animation(.easeInOut(duration: 0.1), value: selectedTab)
     }
     
     var ipadSidebar: some View {
@@ -271,6 +301,8 @@ private extension ContentView {
         
         if totalMinutes < 60 {
             return "You've already written your entry for today.\n\nI'll see you again in \(totalMinutes) minutes.".localized
+        } else if totalMinutes == 60 {
+            return "You've already written your entry for today. \n\nI'll see you again in \(time.hours) hour."
         } else {
             return "You've already written your entry for today.\n\nI'll see you again in \(time.hours) hours.".localized
         }
@@ -286,7 +318,16 @@ private extension ContentView {
     }
     
     func performSync() async {
-        if isSyncing { return }
+        // Avoid syncing if we've changed themes recently
+        if Date().timeIntervalSince(lastThemeUpdate) < 5 {
+            print("ℹ️ Cloud sync skipped: recent theme change")
+            return
+        }
+        
+        if isSyncing { 
+            print("ℹ️ Cloud sync skipped: already syncing")
+            return 
+        }
         
         await MainActor.run {
             isSyncing = true

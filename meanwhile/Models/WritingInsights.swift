@@ -69,7 +69,7 @@ class WritingInsightsManager {
         saveSessions()
     }
     
-    func getWeeklyInsights() -> WeeklyInsights {
+    func getWeeklyInsights() async -> WeeklyInsights {
         let calendar = Calendar.current
         let oneWeekAgo = calendar.date(byAdding: .day, value: -7, to: Date()) ?? Date()
         
@@ -77,14 +77,19 @@ class WritingInsightsManager {
         
         // Default values if no sessions
         guard !weekSessions.isEmpty else {
+            // Get streak data for default case too
+            let habits = await HabitsManager.shared
+            let currentStreak = await habits.currentStreak
+            let longestStreak = await habits.longestStreak
+            
             return WeeklyInsights(
                 totalWordCount: 0,
                 averageWordCount: 0,
                 totalSessions: 0,
                 mostProductiveDay: calendar.component(.weekday, from: Date()),
                 mostProductiveHour: 9, // Default to 9am
-                longestStreak: 0,
-                currentStreak: 0,
+                longestStreak: longestStreak,
+                currentStreak: currentStreak,
                 averageSessionDuration: 0
             )
         }
@@ -110,8 +115,9 @@ class WritingInsightsManager {
         let avgDuration = totalDuration / Double(weekSessions.count)
         
         // Streak calculation from HabitsManager
-        let currentStreak = HabitsManager.shared.currentStreak
-        let longestStreak = HabitsManager.shared.longestStreak
+        let habits = await HabitsManager.shared
+        let currentStreak = await habits.currentStreak
+        let longestStreak = await habits.longestStreak
         
         return WeeklyInsights(
             totalWordCount: totalWords,

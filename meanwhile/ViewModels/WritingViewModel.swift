@@ -4,19 +4,20 @@ import Combine
 
 @MainActor
 class WritingViewModel: ObservableObject {
-    @Published var entries: [WritingEntry] = []
     @Published var editingEntry: WritingEntry?
     @Published var currentPrompt: String = ""
+    @Published private(set) var isCurrentPromptAIGenerated: Bool = false
     @Published var selectedGenre: PromptGenre = .basic
+    @Published var entries: [WritingEntry] = []
     
     @WritingModeStorage("writingMode") var writingMode: WritingEntry.WritingMode = .dailyHabit
     @AppStorage("minimumWordCountValue") var minimumWordCountValue: Int = 100
     @AppStorage("useCloudStorage") private var useCloudStorage: Bool = true
-    @AppStorage("isPreviewMode") private var isPreviewMode: Bool = false
+    // Preview mode removed
     @AppStorage("disableWritingLockout") private var disableWritingLockout: Bool = false
     
     private let cloudKitManager = CloudKitManager.shared
-    private let promptManager = PromptManager.shared
+    private let promptManager: PromptManager
     nonisolated private let entryStore: EntryStore
     private let calendar = Calendar.current
     
@@ -25,29 +26,95 @@ class WritingViewModel: ObservableObject {
         return UserDefaults.standard.bool(forKey: "useCloudStorage")
     }
     
-    nonisolated private var nonisolatedIsPreviewMode: Bool {
-        return UserDefaults.standard.bool(forKey: "isPreviewMode")
-    }
+    // Preview mode accessor removed
     
-    init(entryStore: EntryStore = .shared) {
+    // Add a cache size limit
+    private let maxCacheSize = 100
+    private var entryCache: NSCache<NSString, WritingEntry> = {
+        let cache = NSCache<NSString, WritingEntry>()
+        cache.countLimit = 100
+        return cache
+    }()
+    
+    private var entriesLoadTask: Task<Void, Error>?
+    
+    nonisolated init(promptManager: PromptManager = .shared, entryStore: EntryStore = .shared) {
+        self.promptManager = promptManager
         self.entryStore = entryStore
-        self.entries = entryStore.entries
         
-        // Load initial prompt
-        Task {
-            await loadPrompt()
+        // Setup background cleanup and notifications from nonisolated context
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(cleanupCache),
+            name: UIApplication.didEnterBackgroundNotification,
+            object: nil
+        )
+        
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleAppDataReset),
+            name: Notification.Name("AppDataReset"),
+            object: nil
+        )
+        
+        // Initialize UI state on main actor
+        Task { @MainActor in
+            self.entries = entryStore.entries
+            
+            // Load initial prompt
+            try? await self.loadPrompt()
+            
             // Initial cloud sync
-            if useCloudStorage {
+            if self.useCloudStorage {
                 do {
-                    try await syncWithCloud()
+                    try await self.syncWithCloud()
                 } catch {
                     print("Initial sync error: \(error.localizedDescription)")
                 }
             }
         }
+    }
+    
+    deinit {
+        entriesLoadTask?.cancel()
+        NotificationCenter.default.removeObserver(self)
+    }
+    
+    @objc private func cleanupCache() {
+        entryCache.removeAllObjects()
+    }
+    
+    // Optimize entry loading
+    func loadEntries() async throws {
+        // Cancel any existing load task
+        entriesLoadTask?.cancel()
         
-        // Listen for app data reset notification
-        NotificationCenter.default.addObserver(self, selector: #selector(handleAppDataReset), name: Notification.Name("AppDataReset"), object: nil)
+        // Create new load task
+        entriesLoadTask = Task<Void, Error> {
+            // Load entries in batches of 20
+            let batchSize = 20
+            var loadedEntries: [WritingEntry] = []
+            
+            for batch in stride(from: 0, to: entryStore.entries.count, by: batchSize) {
+                let end = min(batch + batchSize, entryStore.entries.count)
+                let batchEntries = Array(entryStore.entries[batch..<end])
+                loadedEntries.append(contentsOf: batchEntries)
+                
+                // Update UI with each batch
+                await MainActor.run {
+                    entries = loadedEntries
+                }
+                
+                // Check for cancellation
+                if Task.isCancelled { return }
+                
+                // Brief pause between batches to allow UI updates
+                try await Task.sleep(nanoseconds: 10_000_000) // 10ms
+            }
+        }
+        
+        // Wait for the task to complete
+        try await entriesLoadTask?.value
     }
     
     // MARK: - Writing Status
@@ -65,8 +132,18 @@ class WritingViewModel: ObservableObject {
     func changeGenre(_ genre: PromptGenre) {
         selectedGenre = genre
         Task {
-            await loadPrompt()
+            try? await loadPrompt()
         }
+    }
+    
+    @discardableResult
+    @MainActor
+    func changeGenreAndWait(_ genre: PromptGenre) async throws -> String {
+        selectedGenre = genre
+        let (prompt, isAI) = try await promptManager.getPromptWithSource(for: genre)
+        currentPrompt = prompt
+        isCurrentPromptAIGenerated = isAI
+        return prompt
     }
     
     func getPromptForGenre(_ genre: PromptGenre) -> String {
@@ -89,16 +166,14 @@ class WritingViewModel: ObservableObject {
         }
     }
     
-    private func loadPrompt() async {
-        currentPrompt = await promptManager.getPrompt(for: selectedGenre)
+    private func loadPrompt() async throws {
+        currentPrompt = try await promptManager.getPrompt(for: selectedGenre)
     }
     
     @objc private func handleAppDataReset() {
-        Task {
+        Task { @MainActor in
             do {
-                // Make it explicit that we're waiting for an async operation
-                try await Task.sleep(nanoseconds: 0) // No-op sleep to satisfy compiler
-                await clearEntries()
+                try await clearEntries()
             } catch {
                 print("Error in reset: \(error)")
             }
@@ -109,15 +184,14 @@ class WritingViewModel: ObservableObject {
     
     func syncWithCloud() async throws {
         // Double-check preview mode status before any cloud operations
-        guard useCloudStorage && !isPreviewMode && !UserDefaults.standard.bool(forKey: "isPreviewModeEnabled") else { 
-            print("📱 Cloud sync skipped: useCloudStorage=\(useCloudStorage), isPreviewMode=\(isPreviewMode)")
+        guard useCloudStorage else { 
+            print("ℹ️ Cloud sync skipped - cloud storage disabled")
             return 
         }
         
         do {
             print("📱 Starting cloud sync...")
             let cloudEntries = try await cloudKitManager.fetchEntries()
-            print("📱 Fetched \(cloudEntries.count) entries from cloud")
             
             // Create a dictionary of entries by ID for easier lookup
             var entryDict = [UUID: WritingEntry]()
@@ -137,7 +211,6 @@ class WritingViewModel: ObservableObject {
                 if let existingEntry = entryDict[cloudEntry.id] {
                     // If entry exists locally and in cloud, preserve local favorite status if different
                     if existingEntry.isFavorite != cloudEntry.isFavorite {
-                        print("Favorite status differs for entry \(cloudEntry.id): Local: \(existingEntry.isFavorite), Cloud: \(cloudEntry.isFavorite)")
                         // Preserve local favorite status and update cloud
                         cloudEntry.isFavorite = existingEntry.isFavorite
                         
@@ -156,7 +229,9 @@ class WritingViewModel: ObservableObject {
             }
             
             // Convert the dictionary back to array and sort
-            entries = Array(entryDict.values).sorted { $0.date > $1.date }
+            await MainActor.run {
+                entries = Array(entryDict.values).sorted { $0.date > $1.date }
+            }
             
             // Save to local store while avoiding duplicates
             for entry in entries {
@@ -171,7 +246,7 @@ class WritingViewModel: ObservableObject {
                         try await cloudKitManager.updateEntry(entry) // Use updateEntry instead of saveEntry
                         uploadedEntries += 1
                     } catch {
-                        print("Error saving entry to cloud: \(error)")
+                        print("❌ Error saving entry to cloud: \(error.localizedDescription)")
                         continue
                     }
                 }
@@ -179,8 +254,11 @@ class WritingViewModel: ObservableObject {
             
             print("📱 Sync complete - Updated: \(updatedEntries), Added: \(addedEntries), Uploaded: \(uploadedEntries)")
         } catch {
-            print("❌ Error syncing with cloud: \(error)")
-            entries = entryStore.entries
+            print("❌ Error syncing with cloud: \(error.localizedDescription)")
+            await MainActor.run {
+                entries = entryStore.entries
+            }
+            throw error
         }
     }
     
@@ -195,19 +273,17 @@ class WritingViewModel: ObservableObject {
         editingEntry = entry
     }
     
-    func addEntry(_ entry: WritingEntry) {
+    func addEntry(_ entry: WritingEntry) async throws {
         entryStore.saveEntry(entry)
         entries = entryStore.entries
         
         // Double-check preview mode status before any cloud operations
-        if useCloudStorage && !isPreviewMode && !UserDefaults.standard.bool(forKey: "isPreviewModeEnabled") {
-            Task {
-                try? await cloudKitManager.saveEntry(entry)
-            }
+        if useCloudStorage {
+            try await cloudKitManager.saveEntry(entry)
         }
     }
     
-    func updateEntry(entry: WritingEntry, newContent: String) async -> Bool {
+    func updateEntry(entry: WritingEntry, newContent: String) async throws -> Bool {
         guard entry.isEditable else { return false }
         
         let wordCount = newContent.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.count
@@ -220,13 +296,13 @@ class WritingViewModel: ObservableObject {
         entries = entryStore.entries
         
         // Double-check preview mode status before any cloud operations
-        if useCloudStorage && !isPreviewMode && !UserDefaults.standard.bool(forKey: "isPreviewModeEnabled") {
-            try? await cloudKitManager.updateEntry(updatedEntry)
+        if useCloudStorage {
+            try await cloudKitManager.updateEntry(updatedEntry)
         }
         return true
     }
     
-    func toggleFavorite(for entry: WritingEntry) async {
+    func toggleFavorite(for entry: WritingEntry) async throws {
         let updatedEntry = entry
         updatedEntry.isFavorite.toggle()
         
@@ -234,25 +310,25 @@ class WritingViewModel: ObservableObject {
         entries = entryStore.entries
         
         // Double-check preview mode status before any cloud operations
-        if useCloudStorage && !isPreviewMode && !UserDefaults.standard.bool(forKey: "isPreviewModeEnabled") {
-            try? await cloudKitManager.updateEntry(updatedEntry)
+        if useCloudStorage {
+            try await cloudKitManager.updateEntry(updatedEntry)
         }
     }
     
-    func deleteEntry(_ entry: WritingEntry) async {
+    func deleteEntry(_ entry: WritingEntry) async throws {
         await entryStore.deleteEntry(entry)
         entries = entryStore.entries
         UserDefaults.standard.set(entry.date, forKey: "lastDeletedEntryDate")
         
         // Double-check preview mode status before any cloud operations
-        if useCloudStorage && !isPreviewMode && !UserDefaults.standard.bool(forKey: "isPreviewModeEnabled") {
-            try? await cloudKitManager.deleteEntry(entry)
+        if useCloudStorage {
+            try await cloudKitManager.deleteEntry(entry)
         }
     }
     
-    // MARK: - Preview Mode Functions
+    // MARK: - Helper Functions
     
-    func addEntryWithCustomDate(prompt: String, content: String, date: Date, isFavorite: Bool = false, mode: String = "dailyHabit") async {
+    func addEntryWithCustomDate(prompt: String, content: String, date: Date, isFavorite: Bool = false, mode: String = "dailyHabit") async throws {
         let writingMode = WritingEntry.WritingMode(rawValue: mode) ?? .dailyHabit
         let entry = WritingEntry(
             date: date,
@@ -261,29 +337,27 @@ class WritingViewModel: ObservableObject {
             isFavorite: isFavorite,
             writingMode: writingMode
         )
-        entryStore.saveEntry(entry)
-        entries = entryStore.entries
+        try await addEntry(entry)
     }
     
-    func clearEntries() async {
-        await entryStore.clearEntries()
+    func clearEntries() async throws {
+        try await entryStore.clearEntries()
         entries = []
     }
     
     // Method to refresh entries from the entry store
-    func refreshEntries() {
+    func refreshEntries() async throws {
         entries = entryStore.entries
+        try await resetForNewDay()
     }
     
-    private func resetForNewDay() {
-        Task {
-            await loadPrompt()
-        }
+    private func resetForNewDay() async throws {
+        try await loadPrompt()
     }
     
     // MARK: - Helper Functions
     
-    func saveEntry(prompt: String, content: String) async -> Bool {
+    func saveEntry(prompt: String, content: String) async throws -> Bool {
         // Content validation
         let wordCount = content.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.count
         
@@ -304,23 +378,37 @@ class WritingViewModel: ObservableObject {
             writingMode: writingMode
         )
         
+        // Save locally first for immediate UI update
         entryStore.saveEntry(entry)
-        entries = entryStore.entries
+        
+        // Update UI state immediately
+        await MainActor.run {
+            entries.insert(entry, at: 0)
+        }
         
         // Record the streak when an entry is saved (only for dailyHabit mode)
         if writingMode == .dailyHabit {
-            HabitsManager.shared.recordWritingForToday()
+            try await HabitsManager.shared.recordWritingForToday()
             
             // Clear notifications since user has written for the day
             NotificationManager.shared.clearBadgeCount()
             
             // Check for achievements
-            AchievementsManager.shared.checkForAchievements(at: entry.date)
+            try await AchievementsManager.shared.checkForAchievements(at: entry.date)
+            
+            // Reset for new day after saving
+            try await resetForNewDay()
         }
         
-        // Double-check preview mode status before any cloud operations
-        if useCloudStorage && !isPreviewMode && !UserDefaults.standard.bool(forKey: "isPreviewModeEnabled") {
-            try? await cloudKitManager.saveEntry(entry)
+        // Handle cloud sync in the background
+        if useCloudStorage {
+            try await cloudKitManager.saveEntry(entry)
+            // After successful cloud save, update the entry in the list to ensure consistency
+            await MainActor.run {
+                if let index = entries.firstIndex(where: { $0.id == entry.id }) {
+                    entries[index] = entry
+                }
+            }
         }
         
         return true
@@ -348,22 +436,25 @@ class WritingViewModel: ObservableObject {
         }
     }
     
-    nonisolated func saveEntry(_ entry: WritingEntry) {
-        // Use nonisolated accessor to get CloudKitManager shared instance
-        let cloudKitManager = CloudKitManager.nonisolatedShared
+    // Optimize entry saving
+    func saveEntry(_ entry: WritingEntry) async throws {
         entryStore.saveEntry(entry)
+        entryCache.setObject(entry, forKey: entry.id.uuidString as NSString)
         
-        Task { @MainActor in
-            entries = entryStore.entries
-            
-            // Double-check preview mode status before any cloud operations
-            if nonisolatedUseCloudStorage && !nonisolatedIsPreviewMode && !UserDefaults.standard.bool(forKey: "isPreviewModeEnabled") {
-                do {
-                    try await cloudKitManager.saveEntry(entry)
-                } catch {
-                    print("Error saving entry to cloud: \(error.localizedDescription)")
-                }
+        await MainActor.run {
+            if let index = entries.firstIndex(where: { $0.id == entry.id }) {
+                entries[index] = entry
+            } else {
+                entries.append(entry)
             }
         }
+        
+        if useCloudStorage {
+            try await cloudKitManager.saveEntry(entry)
+        }
+    }
+    
+    func getCurrentPrompt() -> String {
+        return getPromptForGenre(selectedGenre)
     }
 }

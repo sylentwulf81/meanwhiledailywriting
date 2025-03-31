@@ -113,60 +113,7 @@ struct EntryDetailView: View {
         }
         // conditional toolbar remove
         .safeAreaInset(edge: .bottom) {
-            HStack(spacing: 30) {
-                // delete button display
-                Button(action: {
-                    showDeleteAlert = true
-                }) {
-                    VStack(spacing: 4) {
-                        Image(systemName: "trash")
-                            .foregroundColor(.red)
-                            .frame(height: 20)
-                        Text("Delete")
-                            .font(.caption)
-                            .foregroundColor(.red)
-                    }
-                }
-                
-                // share Button
-                Button(action: {
-                    isSharePresented = true
-                }) {
-                    VStack(spacing: 4) {
-                        Image(systemName: "square.and.arrow.up")
-                            .foregroundColor(themeManager.currentTheme.accent)
-                            .frame(height: 20)
-                        Text("Share")
-                            .font(.caption)
-                            .foregroundColor(themeManager.currentTheme.accent)
-                    }
-                }
-                
-                // favorite Button
-                Button(action: {
-                    Task {
-                        await viewModel.toggleFavorite(for: entry)
-                        isFavorite.toggle()
-                    }
-                }) {
-                    VStack(spacing: 4) {
-                        Image(systemName: isFavorite ? "star.fill" : "star")
-                            .foregroundColor(isFavorite ? .yellow : themeManager.currentTheme.subtitle)
-                            .frame(height: 20)
-                        Text("Favorite")
-                            .font(.caption)
-                            .foregroundColor(isFavorite ? .yellow : themeManager.currentTheme.subtitle)
-                    }
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity)
-            .background(themeManager.currentTheme.background.opacity(0.9))
-            .cornerRadius(12)
-            .shadow(color: Color.black.opacity(0.1), radius: 2, x: 0, y: 1)
-            .padding(.horizontal, 16)
-            .padding(.bottom, 8)
+            actionButtons
         }
         .sheet(isPresented: $isSharePresented) {
             ShareView(itemsToShare: [entry.content])
@@ -185,8 +132,94 @@ struct EntryDetailView: View {
     // Separate function to handle async deletion
     private func deleteEntry() {
         Task {
-            await viewModel.deleteEntry(entry)
-            dismiss() // return to previous page on action
+            do {
+                try await viewModel.deleteEntry(entry)
+                dismiss() // return to previous page on action
+            } catch {
+                print("Error deleting entry: \(error.localizedDescription)")
+            }
         }
+    }
+    
+    // Toolbar positioned at bottom with action buttons
+    private var actionButtons: some View {
+        HStack(spacing: 30) {
+            // delete Button
+            Button(action: {
+                showDeleteAlert = true
+            }) {
+                VStack(spacing: 4) {
+                    Image(systemName: "trash")
+                        .foregroundColor(.red)
+                        .frame(height: 20)
+                    Text("Delete")
+                        .font(.caption)
+                        .foregroundColor(.red)
+                }
+            }
+            
+            // share Button
+            Button(action: {
+                isSharePresented = true
+            }) {
+                VStack(spacing: 4) {
+                    Image(systemName: "square.and.arrow.up")
+                        .foregroundColor(themeManager.currentTheme.accent)
+                        .frame(height: 20)
+                    Text("Share")
+                        .font(.caption)
+                        .foregroundColor(themeManager.currentTheme.accent)
+                }
+            }
+            
+            // favorite Button
+            Button(action: {
+                Task {
+                    do {
+                        try await viewModel.toggleFavorite(for: entry)
+                        isFavorite.toggle()
+                    } catch {
+                        // Handle the error appropriately
+                        print("Error toggling favorite: \(error)")
+                        // You might want to show an alert to the user here
+                    }
+                }
+            }) {
+                VStack(spacing: 4) {
+                    Image(systemName: isFavorite ? "star.fill" : "star")
+                        .foregroundColor(isFavorite ? .yellow : themeManager.currentTheme.subtitle)
+                        .frame(height: 20)
+                    Text("Favorite")
+                        .font(.caption)
+                        .foregroundColor(isFavorite ? .yellow : themeManager.currentTheme.subtitle)
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity)
+        .background(themeManager.currentTheme.background.opacity(0.9))
+        .cornerRadius(12)
+        .shadow(color: Color.black.opacity(0.1), radius: 2, x: 0, y: 1)
+        .padding(.horizontal, 16)
+        .padding(.bottom, safeAreaInsets.bottom > 0 ? 8 : 16)
+    }
+    
+    // Get safe area insets
+    private var safeAreaInsets: EdgeInsets {
+        let keyWindow = UIApplication.shared.connectedScenes
+            .filter { $0.activationState == .foregroundActive }
+            .map { $0 as? UIWindowScene }
+            .compactMap { $0 }
+            .first?.windows
+            .filter { $0.isKeyWindow }
+            .first
+        
+        return EdgeInsets(
+            top: keyWindow?.safeAreaInsets.top ?? 0,
+            leading: keyWindow?.safeAreaInsets.left ?? 0,
+            bottom: keyWindow?.safeAreaInsets.bottom ?? 0,
+            trailing: keyWindow?.safeAreaInsets.right ?? 0
+        )
     }
 }

@@ -13,7 +13,14 @@ struct ICloudSectionView: View {
     @Binding var backupSuccessMessage: String
     @Binding var restoreErrorMessage: String
     
-    let isPreviewModeActive: Bool
+    @State private var showBackupError = false
+    @State private var backupErrorMessage = ""
+    @State private var isSyncingHabits = false
+    @State private var showHabitSyncSuccess = false
+    @State private var showHabitSyncError = false
+    @State private var habitSyncErrorMessage = ""
+    
+    // Preview mode removed
     
     var body: some View {
         Section(header: Text("iCloud")) {
@@ -39,7 +46,7 @@ struct ICloudSectionView: View {
                     }
                 )
             }
-            .disabled(isPreviewModeActive)
+
             
             if useCloudStorage {
                 NavigationLink(destination: CloudDetailsView(entries: viewModel.entries)) {
@@ -62,7 +69,7 @@ struct ICloudSectionView: View {
                         }
                     }
                 )
-                .disabled(isBackingUp || isRestoring || isPreviewModeActive)
+                .disabled(isBackingUp || isRestoring)
                 .alert("Backup Complete", isPresented: $showBackupSuccess) {
                     Button("OK", role: .cancel) { }
                 } message: {
@@ -79,13 +86,62 @@ struct ICloudSectionView: View {
                         }
                     }
                 )
-                .disabled(isBackingUp || isRestoring || isPreviewModeActive)
+                .disabled(isBackingUp || isRestoring)
                 .alert("Restore Error", isPresented: $showRestoreError) {
                     Button("OK", role: .cancel) { }
                 } message: {
                     Text(restoreErrorMessage)
                 }
             }
+            
+            // Add habit sync button
+            Button(action: {
+                Task {
+                    await syncHabitsData()
+                }
+            }) {
+                HStack {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                    Text("Force Sync Habit Data")
+                    if isSyncingHabits {
+                        Spacer()
+                        ProgressView()
+                    }
+                }
+            }
+            .disabled(isSyncingHabits || isBackingUp || isRestoring)
+        }
+        .alert("Sync Complete", isPresented: $showHabitSyncSuccess) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text("Habit data has been synchronized successfully.")
+        }
+        .alert("Sync Error", isPresented: $showHabitSyncError) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(habitSyncErrorMessage)
+        }
+    }
+    
+    private func syncHabitsData() async {
+        await MainActor.run {
+            isSyncingHabits = true
+        }
+        
+        do {
+            try await HabitsManager.forceFullSync()
+            await MainActor.run {
+                showHabitSyncSuccess = true
+            }
+        } catch {
+            await MainActor.run {
+                habitSyncErrorMessage = error.localizedDescription
+                showHabitSyncError = true
+            }
+        }
+        
+        await MainActor.run {
+            isSyncingHabits = false
         }
     }
     
@@ -137,6 +193,11 @@ struct ICloudSectionView: View {
                 // Also update the local store to ensure persistence
                 for entry in entries {
                     viewModel.accessEntryStore.updateEntry(entry)
+                }
+                
+                // Sync habits data with restored entries
+                Task {
+                    try? await HabitsManager.shared.syncWithEntriesData()
                 }
                 
                 isRestoring = false

@@ -12,30 +12,45 @@ struct EntriesTab: View {
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Entries".localized)
+                // Title in same position/style as Collection view
+                Text("Entries")
                     .font(.largeTitle)
                     .fontWeight(.bold)
                     .foregroundColor(themeManager.currentTheme.title)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal)
                     .padding(.top)
+                    .background(themeManager.currentTheme.background)
                 
+                // Content area
                 if viewModel.entries.isEmpty && !isLoading {
                     WelcomeView()
+                } else {
+                    SearchFilterBar(
+                        searchText: $searchText,
+                        selectedFilter: $selectedFilter,
+                        isVisible: !viewModel.entries.isEmpty
+                    )
+                    
+                    EntriesList(
+                        viewModel: viewModel,
+                        searchText: searchText,
+                        selectedFilter: selectedFilter,
+                        isLoading: isLoading,
+                        isViewingEntry: $isViewingEntry
+                    )
+                    .padding(.bottom, 16)
                 }
-                
-                SearchFilterBar(
-                    searchText: $searchText,
-                    selectedFilter: $selectedFilter,
-                    isVisible: !viewModel.entries.isEmpty
-                )
-                
-                EntriesList(
-                    viewModel: viewModel,
-                    searchText: searchText,
-                    selectedFilter: selectedFilter,
-                    isLoading: isLoading,
-                    isViewingEntry: $isViewingEntry
-                )
+            }
+            .background(themeManager.currentTheme.background)
+            .navigationBarHidden(true)
+            .onAppear {
+                // Ensure loading state is eventually reset
+                if isLoading {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+                        isLoading = false
+                    }
+                }
             }
         }
     }
@@ -46,14 +61,13 @@ struct WelcomeView: View {
     @EnvironmentObject var themeManager: ThemeManager
     
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 20) {
             Text("Welcome to Meanwhile!")
-                .font(.title)
-                .fontWeight(.bold)
+                .font(.system(size: 24, weight: .bold))
                 .foregroundColor(themeManager.currentTheme.title)
             
             Text("This is where your journal entries will appear.\nTap the button below to start writing.")
-                .font(.body)
+                .font(.system(size: 16))
                 .multilineTextAlignment(.center)
                 .foregroundColor(themeManager.currentTheme.subtitle)
                 .padding(.horizontal)

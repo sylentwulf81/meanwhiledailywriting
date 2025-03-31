@@ -31,7 +31,7 @@ struct AboutInspirationView: View {
                         .foregroundColor(themeManager.currentTheme.title)
                         .frame(maxWidth: .infinity, alignment: .center)
                     
-                    Text("b. 1946")
+                    Text("1946 - 2025")
                         .font(.title)
                         .fontWeight(.bold)
                         .foregroundColor(themeManager.currentTheme.title)

@@ -6,29 +6,37 @@ struct EntryRowView: View {
     
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(formatDate(entry.date))
+            // Date row
+            Text(entry.date.formatted(date: .abbreviated, time: .omitted))
                 .font(.subheadline)
                 .foregroundColor(themeManager.currentTheme.subtitle)
             
-            Text(entry.prompt)
-                .font(.headline)
-                .foregroundColor(themeManager.currentTheme.text)
-                .lineLimit(2)
+            Divider()
+                .background(themeManager.currentTheme.subtitle.opacity(0.2))
+                .padding(.vertical, 4)
             
+            // Preview of content (now more prominent)
             let previewText = entry.content.prefix(100).trimmingCharacters(in: .whitespacesAndNewlines)
             if !previewText.isEmpty {
                 Text(previewText)
-                    .font(.body)
-                    .foregroundColor(themeManager.currentTheme.subtitle)
+                    .font(.headline)
+                    .foregroundColor(themeManager.currentTheme.text)
                     .lineLimit(2)
             }
+            
+            // Prompt row (now less prominent)
+            Text(entry.prompt)
+                .font(.subheadline)
+                .foregroundColor(themeManager.currentTheme.subtitle)
+                .lineLimit(2)
         }
-        .padding(.vertical, 8)
-    }
-    
-    private func formatDate(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "MMM d, yyyy"
-        return formatter.string(from: date)
+        .padding(.vertical, 12)
+        .padding(.horizontal, 16)
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(themeManager.currentTheme.subtitle.opacity(0.2), lineWidth: 1.5)
+        )
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
     }
 } 

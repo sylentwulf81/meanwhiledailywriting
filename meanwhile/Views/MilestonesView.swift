@@ -11,42 +11,40 @@ struct MilestonesView: View {
     ]
     
     var body: some View {
-        ScrollView {
-            VStack(spacing: 20) {
-                // Category Picker
-                Picker("Category", selection: $selectedCategory) {
-                    ForEach(MilestoneCategory.allCases, id: \.self) { category in
-                        Text(category.rawValue)
-                            .tag(category)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-                
-                // Milestones Grid
-                TabView(selection: $selectedCategory) {
-                    ForEach(MilestoneCategory.allCases, id: \.self) { category in
-                        ScrollView {
-                            LazyVGrid(columns: columns, spacing: 16) {
-                                ForEach(WritingMilestone.milestones(for: category)) { milestone in
-                                    MilestoneCard(milestone: milestone)
-                                        .onTapGesture {
-                                            showingMilestoneDetail = milestone
-                                        }
-                                }
-                            }
-                            .padding(.horizontal)
-                            .padding(.top, 8)
-                        }
+        VStack(spacing: 0) {
+            // Category Picker
+            Picker("Category", selection: $selectedCategory) {
+                ForEach(MilestoneCategory.allCases, id: \.self) { category in
+                    Text(category.rawValue)
                         .tag(category)
-                    }
                 }
-                .tabViewStyle(.page(indexDisplayMode: .never))
-                .frame(minHeight: 600)
             }
-            .padding(.vertical)
+            .pickerStyle(.segmented)
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+            
+            // Milestones Grid
+            TabView(selection: $selectedCategory) {
+                ForEach(MilestoneCategory.allCases, id: \.self) { category in
+                    ScrollView {
+                        LazyVGrid(columns: columns, spacing: 16) {
+                            ForEach(WritingMilestone.milestones(for: category)) { milestone in
+                                MilestoneCard(milestone: milestone)
+                                    .onTapGesture {
+                                        showingMilestoneDetail = milestone
+                                    }
+                            }
+                        }
+                        .padding(.horizontal)
+                        .padding(.top, 8)
+                        .padding(.bottom, 30)
+                    }
+                    .tag(category)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
         }
-        .background(themeManager.currentTheme.background.ignoresSafeArea())
+        .background(themeManager.currentTheme.background)
         .navigationTitle("Milestones")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $showingMilestoneDetail) { milestone in
@@ -58,14 +56,17 @@ struct MilestonesView: View {
 struct MilestoneCard: View {
     @EnvironmentObject var themeManager: ThemeManager
     let milestone: WritingMilestone
+    @State private var progress: Double = 0
+    @State private var isAchieved: Bool = false
+    @State private var error: Error?
     
     var body: some View {
         VStack(spacing: 12) {
             // Icon
             Image(systemName: milestone.iconName)
                 .font(.system(size: 32))
-                .foregroundColor(milestone.isAchieved ? themeManager.currentTheme.accent : .gray)
-                .opacity(milestone.isAchieved ? 1 : 0.5)
+                .foregroundColor(isAchieved ? themeManager.currentTheme.accent : .gray)
+                .opacity(isAchieved ? 1 : 0.5)
             
             // Title
             Text(milestone.name)
@@ -82,8 +83,7 @@ struct MilestoneCard: View {
                 .lineLimit(2)
             
             // Progress indicator for unachieved milestones
-            if !milestone.isAchieved {
-                let progress = progressTowardsMilestone(milestone)
+            if !isAchieved {
                 ProgressView(value: progress)
                     .tint(themeManager.currentTheme.accent)
                     .padding(.top, 4)
@@ -101,23 +101,53 @@ struct MilestoneCard: View {
         .overlay(
             RoundedRectangle(cornerRadius: 12)
                 .stroke(
-                    milestone.isAchieved ? themeManager.currentTheme.accent : Color.clear,
+                    isAchieved ? themeManager.currentTheme.accent : Color.clear,
                     lineWidth: 2
                 )
         )
+        .task {
+            await updateProgress()
+        }
+        // Add refresh on notification
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("HabitsDataChanged"))) { _ in
+            Task {
+                await updateProgress()
+            }
+        }
+        .alert("Error", isPresented: .constant(error != nil)) {
+            Button("OK") {
+                error = nil
+            }
+        } message: {
+            if let error = error {
+                Text(error.localizedDescription)
+            }
+        }
     }
     
-    private func progressTowardsMilestone(_ milestone: WritingMilestone) -> Double {
-        let current: Double
-        switch milestone.category {
-        case .streaks:
-            current = Double(HabitsManager.shared.currentStreak)
-        case .lifetime:
-            current = Double(HabitsManager.shared.lifetimeWritingDays)
-        case .special:
-            return 0
+    private func updateProgress() async {
+        do {
+            let habits = HabitsManager.shared
+            let current: Double
+            
+            switch milestone.category {
+            case .streaks:
+                current = Double(habits.currentStreak)
+            case .lifetime:
+                current = Double(habits.lifetimeWritingDays)
+            case .special:
+                current = 0
+            }
+            
+            // Get achievement status
+            isAchieved = try await milestone.isAchieved()
+            
+            // Calculate progress
+            progress = min(current / Double(milestone.requirement), 0.99)
+        } catch {
+            self.error = error
+            print("Error updating milestone progress: \(error)")
         }
-        return min(current / Double(milestone.requirement), 0.99)
     }
 }
 
@@ -125,6 +155,9 @@ struct MilestoneDetailView: View {
     @Environment(\.dismiss) var dismiss
     @EnvironmentObject var themeManager: ThemeManager
     let milestone: WritingMilestone
+    @State private var progress: Double = 0
+    @State private var isAchieved: Bool = false
+    @State private var error: Error?
     
     var body: some View {
         NavigationView {
@@ -133,8 +166,8 @@ struct MilestoneDetailView: View {
                     // Large Icon
                     Image(systemName: milestone.iconName)
                         .font(.system(size: 64))
-                        .foregroundColor(milestone.isAchieved ? themeManager.currentTheme.accent : .gray)
-                        .opacity(milestone.isAchieved ? 1 : 0.5)
+                        .foregroundColor(isAchieved ? themeManager.currentTheme.accent : .gray)
+                        .opacity(isAchieved ? 1 : 0.5)
                     
                     // Title
                     Text(milestone.name)
@@ -151,12 +184,11 @@ struct MilestoneDetailView: View {
                     
                     // Status
                     VStack(spacing: 8) {
-                        Text(milestone.isAchieved ? "Achieved!" : "In Progress")
+                        Text(isAchieved ? "Achieved!" : "In Progress")
                             .font(.headline)
-                            .foregroundColor(milestone.isAchieved ? themeManager.currentTheme.accent : themeManager.currentTheme.text)
+                            .foregroundColor(isAchieved ? themeManager.currentTheme.accent : themeManager.currentTheme.text)
                         
-                        if !milestone.isAchieved {
-                            let progress = progressTowardsMilestone(milestone)
+                        if !isAchieved {
                             ProgressView(value: progress)
                                 .tint(themeManager.currentTheme.accent)
                                 .padding(.horizontal)
@@ -172,7 +204,7 @@ struct MilestoneDetailView: View {
                     .padding(.horizontal)
                     
                     // Quote Card (specific to this milestone)
-                    if milestone.isAchieved {
+                    if isAchieved {
                         let (quote, attribution) = getQuoteForMilestone(milestone)
                         QuoteCardView(quote: quote, attribution: attribution)
                             .padding(.horizontal)
@@ -190,19 +222,49 @@ struct MilestoneDetailView: View {
                 }
             }
         }
+        .task {
+            await updateProgress()
+        }
+        // Add refresh on notification
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("HabitsDataChanged"))) { _ in
+            Task {
+                await updateProgress()
+            }
+        }
+        .alert("Error", isPresented: .constant(error != nil)) {
+            Button("OK") {
+                error = nil
+            }
+        } message: {
+            if let error = error {
+                Text(error.localizedDescription)
+            }
+        }
     }
     
-    private func progressTowardsMilestone(_ milestone: WritingMilestone) -> Double {
-        let current: Double
-        switch milestone.category {
-        case .streaks:
-            current = Double(HabitsManager.shared.currentStreak)
-        case .lifetime:
-            current = Double(HabitsManager.shared.lifetimeWritingDays)
-        case .special:
-            return 0
+    private func updateProgress() async {
+        do {
+            let habits = HabitsManager.shared
+            let current: Double
+            
+            switch milestone.category {
+            case .streaks:
+                current = Double(habits.currentStreak)
+            case .lifetime:
+                current = Double(habits.lifetimeWritingDays)
+            case .special:
+                current = 0
+            }
+            
+            // Get achievement status
+            isAchieved = try await milestone.isAchieved()
+            
+            // Calculate progress
+            progress = min(current / Double(milestone.requirement), 0.99)
+        } catch {
+            self.error = error
+            print("Error updating milestone progress: \(error)")
         }
-        return min(current / Double(milestone.requirement), 0.99)
     }
     
     // Function to get a specific quote for each milestone
@@ -210,6 +272,8 @@ struct MilestoneDetailView: View {
         // Define quotes based on milestone id or name
         switch milestone.id {
         // Streak milestones
+        case "streak_1":
+            return ("The journey of a thousand miles begins with one step.", "Lao Tzu")
         case "streak_3":
             return ("The scariest moment is always just before you start.", "Stephen King")
         case "streak_7":
@@ -222,25 +286,45 @@ struct MilestoneDetailView: View {
             return ("Write hard and clear about what hurts.", "Ernest Hemingway")
         case "streak_100":
             return ("Start writing, no matter what. The water does not flow until the faucet is turned on.", "Louis L'Amour")
-            
+        case "streak_365":
+            return ("A year from now you may wish you had started today.", "Karen Lamb")
+        
         // Lifetime milestones
+        case "lifetime_1":
+            return ("The first draft is just you telling yourself the story.", "Terry Pratchett")
         case "lifetime_10":
             return ("A professional writer is an amateur who didn't quit.", "Richard Bach")
-        case "lifetime_30":
+        case "lifetime_25":
             return ("There is no greater agony than bearing an untold story inside you.", "Maya Angelou")
         case "lifetime_50":
             return ("If there's a book that you want to read, but it hasn't been written yet, then you must write it.", "Toni Morrison")
         case "lifetime_100":
             return ("A word after a word after a word is power.", "Margaret Atwood")
-        case "lifetime_365":
+        case "lifetime_250":
             return ("You can always edit a bad page. You can't edit a blank page.", "Jodi Picoult")
-            
+        case "lifetime_500":
+            return ("The purpose of a writer is to keep civilization from destroying itself.", "Albert Camus")
+        case "lifetime_1000":
+            return ("A thousand words a day is a book a year.", "Stephen King")
+        
         // Special milestones
         case "early_bird":
-            return ("The first draft of anything is shit.", "Ernest Hemingway")
+            return ("The early bird catches the worm.", "English Proverb")
         case "night_owl":
             return ("Night is the time to listen to the whispering of your own heart.", "Katherine Center")
-            
+        case "weekend_warrior":
+            return ("Weekends are a bit like rainbows; they look good from a distance but disappear when you get up close to them.", "John Shirley")
+        case "perfect_week":
+            return ("A week is a long time in writing.", "Adapted from Harold Wilson")
+        case "monthly_master":
+            return ("Thirty days hath September, April, June, and November.", "Traditional Rhyme")
+        case "seasonal_scribe":
+            return ("To everything there is a season, and a time to every purpose under the heaven.", "Ecclesiastes 3:1")
+        case "comeback_king":
+            return ("It's never too late to be what you might have been.", "George Eliot")
+        case "double_session":
+            return ("Double the pleasure, double the fun.", "M&M's Slogan")
+        
         // Default quote if milestone ID is not recognized
         default:
             return ("The only way to do great work is to love what you do.", "Steve Jobs")

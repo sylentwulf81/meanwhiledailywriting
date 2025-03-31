@@ -2,13 +2,17 @@ import SwiftUI
 
 struct WritingInsightsView: View {
     @EnvironmentObject var themeManager: ThemeManager
-    @State private var insights: WeeklyInsights
+    @State private var insights: WeeklyInsights = WeeklyInsights(
+        totalWordCount: 0,
+        averageWordCount: 0,
+        totalSessions: 0,
+        mostProductiveDay: Calendar.current.component(.weekday, from: Date()),
+        mostProductiveHour: 9,
+        longestStreak: 0,
+        currentStreak: 0,
+        averageSessionDuration: 0
+    )
     @State private var isRefreshing = false
-    
-    init() {
-        // Load initial insights
-        _insights = State(initialValue: WritingInsightsManager.shared.getWeeklyInsights())
-    }
     
     var body: some View {
         ScrollView {
@@ -33,11 +37,15 @@ struct WritingInsightsView: View {
                 .padding(.horizontal)
             }
             .padding(.vertical)
+            .padding(.bottom, 80)
         }
-        .background(themeManager.currentTheme.background.ignoresSafeArea())
+        .background(themeManager.currentTheme.background)
         .navigationTitle("Writing Insights")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable {
+            await refreshInsights()
+        }
+        .task {
             await refreshInsights()
         }
     }
@@ -176,7 +184,7 @@ struct WritingInsightsView: View {
         // Artificial delay to show refresh indicator
         try? await Task.sleep(nanoseconds: 500_000_000)
         
-        insights = WritingInsightsManager.shared.getWeeklyInsights()
+        insights = await WritingInsightsManager.shared.getWeeklyInsights()
         isRefreshing = false
     }
 }

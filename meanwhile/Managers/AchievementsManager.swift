@@ -87,7 +87,7 @@ class AchievementsManager: ObservableObject {
     
     // MARK: - Achievement Checking
     
-    func checkForAchievements(at date: Date = Date()) {
+    func checkForAchievements(at date: Date = Date()) async {
         let calendar = Calendar.current
         let hour = calendar.component(.hour, from: date)
         
@@ -105,7 +105,7 @@ class AchievementsManager: ObservableObject {
         let weekday = calendar.component(.weekday, from: date)
         if weekday == 1 || weekday == 7 { // Sunday or Saturday
             let otherWeekendDay = weekday == 1 ? 7 : 1
-            let writtenDates = HabitsManager.shared.writtenDates
+            let writtenDates = await HabitsManager.shared.writtenDates
             
             // Check if user has written on the other weekend day this week
             let hasWrittenOtherDay = writtenDates.contains { otherDate in
@@ -120,12 +120,13 @@ class AchievementsManager: ObservableObject {
         }
         
         // Perfect Week
-        if HabitsManager.shared.currentStreak >= 7 {
+        let currentStreak = await HabitsManager.shared.currentStreak
+        if currentStreak >= 7 {
             unlockAchievement("perfect_week")
         }
         
         // Monthly Master
-        let writtenDates = HabitsManager.shared.writtenDates
+        let writtenDates = await HabitsManager.shared.writtenDates
         let writtenDaysThisMonth = writtenDates.filter {
             calendar.isDate($0, equalTo: date, toGranularity: .month)
         }.count
@@ -153,7 +154,7 @@ class AchievementsManager: ObservableObject {
         }
         
         // Comeback King
-        if let lastDate = HabitsManager.shared.lastWritingDate,
+        if let lastDate = await HabitsManager.shared.lastWritingDate,
            let daysSinceLastWrite = calendar.dateComponents([.day], from: lastDate, to: date).day,
            daysSinceLastWrite >= 7 {
             unlockAchievement("comeback_king")
@@ -170,13 +171,15 @@ class AchievementsManager: ObservableObject {
     
     /// Checks and unlocks all milestones that a user qualifies for
     /// Call this after app launch and iCloud sync to ensure milestones are properly granted
-    func checkAllMilestones() {
+    func checkAllMilestones() async {
         print("🏆 Checking all milestones...")
-        let habits = HabitsManager.shared
+        let habits = await HabitsManager.shared
         
         // Check streak milestones
         for milestone in WritingMilestone.streakMilestones {
-            if (habits.currentStreak >= milestone.requirement || habits.longestStreak >= milestone.requirement) &&
+            let currentStreak = await habits.currentStreak
+            let longestStreak = await habits.longestStreak
+            if (currentStreak >= milestone.requirement || longestStreak >= milestone.requirement) &&
                !unlockedAchievements.contains(milestone.id) {
                 print("🎯 Qualifying for streak milestone: \(milestone.name)")
                 unlockAchievement(milestone.id)
@@ -185,7 +188,8 @@ class AchievementsManager: ObservableObject {
         
         // Check lifetime milestones
         for milestone in WritingMilestone.lifetimeMilestones {
-            if habits.lifetimeWritingDays >= milestone.requirement &&
+            let lifetimeDays = await habits.lifetimeWritingDays
+            if lifetimeDays >= milestone.requirement &&
                !unlockedAchievements.contains(milestone.id) {
                 print("🎯 Qualifying for lifetime milestone: \(milestone.name)")
                 unlockAchievement(milestone.id)
@@ -195,7 +199,7 @@ class AchievementsManager: ObservableObject {
         // For special achievements, check specific conditions similar to checkForAchievements
         // Early Bird - check if any entries were written before 9 AM
         let calendar = Calendar.current
-        let writtenDates = habits.writtenDates
+        let writtenDates = await habits.writtenDates
         
         // Weekend Warrior - check if written on both Saturday and Sunday in any week
         var hasWrittenOnSaturday = false
@@ -228,7 +232,8 @@ class AchievementsManager: ObservableObject {
         }
         
         // Perfect Week - check if streak has ever been 7+ days
-        if habits.longestStreak >= 7 && !unlockedAchievements.contains("perfect_week") {
+        let longestStreak = await habits.longestStreak
+        if longestStreak >= 7 && !unlockedAchievements.contains("perfect_week") {
             unlockAchievement("perfect_week")
         }
         
@@ -294,28 +299,59 @@ class AchievementsManager: ObservableObject {
     // MARK: - CloudKit Sync
     
     private func syncToCloud() async {
-        guard cloudKitManager.useCloudStorage && !cloudKitManager.isInPreviewMode() else { return }
+        let useCloudStorage = cloudKitManager.useCloudStorage
+        
+        guard useCloudStorage else { return }
         
         do {
-            let record = CKRecord(recordType: "Achievements", recordID: CKRecord.ID(recordName: "UserAchievements"))
+            // Create a unique identifier field instead of relying on recordName
+            let predicate = NSPredicate(format: "userIdentifier == %@", "default")
+            let query = CKQuery(recordType: "Achievements", predicate: predicate)
+            var record: CKRecord
+            
+            let records = try await cloudKitManager.fetchRecords(query: query)
+            if let existingRecord = records.first {
+                // Update existing record
+                record = existingRecord
+            } else {
+                // Create new record
+                record = CKRecord(recordType: "Achievements")
+                record["userIdentifier"] = "default" as CKRecordValue
+            }
+            
+            // Update record with current achievements
             record["unlockedAchievements"] = Array(unlockedAchievements) as CKRecordValue
             
             try await cloudKitManager.saveRecord(record)
+            print("✅ Synced achievements to CloudKit")
         } catch {
             print("❌ Failed to sync achievements: \(error.localizedDescription)")
         }
     }
     
     func syncWithCloud() async {
-        guard cloudKitManager.useCloudStorage && !cloudKitManager.isInPreviewMode() else { return }
+        let useCloudStorage = cloudKitManager.useCloudStorage
+        let isInPreviewMode = cloudKitManager.isInPreviewMode()
+        
+        guard useCloudStorage && !isInPreviewMode else { return }
         
         do {
-            let predicate = NSPredicate(value: true)
+            // Use the same unique identifier field for querying
+            let predicate = NSPredicate(format: "userIdentifier == %@", "default")
             let query = CKQuery(recordType: "Achievements", predicate: predicate)
             
             let records = try await cloudKitManager.fetchRecords(query: query)
+            
+            if records.isEmpty {
+                print("ℹ️ No achievements found in CloudKit")
+                return
+            }
+            
             guard let record = records.first,
-                  let achievements = record["unlockedAchievements"] as? [String] else { return }
+                  let achievements = record["unlockedAchievements"] as? [String] else {
+                print("⚠️ Invalid achievements record format in CloudKit")
+                return
+            }
             
             await MainActor.run {
                 let oldAchievements = unlockedAchievements
@@ -325,15 +361,16 @@ class AchievementsManager: ObservableObject {
                 // Clear cache if achievements have changed
                 if oldAchievements != unlockedAchievements {
                     WritingMilestone.clearAchievementCache()
-                }
-                
-                // After syncing with cloud, check for any milestones that should be awarded
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
-                    self?.checkAllMilestones()
+                    print("🔄 Updated achievements: \(achievements.count) total")
                 }
             }
+            
+            // After syncing with cloud, check for any milestones that should be awarded
+            Task {
+                await checkAllMilestones()
+            }
         } catch {
-            print("❌ Failed to sync achievements: \(error.localizedDescription)")
+            print("❌ CloudKit achievements sync failed: \(error.localizedDescription)")
         }
     }
 } 

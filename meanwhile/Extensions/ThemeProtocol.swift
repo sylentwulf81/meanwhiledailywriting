@@ -123,55 +123,33 @@ struct DarkTheme: ThemeProtocol {
     var preferredColorScheme: ColorScheme? = .dark
 }
 
-// Golden Hour
-struct GoldenHourTheme: ThemeProtocol {
+// Golden Sunshine - Bright California-inspired theme
+struct GoldenSunshineTheme: ThemeProtocol {
+    var id: String = "goldensunshine"
+    var displayName: String = "Golden Sunshine"
+    
+    // Colors
+    var background: Color = Color(hex: "FFE5B4")     // Peach
+    var elementBackground: Color = Color(hex: "FFF0D4")  // Lighter peach for elements
+    var text: Color = Color(hex: "1E4D2B")           // Forest green for text
+    var accent: Color = Color(hex: "FF8C42")         // Sunset orange
+    var title: Color = Color(hex: "1E4D2B")          // Forest green for titles
+    var subtitle: Color = Color(hex: "4A90E2")       // Ocean blue for subtitles
+    var bullet: Color = Color(hex: "FF8C42")         // Sunset orange for bullets
+    var bodytext: Color = Color(hex: "1E4D2B")       // Forest green for body text
+    var button: Color = Color(hex: "4A90E2")         // Ocean blue for buttons
+    var buttonelement: Color = Color(hex: "FFFFFF")  // White for button elements
+    var callout: Color = Color(hex: "FFD6A5")        // Light peach for callouts
+    
+    // System integration
+    var preferredColorScheme: ColorScheme? = .light   // Light scheme for sunny vibes
+}
+
+// Inland Empire - Desert-inspired theme
+struct InlandEmpireTheme: ThemeProtocol {
     var id: String = "inlandempire"
     var displayName: String = "Inland Empire"
     
-    // Colors
-    var background: Color = Color(hex: "263238")  // Deep Coastal Cypress
-    var elementBackground: Color = Color(hex: "2D3B41")  // Slightly lighter variant for elements
-    var text: Color = Color(hex: "F6F1E9")        // Warm Parchment
-    var accent: Color = Color(hex: "FF9E44")      // California Poppy
-    var title: Color = Color(hex: "D7BE82")       // Golden Sand
-    var subtitle: Color = Color(hex: "85B8CB")    // Malibu Sky Blue
-    var bullet: Color = Color(hex: "EF7674")      // Sunset Pink
-    var bodytext: Color = Color(hex: "F6F1E9")    // Same as text
-    var button: Color = Color(hex: "5085A5")      // Pacific Ocean
-    var buttonelement: Color = Color(hex: "F6F1E9") // Warm Parchment
-    var callout: Color = Color(hex: "223735")     // Deeper variant of background
-    
-    // System integration
-    var preferredColorScheme: ColorScheme? = .dark
-}
-
-// Mulholland
-
-struct MulhollandTheme: ThemeProtocol {
-    var id: String = "mulholland"
-    var displayName: String = "Mulholland"
-    
-    // Colors
-    var background: Color = Color(hex: "2D2A4A")  // Deep Midnight Purple
-    var elementBackground: Color = Color(hex: "353152")  // Slightly lighter variant for elements
-    var text: Color = Color(hex: "F4F1FF")        // Soft Lavender White
-    var accent: Color = Color(hex: "9C6DDE")      // Twilight Violet
-    var title: Color = Color(hex: "A4D4B4")       // Mountain Sage
-    var subtitle: Color = Color(hex: "96BAFF")    // Periwinkle Blue
-    var bullet: Color = Color(hex: "FF7B9C")      // Warm Rose
-    var bodytext: Color = Color(hex: "F4F1FF")    // Same as text for consistency
-    var button: Color = Color(hex: "6184D8")      // Hydrangea Blue
-    var buttonelement: Color = Color(hex: "F4F1FF") // Soft Lavender White
-    var callout: Color = Color(hex: "383552")      // Darker bg variant for callouts/cards
-    
-    // System integration
-    var preferredColorScheme: ColorScheme? = .dark
-}
-
-struct InlandEmpireTheme: ThemeProtocol {
-    var id: String = "goldenhour"
-    var displayName: String = "Golden Hour"
-
     // Colors
     var background: Color = Color(hex: "#E2C9A1")     // Warm sand color
     var elementBackground: Color = Color(hex: "#D4BB8C")  // Slightly darker sand for elements
@@ -186,7 +164,7 @@ struct InlandEmpireTheme: ThemeProtocol {
     var callout: Color = Color(hex: "#7B4E2F")        // Darker brown for navigation bar background
     
     // System integration
-    var preferredColorScheme: ColorScheme? = .light   // Changed to light to match desert brightness
+    var preferredColorScheme: ColorScheme? = .light   // Light scheme for desert brightness
 }
 
 // Burbank - Updated with new color palette
@@ -195,17 +173,17 @@ struct BurbankTheme: ThemeProtocol {
     var displayName: String = "Burbank"
     
     // Colors
-    var background: Color = Color(hex: "0F2C25")     // Phthalo Green
-    var elementBackground: Color = Color(hex: "153832")  // Slightly lighter Phthalo Green for elements
-    var text: Color = Color(hex: "E9E9E9")           // Bright Gray for text
-    var accent: Color = Color(hex: "D23939")         // Jasper red for accent (used for selected elements)
-    var title: Color = Color(hex: "E9E9E9")          // Bright Gray for titles
-    var subtitle: Color = Color(hex: "A6AB9F")       // Quick Silver for subtitles (unselected elements)
-    var bullet: Color = Color(hex: "5A706C")         // Grey Green for bullets
-    var bodytext: Color = Color(hex: "E9E9E9")       // Bright Gray for body text
-    var button: Color = Color(hex: "D23939")         // Jasper red for buttons
-    var buttonelement: Color = Color(hex: "E9E9E9")  // Bright Gray for button elements
-    var callout: Color = Color(hex: "0B211C")        // Darker green for navigation bar background
+    var background: Color = Color(hex: "#1E2B1B")     // Dark urban green
+    var elementBackground: Color = Color(hex: "#243020")  // Slightly lighter green for elements
+    var text: Color = Color(hex: "#E8F0E6")           // Light sage text
+    var accent: Color = Color(hex: "#D64045")         // Urban red accent
+    var title: Color = Color(hex: "#F5F7F4")          // Off-white titles
+    var subtitle: Color = Color(hex: "#A7B8A5")       // Muted sage subtitles
+    var bullet: Color = Color(hex: "#D64045")         // Red bullets
+    var bodytext: Color = Color(hex: "#E8F0E6")       // Light sage body text
+    var button: Color = Color(hex: "#D64045")         // Red buttons
+    var buttonelement: Color = Color(hex: "#F5F7F4")  // Off-white button text
+    var callout: Color = Color(hex: "#2A3627")        // Darker green for callouts
     
     // System integration
     var preferredColorScheme: ColorScheme? = .dark
@@ -217,23 +195,23 @@ struct ChampernowneTheme: ThemeProtocol {
     var displayName: String = "Champernowne"
     
     // Colors
-    var background: Color = Color(hex: "#F0E6FF")     // Light lavender background
-    var elementBackground: Color = Color(hex: "#E2D4F5")  // Slightly darker lavender for elements
-    var text: Color = Color(hex: "#3A265F")           // Dark purple for text (good contrast)
-    var accent: Color = Color(hex: "#8A4FFF")         // Medium bright purple accent
-    var title: Color = Color(hex: "#5D3E90")          // Rich purple for titles
-    var subtitle: Color = Color(hex: "#7B6CA1")       // Muted purple for subtitles
-    var bullet: Color = Color(hex: "#A76BFF")         // Brighter purple for bullets
-    var bodytext: Color = Color(hex: "#3A265F")       // Same dark purple for body text
-    var button: Color = Color(hex: "#8A4FFF")         // Medium purple for buttons
-    var buttonelement: Color = Color(hex: "#FFFFFF")  // White for button text
-    var callout: Color = Color(hex: "#4C3871")        // Darker purple for navigation bar background
+    var background: Color = Color(hex: "#F2E6FF")     // Light lavender background
+    var elementBackground: Color = Color(hex: "#F8F0FF")  // Lighter lavender for elements
+    var text: Color = Color(hex: "#4A2B5F")           // Deep purple text
+    var accent: Color = Color(hex: "#9B6DDE")         // Bright purple accent
+    var title: Color = Color(hex: "#3D1F54")          // Darker purple titles
+    var subtitle: Color = Color(hex: "#6B4C8A")       // Medium purple subtitles
+    var bullet: Color = Color(hex: "#9B6DDE")         // Bright purple bullets
+    var bodytext: Color = Color(hex: "#4A2B5F")       // Deep purple body text
+    var button: Color = Color(hex: "#9B6DDE")         // Bright purple buttons
+    var buttonelement: Color = Color(hex: "#FFFFFF")  // White button text
+    var callout: Color = Color(hex: "#E9D9FF")        // Very light lavender for callouts
     
     // System integration
-    var preferredColorScheme: ColorScheme? = .light   // Light scheme for lavender background
+    var preferredColorScheme: ColorScheme? = .light
 }
 
-// Pop Star - Miku-inspired teal/turquoise theme
+// Pop Star - Hatsune Miku inspired theme
 struct PopStarTheme: ThemeProtocol {
     var id: String = "popstar"
     var displayName: String = "Pop Star"
@@ -275,6 +253,72 @@ struct ThisIsTheGirlTheme: ThemeProtocol {
     
     // System integration
     var preferredColorScheme: ColorScheme? = .light
+}
+
+// Meanwhile - Base theme inspired by the app's name
+struct MeanwhileTheme: ThemeProtocol {
+    var id: String = "meanwhile"
+    var displayName: String = "Meanwhile"
+    
+    // Colors
+    var background: Color = Color(hex: "#1A1A1A")     // Dark background
+    var elementBackground: Color = Color(hex: "#242424")  // Slightly lighter background for elements
+    var text: Color = Color(hex: "#E0E0E0")           // Light gray text
+    var accent: Color = Color(hex: "#4A90E2")         // Blue accent
+    var title: Color = Color(hex: "#FFFFFF")          // White titles
+    var subtitle: Color = Color(hex: "#B0B0B0")       // Gray subtitles
+    var bullet: Color = Color(hex: "#4A90E2")         // Blue bullets
+    var bodytext: Color = Color(hex: "#E0E0E0")       // Light gray body text
+    var button: Color = Color(hex: "#4A90E2")         // Blue buttons
+    var buttonelement: Color = Color(hex: "#FFFFFF")  // White button text
+    var callout: Color = Color(hex: "#2D2D2D")        // Darker gray for callouts
+    
+    // System integration
+    var preferredColorScheme: ColorScheme? = .dark
+}
+
+// Twin Peaks - Lynch-inspired theme with red curtains and dark woods
+struct TwinPeaksTheme: ThemeProtocol {
+    var id: String = "twinpeaks"
+    var displayName: String = "Twin Peaks"
+    
+    // Colors
+    var background: Color = Color(hex: "#1C0F0F")     // Deep burgundy
+    var elementBackground: Color = Color(hex: "#2A1A1A")  // Darker burgundy
+    var text: Color = Color(hex: "#E6D5D5")           // Soft rose
+    var accent: Color = Color(hex: "#D42F2F")         // Red curtains
+    var title: Color = Color(hex: "#FFD700")          // Gold for titles
+    var subtitle: Color = Color(hex: "#B8860B")       // Darker gold
+    var bullet: Color = Color(hex: "#D42F2F")         // Red for bullets
+    var bodytext: Color = Color(hex: "#E6D5D5")       // Soft rose for body text
+    var button: Color = Color(hex: "#8B0000")         // Dark red for buttons
+    var buttonelement: Color = Color(hex: "#FFD700")  // Gold for button text
+    var callout: Color = Color(hex: "#2A1A1A")        // Darker burgundy for callouts
+    
+    // System integration
+    var preferredColorScheme: ColorScheme? = .dark
+}
+
+// Mulholland - Night drive theme
+struct MulhollandTheme: ThemeProtocol {
+    var id: String = "mulholland"
+    var displayName: String = "Mulholland"
+    
+    // Colors
+    var background: Color = Color(hex: "#2D2A4A")     // Deep midnight purple
+    var elementBackground: Color = Color(hex: "#353152")  // Slightly lighter variant for elements
+    var text: Color = Color(hex: "#F4F1FF")           // Soft lavender white
+    var accent: Color = Color(hex: "#9C6DDE")         // Twilight violet
+    var title: Color = Color(hex: "#A4D4B4")          // Mountain sage
+    var subtitle: Color = Color(hex: "#96BAFF")       // Periwinkle blue
+    var bullet: Color = Color(hex: "#FF7B9C")         // Warm rose
+    var bodytext: Color = Color(hex: "#F4F1FF")       // Same as text for consistency
+    var button: Color = Color(hex: "#6184D8")         // Hydrangea blue
+    var buttonelement: Color = Color(hex: "#F4F1FF")  // Soft lavender white
+    var callout: Color = Color(hex: "#383552")        // Darker bg variant for callouts/cards
+    
+    // System integration
+    var preferredColorScheme: ColorScheme? = .dark
 }
 
 

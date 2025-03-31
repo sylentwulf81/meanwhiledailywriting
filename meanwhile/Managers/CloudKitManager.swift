@@ -5,10 +5,10 @@ class CloudKitManager: ObservableObject {
     static let shared = CloudKitManager()
     private let container: CKContainer
     private let database: CKDatabase
+    private let publicDatabase: CKDatabase
     
     @AppStorage("useCloudStorage") var useCloudStorage: Bool = true
-    @AppStorage("isPreviewMode") private var isPreviewMode: Bool = false
-    @AppStorage("isPreviewModeEnabled") private var isPreviewModeEnabled: Bool = false
+    // Preview mode removed
     @Published var lastSyncDate: Date?
     
     // Add nonisolated accessor to the shared instance
@@ -20,19 +20,11 @@ class CloudKitManager: ObservableObject {
         // Use your app's container identifier
         container = CKContainer(identifier: "iCloud.marakagk.meanwhile")
         database = container.privateCloudDatabase
+        publicDatabase = container.publicCloudDatabase
     }
     
-    // Public method to safely check if app is in preview mode
+    // Preview mode check removed - always return false for backward compatibility
     func isInPreviewMode() -> Bool {
-        // If either flag is true, consider it in preview mode
-        let flagsActive = isPreviewMode || isPreviewModeEnabled
-        
-        // Always return true if flags are active to prevent any cloud operations
-        if flagsActive {
-            print("⚠️ Preview mode active: \(isPreviewMode ? "isPreviewMode" : "isPreviewModeEnabled") - skipping cloud operation")
-            return true
-        }
-        
         return false
     }
     
@@ -98,8 +90,7 @@ class CloudKitManager: ObservableObject {
         
         do {
             let savedRecord = try await database.save(record)
-            print("✅ Successfully saved to iCloud: \(savedRecord.recordID.recordName)")
-            print("📝 Entry content: \(String(describing: savedRecord["content"]))")
+            print("✅ Saved to iCloud: \(savedRecord.recordID.recordName)")
             lastSyncDate = Date()
         } catch let error as CKError {
             print("❌ CloudKit save error: \(error.localizedDescription)")
@@ -168,11 +159,10 @@ class CloudKitManager: ObservableObject {
             
             // Save the updated record
             try await database.save(existingRecord)
-            print("✅ Successfully updated entry in iCloud: \(recordID.recordName)")
-            print("🌟 Favorite status: \(entry.isFavorite)")
+            print("✅ Updated entry in iCloud: \(recordID.recordName)")
             lastSyncDate = Date()
         } catch {
-            print("⚠️ Record not found or error fetching, creating new record")
+            print("⚠️ Creating new record for entry: \(entry.id.uuidString)")
             // If record doesn't exist, create a new one
             try await saveEntry(entry)
         }
@@ -248,30 +238,107 @@ class CloudKitManager: ObservableObject {
     
     // Save a generic record to CloudKit
     func saveRecord(_ record: CKRecord) async throws {
-        guard useCloudStorage && !isInPreviewMode() else { return }
+        print("☁️ CloudKit: Saving record of type: \(record.recordType)")
+        print("📊 Record fields: \(record.allKeys().map { "\($0): \(String(describing: record[$0]))" }.joined(separator: ", "))")
         
         do {
             let savedRecord = try await database.save(record)
-            print("✅ Successfully saved record to CloudKit: \(savedRecord.recordID.recordName)")
+            print("✅ CloudKit: Successfully saved record: \(record.recordType)")
+            print("🔑 Record ID: \(savedRecord.recordID.recordName)")
             lastSyncDate = Date()
         } catch let error as CKError {
             print("❌ CloudKit save error: \(error.localizedDescription)")
+            print("🔍 Error code: \(error.code.rawValue)")
             throw error
         }
     }
     
     // Fetch records matching a query
     func fetchRecords(query: CKQuery) async throws -> [CKRecord] {
-        guard useCloudStorage && !isInPreviewMode() else { return [] }
+        print("🔍 CloudKit: Fetching records with query: \(query.recordType)")
+        print("📋 Predicate: \(query.predicate)")
         
         do {
-            let (results, _) = try await database.records(matching: query)
-            let records = try results.map { try $0.1.get() }
-            print("📥 Fetched \(records.count) records from CloudKit")
-            lastSyncDate = Date()
+            let result = try await database.records(matching: query)
+            let records = result.matchResults.compactMap { try? $0.1.get() }
+            print("📥 CloudKit: Fetched \(records.count) records")
+            
+            for record in records {
+                print("📄 Record ID: \(record.recordID.recordName)")
+                print("📊 Fields: \(record.allKeys().map { "\($0): \(String(describing: record[$0]))" }.joined(separator: ", "))")
+            }
+            
             return records
         } catch let error as CKError {
             print("❌ CloudKit fetch error: \(error.localizedDescription)")
+            print("🔍 Error code: \(error.code.rawValue)")
+            throw error
+        }
+    }
+    
+    // MARK: - Shared Prompts
+    
+    // Save a prompt to the public database for sharing
+    func saveSharedPrompt(_ prompt: String, genre: PromptGenre) async throws {
+        guard useCloudStorage && !isInPreviewMode() else { return }
+        
+        let record = CKRecord(recordType: "SharedPrompt")
+        record["text"] = prompt as CKRecordValue
+        record["genre"] = genre.rawValue as CKRecordValue
+        record["createdDate"] = Date() as CKRecordValue
+        record["usageCount"] = 0 as CKRecordValue
+        
+        do {
+            let savedRecord = try await publicDatabase.save(record)
+            print("✅ Successfully saved shared prompt to public database: \(savedRecord.recordID.recordName)")
+        } catch let error as CKError {
+            print("❌ CloudKit save error: \(error.localizedDescription)")
+            throw error
+        }
+    }
+    
+    // Fetch shared prompts for a specific genre
+    func fetchSharedPrompts(for genre: PromptGenre, limit: Int = 10) async throws -> [String] {
+        guard useCloudStorage && !isInPreviewMode() else { return [] }
+        
+        let predicate = NSPredicate(format: "genre == %@", genre.rawValue)
+        let query = CKQuery(recordType: "SharedPrompt", predicate: predicate)
+        query.sortDescriptors = [NSSortDescriptor(key: "usageCount", ascending: true)]
+        
+        do {
+            let (results, _) = try await publicDatabase.records(matching: query, resultsLimit: limit)
+            let prompts = results.compactMap { result -> String? in
+                guard let record = try? result.1.get(),
+                      let prompt = record["text"] as? String else {
+                    return nil
+                }
+                return prompt
+            }
+            print("📥 Fetched \(prompts.count) shared prompts for genre: \(genre.rawValue)")
+            return prompts
+        } catch let error as CKError {
+            print("❌ CloudKit fetch error: \(error.localizedDescription)")
+            throw error
+        }
+    }
+    
+    // Increment usage count for a shared prompt
+    func incrementPromptUsage(_ prompt: String) async throws {
+        guard useCloudStorage && !isInPreviewMode() else { return }
+        
+        let predicate = NSPredicate(format: "text == %@", prompt)
+        let query = CKQuery(recordType: "SharedPrompt", predicate: predicate)
+        
+        do {
+            let (results, _) = try await publicDatabase.records(matching: query)
+            if let record = try? results.first?.1.get() {
+                let currentCount = (record["usageCount"] as? Int) ?? 0
+                record["usageCount"] = (currentCount + 1) as CKRecordValue
+                try await publicDatabase.save(record)
+                print("✅ Incremented usage count for prompt")
+            }
+        } catch let error as CKError {
+            print("❌ CloudKit update error: \(error.localizedDescription)")
             throw error
         }
     }

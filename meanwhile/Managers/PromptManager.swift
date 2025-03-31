@@ -8,10 +8,12 @@ class PromptManager: ObservableObject {
     private let userDefaults = UserDefaults.standard
     private let promptsKey = "dailyPrompts"
     private let localGenerator = LocalPromptGenerator.shared
+    private let cloudKitManager = CloudKitManager.shared
     
     @Published private(set) var currentPrompts: [PromptGenre: DailyPrompt] = [:]
     @Published private(set) var isGenerating = false
     private var lastUpdateDate: Date?
+    private var sharedPromptCache: [PromptGenre: [String]] = [:]
     
     private init() {
         self.isGenerating = false
@@ -28,15 +30,94 @@ class PromptManager: ObservableObject {
             return cachedPrompt.text
         }
         
+        // Try to get a shared prompt first
+        if let sharedPrompt = await getSharedPrompt(for: genre) {
+            return sharedPrompt
+        }
+        
         // Generate new prompt using local generator
         isGenerating = true
-        let prompt = await localGenerator.generatePrompt(for: genre)
+        let generatedPrompt = await localGenerator.generatePrompt(for: genre)
         isGenerating = false
         
-        // Save the prompt 
-        currentPrompts[genre] = DailyPrompt(text: prompt, genre: genre)
+        // Save the prompt
+        currentPrompts[genre] = DailyPrompt(text: generatedPrompt.text, genre: genre)
         savePrompts()
-        return prompt
+        
+        // Share the generated prompt
+        Task {
+            try? await cloudKitManager.saveSharedPrompt(generatedPrompt.text, genre: genre)
+        }
+        
+        return generatedPrompt.text
+    }
+    
+    func getPromptWithSource(for genre: PromptGenre) async throws -> (text: String, isAI: Bool) {
+        if shouldRefreshPrompts() {
+            await refreshPrompts()
+        }
+        
+        // Return cached prompt if available
+        if let cachedPrompt = currentPrompts[genre] {
+            return (cachedPrompt.text, cachedPrompt.isAIGenerated)
+        }
+        
+        // Try to get a shared prompt first
+        if let sharedPrompt = await getSharedPrompt(for: genre) {
+            return (sharedPrompt, false)
+        }
+        
+        // Generate new prompt using local generator
+        isGenerating = true
+        let generatedPrompt = await localGenerator.generatePrompt(for: genre)
+        isGenerating = false
+        
+        // Save the prompt
+        let dailyPrompt = DailyPrompt(
+            text: generatedPrompt.text,
+            genre: genre,
+            isAIGenerated: generatedPrompt.source == .ai
+        )
+        currentPrompts[genre] = dailyPrompt
+        savePrompts()
+        
+        // Share the generated prompt
+        Task {
+            try? await cloudKitManager.saveSharedPrompt(generatedPrompt.text, genre: genre)
+        }
+        
+        return (generatedPrompt.text, generatedPrompt.source == .ai)
+    }
+    
+    private func getSharedPrompt(for genre: PromptGenre) async -> String? {
+        // Check cache first
+        if var cachedPrompts = sharedPromptCache[genre], !cachedPrompts.isEmpty {
+            let prompt = cachedPrompts.removeFirst()
+            sharedPromptCache[genre] = cachedPrompts
+            // Increment usage count
+            Task {
+                try? await cloudKitManager.incrementPromptUsage(prompt)
+            }
+            return prompt
+        }
+        
+        // Fetch new prompts from CloudKit
+        do {
+            let prompts = try await cloudKitManager.fetchSharedPrompts(for: genre)
+            if !prompts.isEmpty {
+                sharedPromptCache[genre] = Array(prompts.dropFirst())
+                let prompt = prompts[0]
+                // Increment usage count
+                Task {
+                    try? await cloudKitManager.incrementPromptUsage(prompt)
+                }
+                return prompt
+            }
+        } catch {
+            print("Error fetching shared prompts: \(error)")
+        }
+        
+        return nil
     }
     
     private func shouldRefreshPrompts() -> Bool {

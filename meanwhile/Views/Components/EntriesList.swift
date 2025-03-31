@@ -16,11 +16,7 @@ struct EntriesList: View {
                 EmptyListPlaceholder()
             } else {
                 ForEach(groupedEntries.keys.sorted().reversed(), id: \.self) { month in
-                    Section(header: Text(month)
-                        .font(.headline)
-                        .foregroundColor(themeManager.currentTheme.title)
-                        .padding(.leading)
-                        .padding(.top, 8)) {
+                    Section {
                         ForEach(groupedEntries[month] ?? []) { entry in
                             NavigationLink(
                                 destination: EntryDetailView(entry: entry, viewModel: viewModel)
@@ -30,9 +26,17 @@ struct EntriesList: View {
                                 EntryRowView(entry: entry)
                             }
                             .buttonStyle(PlainButtonStyle())
-                            .listRowBackground(themeManager.currentTheme.background)
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8))
                         }
+                    } header: {
+                        // Month header styled to match FavoritesView
+                        MonthHeaderView(month: month)
+                            .background(themeManager.currentTheme.background)
+                            .listRowInsets(EdgeInsets())
                     }
+                    .textCase(nil) // Prevent automatic uppercase
                     .listSectionSeparator(.hidden)
                     .listRowBackground(themeManager.currentTheme.background)
                 }
@@ -40,7 +44,17 @@ struct EntriesList: View {
         }
         .background(themeManager.currentTheme.background)
         .scrollContentBackground(.hidden)
-        .listStyle(PlainListStyle())
+        .scrollIndicators(.hidden)
+        .listStyle(.plain)
+        .onAppear {
+            // Set consistent header appearance
+            UITableView.appearance().sectionHeaderTopPadding = 0
+            
+            // Match the FavoritesView styling
+            if #available(iOS 15.0, *) {
+                UITableViewHeaderFooterView.appearance().tintColor = UIColor(themeManager.currentTheme.background)
+            }
+        }
     }
     
     private var filteredEntries: [WritingEntry] {
@@ -71,5 +85,22 @@ struct EntriesList: View {
             formatter.dateFormat = "MMMM yyyy"
             return formatter.string(from: entry.date)
         }
+    }
+}
+
+// Extracted into a separate view for better styling control
+struct MonthHeaderView: View {
+    @EnvironmentObject var themeManager: ThemeManager
+    let month: String
+    
+    var body: some View {
+        Text(month)
+            .font(.headline)
+            .foregroundColor(themeManager.currentTheme.title)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading)
+            .padding(.vertical, 8)
+            .listRowInsets(EdgeInsets())
+            .background(themeManager.currentTheme.background)
     }
 } 

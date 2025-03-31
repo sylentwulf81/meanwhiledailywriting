@@ -34,12 +34,14 @@ struct DailyPrompt: Identifiable, Codable, Hashable {
     let text: String
     let genre: PromptGenre
     let date: Date
+    let isAIGenerated: Bool
     
-    init(text: String, genre: PromptGenre, date: Date = Date()) {
+    init(text: String, genre: PromptGenre, date: Date = Date(), isAIGenerated: Bool = false) {
         self.id = UUID()
         self.text = text
         self.genre = genre
         self.date = date
+        self.isAIGenerated = isAIGenerated
     }
     
     func hash(into hasher: inout Hasher) {

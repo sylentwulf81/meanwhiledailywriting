@@ -10,6 +10,8 @@ import SwiftUI
 // Main guide list view
 struct GuidesView: View {
     @EnvironmentObject var themeManager: ThemeManager
+    @StateObject private var storeKitManager = StoreKitManager.shared
+    @State private var showSubscriptionView = false
     let guides = GuideData.guides
     
     var body: some View {
@@ -19,17 +21,72 @@ struct GuidesView: View {
                     // Using indices to avoid potential Equatable issues
                     ForEach(0..<guides.count, id: \.self) { index in
                         let guide = guides[index]
-                        NavigationLink(destination: GuideDetailView(guide: guide)) {
+                        NavigationLink(destination: 
+                            Group {
+                                if guide.isPremium && !storeKitManager.isPremium {
+                                    premiumPaywall(for: guide)
+                                } else {
+                                    GuideDetailView(guide: guide)
+                                }
+                            }
+                        ) {
                             guideCard(guide: guide, index: index)
                         }
                         .buttonStyle(PlainButtonStyle())
                     }
                 }
                 .padding(.vertical)
+                .padding(.bottom, 80)
             }
             .navigationTitle("Writing Guides")
             .background(themeManager.currentTheme.background)
+            .sheet(isPresented: $showSubscriptionView) {
+                SubscriptionView()
+            }
         }
+    }
+    
+    // Premium paywall view
+    private func premiumPaywall(for guide: GuideSection) -> some View {
+        VStack(spacing: 24) {
+            Image(systemName: "star.fill")
+                .font(.system(size: 60))
+                .foregroundColor(themeManager.currentTheme.accent)
+                .padding(.top, 40)
+            
+            Text("Premium Guide")
+                .font(.title2)
+                .fontWeight(.bold)
+                .foregroundColor(themeManager.currentTheme.title)
+            
+            Text("This premium content enhances your writing experience. All basic app functionality remains free and always will be.")
+                .multilineTextAlignment(.center)
+                .foregroundColor(themeManager.currentTheme.subtitle)
+                .padding(.horizontal)
+            
+            Text("Your support helps us develop new features and content.")
+                .multilineTextAlignment(.center)
+                .font(.subheadline)
+                .foregroundColor(themeManager.currentTheme.subtitle)
+                .padding(.horizontal)
+            
+            Button {
+                showSubscriptionView = true
+            } label: {
+                Text("Unlock Premium")
+                    .fontWeight(.semibold)
+                    .foregroundColor(.white)
+                    .padding(.vertical, 12)
+                    .padding(.horizontal, 24)
+                    .background(themeManager.currentTheme.accent)
+                    .cornerRadius(10)
+            }
+            .padding(.top, 16)
+            
+            Spacer()
+        }
+        .navigationTitle(guide.title)
+        .background(themeManager.currentTheme.background)
     }
     
     // Card view for each guide section
@@ -41,9 +98,17 @@ struct GuidesView: View {
             
             // Content area
             VStack(alignment: .leading, spacing: 8) {
-                Text(guide.title)
-                    .font(.headline)
-                    .foregroundColor(themeManager.currentTheme.title)
+                HStack {
+                    Text(guide.title)
+                        .font(.headline)
+                        .foregroundColor(themeManager.currentTheme.title)
+                    
+                    if guide.isPremium {
+                        Image(systemName: "star.fill")
+                            .foregroundColor(themeManager.currentTheme.accent)
+                            .font(.caption)
+                    }
+                }
                 
                 Text(guide.introduction)
                     .font(.subheadline)
@@ -93,6 +158,8 @@ struct GuidesView: View {
 // Detail view for a guide section
 struct GuideDetailView: View {
     @EnvironmentObject var themeManager: ThemeManager
+    @StateObject private var storeKitManager = StoreKitManager.shared
+    @State private var showSubscriptionView = false
     let guide: GuideSection
     
     var body: some View {
@@ -106,17 +173,75 @@ struct GuideDetailView: View {
                 // List of subsections
                 ForEach(0..<guide.subsections.count, id: \.self) { index in
                     let subsection = guide.subsections[index]
-                    NavigationLink(destination: SubsectionDetailView(subsection: subsection)) {
-                        subsectionCard(subsection: subsection, index: index)
+                    
+                    if subsection.isPremium && !storeKitManager.isPremium {
+                        // Premium subsection paywall
+                        premiumSubsectionCard(subsection: subsection, index: index)
+                            .padding(.horizontal)
+                    } else {
+                        // Regular subsection
+                        NavigationLink(destination: SubsectionDetailView(subsection: subsection)) {
+                            subsectionCard(subsection: subsection, index: index)
+                        }
+                        .buttonStyle(PlainButtonStyle())
+                        .padding(.horizontal)
                     }
-                    .buttonStyle(PlainButtonStyle())
-                    .padding(.horizontal)
                 }
             }
             .padding(.bottom)
         }
         .navigationTitle(guide.title)
         .background(themeManager.currentTheme.background)
+        .sheet(isPresented: $showSubscriptionView) {
+            SubscriptionView()
+        }
+    }
+    
+    // Premium paywall for subsections
+    private func premiumSubsectionCard(subsection: GuideSubsection, index: Int) -> some View {
+        HStack(alignment: .center, spacing: 0) {
+            // Left color bar
+            Rectangle()
+                .fill(colorForIndex(index))
+                .frame(width: 8)
+            
+            // Content
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(subsection.title)
+                        .font(.headline)
+                        .foregroundColor(themeManager.currentTheme.title)
+                    
+                    Image(systemName: "star.fill")
+                        .foregroundColor(themeManager.currentTheme.accent)
+                        .font(.caption)
+                }
+                
+                Text("Premium content - supports future development")
+                    .font(.subheadline)
+                    .foregroundColor(themeManager.currentTheme.subtitle)
+                
+                Button {
+                    showSubscriptionView = true
+                } label: {
+                    Text("Unlock Premium")
+                        .font(.caption)
+                        .fontWeight(.semibold)
+                        .foregroundColor(.white)
+                        .padding(.vertical, 6)
+                        .padding(.horizontal, 12)
+                        .background(themeManager.currentTheme.accent)
+                        .cornerRadius(8)
+                }
+                .padding(.top, 4)
+            }
+            .padding(.vertical, 12)
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(themeManager.currentTheme.elementBackground)
+        .cornerRadius(10)
+        .shadow(color: Color.black.opacity(0.1), radius: 2, x: 0, y: 1)
     }
     
     // Card view for each subsection
@@ -129,9 +254,17 @@ struct GuideDetailView: View {
             
             // Content
             VStack(alignment: .leading, spacing: 4) {
-                Text(subsection.title)
-                    .font(.headline)
-                    .foregroundColor(themeManager.currentTheme.title)
+                HStack {
+                    Text(subsection.title)
+                        .font(.headline)
+                        .foregroundColor(themeManager.currentTheme.title)
+                    
+                    if subsection.isPremium {
+                        Image(systemName: "star.fill")
+                            .foregroundColor(themeManager.currentTheme.accent)
+                            .font(.caption)
+                    }
+                }
                 
                 // Check if paragraphs exist first
                 if !subsection.paragraphs.isEmpty {

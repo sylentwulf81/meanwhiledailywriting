@@ -1,11 +1,26 @@
 import Foundation
 import NaturalLanguage
+import os.log
+
+enum PromptSource {
+    case ai
+    case local
+}
+
+struct GeneratedPrompt {
+    let text: String
+    let source: PromptSource
+}
 
 actor LocalPromptGenerator {
     static let shared = LocalPromptGenerator()
+    private let deepSeekClient = DeepSeekAPIClient.shared
+    private let logger = Logger(subsystem: "com.meanwhile.app", category: "LocalPromptGenerator")
     
     // Track which Lynchian prompts have been used
     private var unusedLynchianPrompts: [String] = []
+    private var cachedAIPrompt: GeneratedPrompt?
+    private var lastAIPromptDate: Date?
     
     // Lynchian prompts migrated from promptArray
     private let lynchianPrompts: [String] = [
@@ -223,23 +238,52 @@ actor LocalPromptGenerator {
         return filledTemplate
     }
     
-    func generatePrompt(for genre: PromptGenre) async -> String {
+    func generatePrompt(for genre: PromptGenre) async -> GeneratedPrompt {
         // Special handling for Lynchian prompts
         if genre == .lynchian {
-            if unusedLynchianPrompts.isEmpty {
-                _resetUnusedLynchianPrompts()
+            logger.info("Generating prompt for Lynchian genre")
+            
+            // Check if we have a valid cached AI prompt
+            if let cachedPrompt = cachedAIPrompt,
+               let lastDate = lastAIPromptDate,
+               Calendar.current.isDate(lastDate, inSameDayAs: Date()) {
+                logger.info("Using cached AI-generated Lynchian prompt from \(lastDate)")
+                return cachedPrompt
             }
-            return unusedLynchianPrompts.removeLast()
+            
+            // Try to generate a new AI prompt
+            do {
+                logger.info("Attempting to generate new AI prompt via DeepSeek")
+                let aiGeneratedPrompt = try await deepSeekClient.generateLynchianPrompt()
+                cachedAIPrompt = aiGeneratedPrompt
+                lastAIPromptDate = Date()
+                logger.info("Successfully cached new AI-generated Lynchian prompt")
+                return aiGeneratedPrompt
+            } catch {
+                logger.error("Failed to generate AI prompt: \(error.localizedDescription)")
+                logger.info("Falling back to local Lynchian prompts")
+                // Fallback to local prompts if AI generation fails
+                if unusedLynchianPrompts.isEmpty {
+                    logger.info("Resetting unused Lynchian prompts")
+                    _resetUnusedLynchianPrompts()
+                }
+                let localPrompt = unusedLynchianPrompts.removeLast()
+                logger.info("Using local Lynchian prompt as fallback")
+                return GeneratedPrompt(text: localPrompt, source: .local)
+            }
         }
         
         // Regular template-based generation for other genres
         let key = genre.rawValue.lowercased()
         guard let genreTemplates = templates[key],
               let template = genreTemplates.randomElement() else {
-            return "Write about your day"
+            logger.warning("No template found for genre: \(key), using default prompt")
+            return GeneratedPrompt(text: "Write about your day", source: .local)
         }
         
-        return fillTemplate(template)
+        let prompt = fillTemplate(template)
+        logger.info("Generated template-based prompt for genre: \(key)")
+        return GeneratedPrompt(text: prompt, source: .local)
     }
     
     // Method for testing grammar checking (now just returns the raw prompt twice)

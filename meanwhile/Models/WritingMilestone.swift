@@ -18,39 +18,61 @@ struct WritingMilestone: Identifiable, Codable {
     let iconName: String // SF Symbol name or custom asset name
     
     // Cache for achievement status to prevent repeated calculations
-    private static var achievementCache: [String: Bool] = [:]
+    private static let achievementCacheActor = AchievementCacheActor()
+    
+    actor AchievementCacheActor {
+        private var cache: [String: Bool] = [:]
+        
+        func getCachedStatus(for id: String) -> Bool? {
+            return cache[id]
+        }
+        
+        func setCachedStatus(_ status: Bool, for id: String) {
+            cache[id] = status
+        }
+        
+        func clearCache() {
+            cache = [:]
+        }
+    }
     
     // Computed property to determine if milestone is achieved
-    var isAchieved: Bool {
+    func isAchieved() async throws -> Bool {
         // Check cache first to avoid repeated calculations
-        if let cachedStatus = WritingMilestone.achievementCache[id] {
+        if let cachedStatus = await WritingMilestone.achievementCacheActor.getCachedStatus(for: id) {
             return cachedStatus
         }
         
         let status: Bool
+        let habits = await HabitsManager.shared
         
         switch category {
         case .streaks:
             // A streak milestone is achieved if either:
             // 1. The current streak is at or above the requirement, or
             // 2. The longest streak has ever reached the requirement (persists even if current streak drops)
-            let currentStreakAchieved = HabitsManager.shared.currentStreak >= requirement
-            let longestStreakAchieved = HabitsManager.shared.longestStreak >= requirement
+            let currentStreak = await habits.currentStreak
+            let longestStreak = await habits.longestStreak
+            let currentStreakAchieved = currentStreak >= requirement
+            let longestStreakAchieved = longestStreak >= requirement
             status = currentStreakAchieved || longestStreakAchieved
         case .lifetime:
-            status = HabitsManager.shared.lifetimeWritingDays >= requirement
+            let lifetimeDays = await habits.lifetimeWritingDays
+            status = lifetimeDays >= requirement
         case .special:
             status = AchievementsManager.shared.unlockedAchievements.contains(id)
         }
         
         // Cache the result
-        WritingMilestone.achievementCache[id] = status
+        await WritingMilestone.achievementCacheActor.setCachedStatus(status, for: id)
         return status
     }
     
     // Static method to clear the cache when data changes
     static func clearAchievementCache() {
-        achievementCache = [:]
+        Task {
+            await achievementCacheActor.clearCache()
+        }
     }
     
     // Codable conformance
@@ -156,7 +178,7 @@ extension WritingMilestone {
             description: "Maintain a 100-day writing streak",
             category: .streaks,
             requirement: 100,
-            iconName: "laurel.leading"
+            iconName: "scribble.variable"
         ),
         WritingMilestone(
             id: "streak_365",
@@ -184,7 +206,7 @@ extension WritingMilestone {
             description: "Complete 10 writing sessions",
             category: .lifetime,
             requirement: 10,
-            iconName: "pencil.and.outline"
+            iconName: "seed.fill"
         ),
         WritingMilestone(
             id: "lifetime_25",
@@ -249,9 +271,18 @@ extension WritingMilestone {
     }
     
     // Helper method to get next unachieved milestone in a category
-    static func nextMilestone(in category: MilestoneCategory) -> WritingMilestone? {
-        return milestones(for: category)
-            .filter { !$0.isAchieved }
-            .min(by: { $0.requirement < $1.requirement })
+    static func nextMilestone(in category: MilestoneCategory) async throws -> WritingMilestone? {
+        let milestones = milestones(for: category)
+        var unachievedMilestones: [WritingMilestone] = []
+        
+        // Check each milestone's achievement status
+        for milestone in milestones {
+            if !(try await milestone.isAchieved()) {
+                unachievedMilestones.append(milestone)
+            }
+        }
+        
+        // Return the milestone with the lowest requirement
+        return unachievedMilestones.min(by: { $0.requirement < $1.requirement })
     }
 } 

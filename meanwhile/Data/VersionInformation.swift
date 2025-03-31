@@ -78,7 +78,55 @@ struct AppVersionHistory {
     
     // Array of all versions, newest first
     static let versions: [VersionInfo] = [
-        // Current version - Beta Release 0.5.0
+        // Current version - Beta Release 0.5.5
+        VersionInfo(
+            version: "0.5.5", 
+            buildNumber: "27", 
+            name: "beta", 
+            releaseDate: createDate(year: 2025, month: 3, day: 28), 
+            generalFeatures: [
+                "Enhanced prompt generation system",
+                "Improved user feedback and transparency"
+            ], 
+            userFeatures: [
+                "Added visual indicator for AI-generated prompts",
+                "Improved prompt source tracking for better user feedback",
+                "Enhanced writing interface with optimized state management",
+                "Fixed multiple state update warnings in writing view"
+            ], 
+            developerFeatures: [
+                "Optimized prompt generation and caching system",
+                "Improved state management in WritingView",
+                "Enhanced error handling for prompt generation",
+                "Added proper debouncing for draft content saves"
+            ]
+        ),
+        
+        // Current version - Beta Release 0.5.1
+        VersionInfo(
+            version: "0.5.1", 
+            buildNumber: "26", 
+            name: "beta", 
+            releaseDate: createDate(year: 2025, month: 3, day: 27), 
+            generalFeatures: [
+                "Improved grammar checking for prompts",
+                "Enhanced iCloud sync reliability"
+            ], 
+            userFeatures: [
+                "Added new achievements for seasonal writing and double sessions",
+                "Improved streak tracking with better cloud sync",
+                "Enhanced daily reminder system with more reliable notifications",
+                "Fixed date indicator styling in Journal view"
+            ], 
+            developerFeatures: [
+                "Improved prompt grammar checker with better article handling",
+                "Enhanced error handling for cloud operations",
+                "Optimized performance for large entry lists",
+                "Fixed preview mode data handling"
+            ]
+        ),
+        
+        // Previous version - Beta Release 0.5.0
         VersionInfo(
             version: "0.5.0", 
             buildNumber: currentBuildNumber, 

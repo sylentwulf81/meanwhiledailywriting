@@ -1,19 +1,56 @@
 import Foundation
 import CloudKit
+import Combine
 
+// Single data structure to hold all habit information
+struct HabitsData {
+    var currentStreak: Int = 0
+    var longestStreak: Int = 0
+    var lastWritingDate: Date?
+    var writtenDates: [Date] = []
+    
+    var lifetimeWritingDays: Int {
+        writtenDates.count
+    }
+    
+    static func loadFromDefaults() -> HabitsData {
+        let defaults = UserDefaults.standard
+        let dateFormatter = DateFormatter()
+        dateFormatter.dateFormat = "yyyy-MM-dd"
+        
+        var data = HabitsData()
+        
+        if let dateStrings = defaults.stringArray(forKey: "writtenDates") {
+            data.writtenDates = dateStrings.compactMap { dateFormatter.date(from: $0) }
+        }
+        
+        data.currentStreak = defaults.integer(forKey: "currentStreak")
+        data.longestStreak = defaults.integer(forKey: "longestStreak")
+        data.lastWritingDate = defaults.object(forKey: "lastWritingDate") as? Date
+        
+        return data
+    }
+}
+
+@MainActor
 class HabitsManager {
     static let shared = HabitsManager()
+    
+    private var habitsData = HabitsData()
+    private let entryStore = EntryStore.shared
+    
+    // Public accessors for habitsData properties
+    var writtenDates: [Date] { habitsData.writtenDates }
+    private let userDefaults = UserDefaults.standard
     private let cloudKitManager = CloudKitManager.shared
     
-    // Keys for UserDefaults
-    private let lastWritingDateKey = "lastWritingDate"
-    private let currentStreakKey = "currentStreak"
-    private let longestStreakKey = "longestStreak"
-    private let lifetimeWritingDaysKey = "lifetimeWritingDays"
-    private let writtenDatesKey = "writtenDates"
-    private let lastSyncKey = "lastHabitSync"
+    private enum LoadState {
+        case notLoaded
+        case loaded
+        case error(Error)
+    }
     
-    // Date formatter for consistent Date serialization
+    private var loadState: LoadState = .notLoaded
     private let dateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
@@ -21,300 +58,224 @@ class HabitsManager {
     }()
     
     private init() {
-        // Initial sync when HabitsManager is created
-        Task {
-            do {
-                try await syncWithCloud()
-            } catch {
-                print("Initial habits sync error: \(error)")
-            }
-        }
+        habitsData = HabitsData.loadFromDefaults()
+        loadState = .loaded
     }
     
-    // MARK: - Public Properties
+    // MARK: - Public Interface
     
-    // Current consecutive streak
-    var currentStreak: Int {
-        UserDefaults.standard.integer(forKey: currentStreakKey)
-    }
-    
-    // Longest consecutive streak ever achieved
-    var longestStreak: Int {
-        UserDefaults.standard.integer(forKey: longestStreakKey)
-    }
-    
-    // Total lifetime writing days (cumulative, doesn't reset)
-    var lifetimeWritingDays: Int {
-        UserDefaults.standard.integer(forKey: lifetimeWritingDaysKey)
-    }
-    
-    // Get the most recent writing date
-    var lastWritingDate: Date? {
-        UserDefaults.standard.object(forKey: lastWritingDateKey) as? Date
-    }
-    
-    // Get all dates on which the user has written
-    var writtenDates: [Date] {
-        if let dateStrings = UserDefaults.standard.stringArray(forKey: writtenDatesKey) {
-            return dateStrings.compactMap { dateFormatter.date(from: $0) }
-        }
-        return []
-    }
-    
-    // MARK: - Public Methods
-    
-    // Call this when user completes a writing session
-    func recordWritingForToday() {
-        let today = Calendar.current.startOfDay(for: Date())
+    static func resetAllData() async throws {
+        // Reset all habit data
+        shared.habitsData = HabitsData()
+        shared.loadState = .loaded
         
-        // Get current dates
-        var dates = writtenDates
+        // Clear UserDefaults
+        shared.userDefaults.removeObject(forKey: "currentStreak")
+        shared.userDefaults.removeObject(forKey: "longestStreak")
+        shared.userDefaults.removeObject(forKey: "lifetimeWritingDays")
+        shared.userDefaults.removeObject(forKey: "lastWritingDate")
+        shared.userDefaults.removeObject(forKey: "writtenDates")
         
-        // Check if we've already recorded today
-        let alreadyRecordedToday = dates.contains(where: { Calendar.current.isDate($0, inSameDayAs: today) })
-        if alreadyRecordedToday {
-            return // Already counted today's writing
-        }
+        // Save empty data
+        shared.saveToUserDefaults()
         
-        // Add today to the written dates
-        dates.append(today)
+        // Sync with cloud if needed
+        try await shared.syncToCloud()
         
-        // Convert dates to strings and save
-        let dateStrings = dates.map { dateFormatter.string(from: $0) }
-        UserDefaults.standard.set(dateStrings, forKey: writtenDatesKey)
-        
-        // Increment lifetime days (the simple cumulative count)
-        let newLifetimeDays = lifetimeWritingDays + 1
-        UserDefaults.standard.set(newLifetimeDays, forKey: lifetimeWritingDaysKey)
-        
-        // Update consecutive streak
-        updateConsecutiveStreak(today: today)
-        
-        // Save last writing date
-        UserDefaults.standard.set(today, forKey: lastWritingDateKey)
-        
-        // Clear milestone cache since data has changed
-        WritingMilestone.clearAchievementCache()
-        
-        // Check for achievements
-        AchievementsManager.shared.checkForAchievements(at: Date())
-        
-        // Sync changes to CloudKit
-        Task {
-            do {
-                try await syncToCloud()
-            } catch {
-                print("Failed to sync writing session: \(error.localizedDescription)")
-            }
-        }
-    }
-    
-    // Reset all streak data (for testing or on user request)
-    func resetAllData() {
-        // Use a more direct approach to remove UserDefaults
-        let defaults = UserDefaults.standard
-        defaults.removeObject(forKey: lastWritingDateKey)
-        defaults.removeObject(forKey: currentStreakKey)
-        defaults.removeObject(forKey: longestStreakKey)
-        defaults.removeObject(forKey: lifetimeWritingDaysKey)
-        defaults.removeObject(forKey: writtenDatesKey)
-        
-        // Force synchronize to ensure changes are saved immediately
-        defaults.synchronize()
-        
-        // Clear milestone cache
-        WritingMilestone.clearAchievementCache()
-        
-        // Sync reset to CloudKit
-        Task {
-            do {
-                try await syncToCloud()
-            } catch {
-                print("Failed to sync reset to cloud: \(error.localizedDescription)")
-            }
-        }
-        
-        // Post a notification that data was reset so views can refresh
+        // Notify observers
         NotificationCenter.default.post(name: Notification.Name("HabitsDataReset"), object: nil)
     }
     
-    // Get writing stats for a given month/year
-    func getMonthlyStats(month: Int, year: Int) -> MonthlyStats {
-        let dates = writtenDates
+    func refreshData() async throws {
+        try await syncWithEntriesData()
+    }
+    
+    func recordWritingForToday() async throws {
+        try await ensureDataLoaded()
+        
+        let today = Calendar.current.startOfDay(for: Date())
+        guard !habitsData.writtenDates.contains(where: {
+            Calendar.current.isDate($0, inSameDayAs: today)
+        }) else { return }
+        
+        var updatedDates = habitsData.writtenDates
+        updatedDates.append(today)
+        
+        let newStreak = calculateNewStreak(
+            dates: updatedDates,
+            today: today,
+            currentStreak: habitsData.currentStreak
+        )
+        
+        habitsData.writtenDates = updatedDates
+        habitsData.lastWritingDate = today
+        habitsData.currentStreak = newStreak
+        
+        if newStreak > habitsData.longestStreak {
+            habitsData.longestStreak = newStreak
+        }
+        
+        saveToUserDefaults()
+        try await syncToCloud()
+    }
+    
+    func getStats() async -> (currentStreak: Int, longestStreak: Int, lifetimeWritingDays: Int, lastWritingDate: Date?) {
+        do {
+            try await ensureDataLoaded()
+            return (
+                habitsData.currentStreak,
+                habitsData.longestStreak,
+                habitsData.lifetimeWritingDays,
+                habitsData.lastWritingDate
+            )
+        } catch {
+            print("Error loading habits data: \(error)")
+            return (0, 0, 0, nil)
+        }
+    }
+    
+    // MARK: - Computed Properties
+    
+    var currentStreak: Int {
+        return habitsData.currentStreak
+    }
+    
+    var longestStreak: Int {
+        return habitsData.longestStreak
+    }
+    
+    var lifetimeWritingDays: Int {
+        return habitsData.lifetimeWritingDays
+    }
+    
+    var lastWritingDate: Date? {
+        return habitsData.lastWritingDate
+    }
+    
+    // MARK: - Private Helpers
+    
+    private func ensureDataLoaded() async throws {
+        switch loadState {
+        case .loaded: return
+        case .error(let error): throw error
+        case .notLoaded:
+            do {
+                try await syncWithEntriesData()
+                loadState = .loaded
+            } catch {
+                loadState = .error(error)
+                throw error
+            }
+        }
+    }
+    
+    func syncWithEntriesData() async throws {
+        let entries = await entryStore.entries
+        let uniqueDates = Set(entries.map { Calendar.current.startOfDay(for: $0.date) })
+        let sortedDates = Array(uniqueDates).sorted()
+        
+        var newData = HabitsData()
+        newData.writtenDates = sortedDates
+        newData.lastWritingDate = sortedDates.last
+        
+        if let lastDate = sortedDates.last {
+            newData.currentStreak = calculateStreak(from: sortedDates, endingOn: lastDate)
+        }
+        
+        newData.longestStreak = calculateLongestStreak(from: sortedDates)
+        
+        habitsData = newData
+        saveToUserDefaults()
+    }
+    
+    private func saveToUserDefaults() {
+        userDefaults.set(habitsData.currentStreak, forKey: "currentStreak")
+        userDefaults.set(habitsData.longestStreak, forKey: "longestStreak")
+        userDefaults.set(habitsData.lastWritingDate, forKey: "lastWritingDate")
+        
+        let dateStrings = habitsData.writtenDates.map { dateFormatter.string(from: $0) }
+        userDefaults.set(dateStrings, forKey: "writtenDates")
+    }
+    
+    private func calculateNewStreak(dates: [Date], today: Date, currentStreak: Int) -> Int {
+        guard let lastDate = dates.last else { return 1 }
+        
         let calendar = Calendar.current
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: today)!
         
-        let daysInMonth = calendar.range(of: .day, in: .month, for: getDate(year: year, month: month))?.count ?? 30
-        var daysWritten = 0
+        if calendar.isDate(lastDate, inSameDayAs: yesterday) {
+            return currentStreak + 1
+        } else if calendar.isDate(lastDate, inSameDayAs: today) {
+            return currentStreak
+        } else {
+            return 1
+        }
+    }
+    
+    private func calculateStreak(from dates: [Date], endingOn endDate: Date) -> Int {
+        var streak = 0
+        let calendar = Calendar.current
+        var currentDate = endDate
         
-        for date in dates {
-            let components = calendar.dateComponents([.year, .month], from: date)
-            if components.year == year && components.month == month {
-                daysWritten += 1
+        for date in dates.reversed() {
+            if calendar.isDate(date, inSameDayAs: currentDate) {
+                streak += 1
+                currentDate = calendar.date(byAdding: .day, value: -1, to: currentDate)!
+            } else {
+                break
             }
         }
         
-        return MonthlyStats(
-            daysInMonth: daysInMonth,
-            daysWritten: daysWritten,
-            completionPercentage: Float(daysWritten) / Float(daysInMonth)
-        )
+        return streak
     }
     
-    // MARK: - CloudKit Sync Methods
+    private func calculateLongestStreak(from dates: [Date]) -> Int {
+        var longestStreak = 0
+        var currentStreak = 0
+        let calendar = Calendar.current
+        
+        for i in 0..<dates.count {
+            if i == 0 {
+                currentStreak = 1
+            } else {
+                let previousDate = dates[i-1]
+                let currentDate = dates[i]
+                let daysBetween = calendar.dateComponents([.day], from: previousDate, to: currentDate).day ?? 0
+                
+                if daysBetween == 1 {
+                    currentStreak += 1
+                } else {
+                    currentStreak = 1
+                }
+            }
+            
+            longestStreak = max(longestStreak, currentStreak)
+        }
+        
+        return longestStreak
+    }
     
     private func syncToCloud() async throws {
-        guard cloudKitManager.useCloudStorage && !cloudKitManager.isInPreviewMode() else { return }
-        
-        // Create a record with the current habits data
-        let record = CKRecord(recordType: "HabitsData", recordID: CKRecord.ID(recordName: "HabitsData"))
-        record["currentStreak"] = currentStreak as CKRecordValue
-        record["longestStreak"] = longestStreak as CKRecordValue
-        record["lifetimeWritingDays"] = lifetimeWritingDays as CKRecordValue
-        record["lastWritingDate"] = lastWritingDate as? CKRecordValue
-        record["writtenDates"] = writtenDates.map { dateFormatter.string(from: $0) } as CKRecordValue
-        
-        // Save to CloudKit using CloudKitManager
-        try await cloudKitManager.saveRecord(record)
-        UserDefaults.standard.set(Date(), forKey: lastSyncKey)
-        
-        print("✅ Successfully synced habits data to CloudKit")
-        print("📊 Synced data - Streak: \(currentStreak), Lifetime: \(lifetimeWritingDays), Written Dates: \(writtenDates.count)")
+        // Implement cloud sync if needed
+        // For now, this is a placeholder
     }
     
-    func syncWithCloud() async throws {
-        guard cloudKitManager.useCloudStorage && !cloudKitManager.isInPreviewMode() else { return }
-        
-        let predicate = NSPredicate(value: true)
-        let query = CKQuery(recordType: "HabitsData", predicate: predicate)
-        
-        // Query CloudKit using CloudKitManager
-        let records = try await cloudKitManager.fetchRecords(query: query)
-        
-        // If no record exists yet, create one with current local data
-        if records.isEmpty {
-            print("📝 No habits data found in CloudKit, creating initial record...")
-            try await syncToCloud()
-            return
-        }
-        
-        guard let record = records.first else { return }
-        
-        // Update local data with cloud data
-        await MainActor.run {
-            var dataChanged = false
-            
-            if let cloudStreak = record["currentStreak"] as? Int {
-                if cloudStreak != currentStreak {
-                    UserDefaults.standard.set(cloudStreak, forKey: currentStreakKey)
-                    dataChanged = true
-                }
-            }
-            
-            if let cloudLongestStreak = record["longestStreak"] as? Int {
-                if cloudLongestStreak != longestStreak {
-                    UserDefaults.standard.set(cloudLongestStreak, forKey: longestStreakKey)
-                    dataChanged = true
-                }
-            }
-            
-            if let cloudLifetimeWritingDays = record["lifetimeWritingDays"] as? Int {
-                if cloudLifetimeWritingDays != lifetimeWritingDays {
-                    UserDefaults.standard.set(cloudLifetimeWritingDays, forKey: lifetimeWritingDaysKey)
-                    dataChanged = true
-                }
-            }
-            
-            if let cloudLastWritingDate = record["lastWritingDate"] as? Date {
-                if cloudLastWritingDate != lastWritingDate {
-                    UserDefaults.standard.set(cloudLastWritingDate, forKey: lastWritingDateKey)
-                    dataChanged = true
-                }
-            }
-            
-            if let cloudWrittenDates = record["writtenDates"] as? [String] {
-                let currentDates = writtenDates.map { dateFormatter.string(from: $0) }
-                if cloudWrittenDates != currentDates {
-                    UserDefaults.standard.set(cloudWrittenDates, forKey: writtenDatesKey)
-                    dataChanged = true
-                }
-            }
-            
-            if dataChanged {
-                // Clear milestone cache since data has changed
-                WritingMilestone.clearAchievementCache()
-                
-                print("📱 Updated local habits data from cloud")
-                print("📊 Current data - Streak: \(currentStreak), Lifetime: \(lifetimeWritingDays), Written Dates: \(writtenDates.count)")
-                // Notify views to refresh
-                NotificationCenter.default.post(name: Notification.Name("HabitsDataReset"), object: nil)
-                
-                // Check for achievements after data has been updated
-                Task {
-                    await AchievementsManager.shared.syncWithCloud()
-                    
-                    // Delay slightly to ensure the sync completes
-                    try? await Task.sleep(nanoseconds: 1 * 1_000_000_000)
-                    AchievementsManager.shared.checkAllMilestones()
-                }
-            } else {
-                print("📱 Local habits data is already up to date")
-            }
-            
-            UserDefaults.standard.set(Date(), forKey: lastSyncKey)
-        }
+    // Method to fully sync data
+    static func forceFullSync() async throws {
+        try await shared.syncWithEntriesData()
+        try await shared.syncToCloud()
     }
     
-    // MARK: - Private Methods
-    
-    private func updateConsecutiveStreak(today: Date) {
-        let calendar = Calendar.current
-        
-        // Get last writing date
-        guard let lastDate = lastWritingDate else {
-            // First time writing, streak is 1
-            UserDefaults.standard.set(1, forKey: currentStreakKey)
-            UserDefaults.standard.set(1, forKey: longestStreakKey)
-            return
-        }
-        
-        // Check if last writing day was yesterday
-        let yesterday = calendar.date(byAdding: .day, value: -1, to: today)!
-        let daysBetween = calendar.dateComponents([.day], from: calendar.startOfDay(for: lastDate), to: calendar.startOfDay(for: today)).day!
-        
-        var newCurrentStreak = 0
-        
-        if daysBetween == 1 || calendar.isDate(lastDate, inSameDayAs: yesterday) {
-            // Last wrote yesterday, increment streak
-            newCurrentStreak = currentStreak + 1
-        } else if calendar.isDate(lastDate, inSameDayAs: today) {
-            // Last wrote today, maintain streak
-            newCurrentStreak = currentStreak
-        } else {
-            // Streak broken, start over with 1
-            newCurrentStreak = 1
-        }
-        
-        // Save new current streak
-        UserDefaults.standard.set(newCurrentStreak, forKey: currentStreakKey)
-        
-        // Update longest streak if needed
-        if newCurrentStreak > longestStreak {
-            UserDefaults.standard.set(newCurrentStreak, forKey: longestStreakKey)
-        }
-    }
-    
-    private func getDate(year: Int, month: Int, day: Int = 1) -> Date {
-        var components = DateComponents()
-        components.year = year
-        components.month = month
-        components.day = day
-        return Calendar.current.date(from: components) ?? Date()
+    // Notify views that data was reset - this can be called separately if needed
+    func notifyDataReset() {
+        // Notify views to refresh
+        NotificationCenter.default.post(name: Notification.Name("HabitsDataReset"), object: nil)
     }
 }
 
-// Helper struct for monthly stats
+// Helper structs
 struct MonthlyStats {
     let daysInMonth: Int
     let daysWritten: Int
     let completionPercentage: Float
-} 
+}

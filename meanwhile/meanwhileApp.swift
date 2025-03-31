@@ -8,6 +8,7 @@
 import SwiftUI
 import UserNotifications
 import CloudKit
+import StoreKit
 
 /*
  Apple "strongly recommends" (read: requires) Apps to explicitly prompt the user for notification
@@ -44,6 +45,11 @@ struct meanwhileApp: App {
     @Environment(\.scenePhase) var scenePhase
     @State private var uiRefreshID = UUID()
     
+    init() {
+        // No async work in init
+        setupTheme()
+    }
+    
     var body: some Scene {
         WindowGroup {
             ContentView()
@@ -68,39 +74,47 @@ struct meanwhileApp: App {
         }
     }
     
-    init() {
-        // No async work in init
-        setupTheme()
-    }
-    
     private func setupTheme() {
         // Any non-async setup work can go here
     }
     
     private func setupApp() {
+        // First, sync habits data as it's the foundation of the app
+        // Use a high priority task to ensure it gets processed quickly
+        Task(priority: .high) {
+            print("🚀 App initialization started")
+            
+            do {
+                print("🔄 Starting initial habits sync...")
+                // Force a habits sync first
+                try await HabitsManager.forceFullSync()
+                print("✅ Initial habits sync completed")
+                
+                // Then sync achievements
+                print("🏆 Syncing achievements...")
+                await AchievementsManager.shared.syncWithCloud()
+                await AchievementsManager.shared.checkAllMilestones()
+                
+                // Clear notification badge
+                NotificationManager.shared.clearBadgeCount()
+                
+                // Post notification to update UI components
+                await MainActor.run {
+                    NotificationCenter.default.post(name: Notification.Name("HabitsDataReset"), object: nil)
+                    print("📱 Notified UI to refresh with synced data")
+                }
+            } catch {
+                print("⚠️ Initial habits sync error: \(error.localizedDescription)")
+            }
+        }
+        
+        // Setup prompts (lower priority background task)
         Task {
             await setupPrompts()
         }
         
-        // Setup notifications if enabled
+        // Setup notifications if enabled (non-async work)
         setupNotifications()
-        
-        // Check for milestones asynchronously with progressive loading
-        Task {
-            // First clear any existing cache
-            WritingMilestone.clearAchievementCache()
-            
-            // Sync achievements from CloudKit in background
-            Task.detached(priority: .background) {
-                await AchievementsManager.shared.syncWithCloud()
-                
-                // After cloud sync completes, check milestones in background
-                await MainActor.run {
-                    // Check for any milestones that should be awarded
-                    AchievementsManager.shared.checkAllMilestones()
-                }
-            }
-        }
     }
     
     private func setupPrompts() async {
@@ -168,4 +182,5 @@ struct meanwhileApp: App {
         }
     }
 }
+
 

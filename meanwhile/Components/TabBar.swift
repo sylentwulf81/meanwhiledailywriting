@@ -1,10 +1,18 @@
 import SwiftUI
 
+// First define the TabItem helper struct
+struct TabItem: Identifiable {
+    let id = UUID()
+    let title: String
+    let icon: String
+    let tag: Int
+}
+
+// Then define the TabBar that uses it
 struct TabBar: View {
     @Binding var selectedTab: Int
     @EnvironmentObject var themeManager: ThemeManager
     
-    // Tab items configuration
     private let tabs = [
         TabItem(title: "Journal", icon: "book.pages", tag: 0),
         TabItem(title: "Collection", icon: "pin.circle", tag: 1),
@@ -14,66 +22,41 @@ struct TabBar: View {
     ]
     
     var body: some View {
-        ZStack(alignment: .top) {
-            // Main tab bar background
-            themeManager.currentTheme.callout
+        VStack(spacing: 0) {
+            // Top separator line
+            Divider()
+                .overlay(themeManager.currentTheme.subtitle.opacity(0.2))
             
-            // Add a shorter gradient at the top for smoother transition
-            LinearGradient(
-                gradient: Gradient(
-                    colors: [
-                        themeManager.currentTheme.background,
-                        themeManager.currentTheme.background.opacity(0.8),
-                        themeManager.currentTheme.background.opacity(0.3),
-                        themeManager.currentTheme.callout.opacity(0.5)
-                    ]
-                ),
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: 15) // Reduced height from 25 to 15
-            .offset(y: -15) // Reduced offset from -24 to -15
-            
-            // Tab bar content
-            HStack {
+            // Main tab bar content
+            HStack(spacing: 0) {
                 ForEach(tabs) { tab in
-                    Spacer()
-                    
                     tabButton(tab)
-                    
-                    Spacer()
                 }
             }
-            .padding(.top, 5) // Reduced from 10 to 5
+            .frame(height: 49)
         }
-        .frame(height: 55) // Reduced height from 65 to 55
+        .background(themeManager.currentTheme.background)
     }
     
     private func tabButton(_ tab: TabItem) -> some View {
         Button(action: {
-            withAnimation {
+            withAnimation(.easeInOut(duration: 0.2)) {
                 selectedTab = tab.tag
             }
         }) {
-            VStack(spacing: 4) { // Reduced spacing from 6 to 4
+            VStack(spacing: 4) {
                 Image(systemName: tab.icon)
-                    .font(.system(size: 22))
+                    .font(.system(size: 22, weight: selectedTab == tab.tag ? .semibold : .regular))
                 
                 Text(tab.title.localized)
-                    .font(.caption2)
+                    .font(.system(size: 10, weight: selectedTab == tab.tag ? .medium : .regular))
             }
-            .frame(maxWidth: .infinity)
             .foregroundColor(selectedTab == tab.tag ? themeManager.currentTheme.accent : themeManager.currentTheme.subtitle)
+            .frame(maxWidth: .infinity, minHeight: 49)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(PlainButtonStyle())
     }
-}
-
-// Helper struct for tab items
-struct TabItem: Identifiable {
-    let id = UUID()
-    let title: String
-    let icon: String
-    let tag: Int
 }
 
 #Preview {

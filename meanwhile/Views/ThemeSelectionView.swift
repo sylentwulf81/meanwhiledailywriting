@@ -3,7 +3,10 @@ import SwiftUI
 struct ThemeSelectionView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject var themeManager: ThemeManager
+    @StateObject private var storeKitManager = StoreKitManager.shared
     @State private var selectedThemeId: String = ""
+    @State private var showPremiumAlert = false
+    @State private var showSubscriptionView = false
     
     // Use fixed colors just for the UI elements (not the background)
     private let fixedTextColor = Color(hex: "#F7FAFC")       // Light text
@@ -15,27 +18,25 @@ struct ThemeSelectionView: View {
             // Use the current theme's background instead of a fixed color
             themeManager.currentTheme.background
                 .ignoresSafeArea()
-                .animation(.easeInOut(duration: 0.3), value: themeManager.currentTheme.id) // Animate background changes
+                .animation(.easeInOut(duration: 0.3), value: themeManager.currentTheme.id)
             
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     Text("Select a theme for your writing experience")
                         .font(.subheadline)
-                        .foregroundColor(themeManager.currentTheme.text) // Use theme text color
+                        .foregroundColor(themeManager.currentTheme.text)
                         .opacity(0.9)
                         .padding(.horizontal)
-                        .animation(.easeInOut(duration: 0.3), value: themeManager.currentTheme.id) // Animate text color changes
+                        .animation(.easeInOut(duration: 0.3), value: themeManager.currentTheme.id)
                     
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
                         ForEach(themeManager.availableThemes, id: \.id) { theme in
                             ThemeCard(
                                 theme: theme,
                                 isSelected: theme.id == selectedThemeId,
+                                isPremium: themeManager.isPremiumTheme(theme.id),
                                 onSelect: {
-                                    withAnimation(.easeInOut(duration: 0.3)) { // Add animation to theme change
-                                        selectedThemeId = theme.id
-                                        themeManager.setTheme(id: theme.id)
-                                    }
+                                    handleThemeSelection(theme)
                                 }
                             )
                         }
@@ -58,14 +59,44 @@ struct ThemeSelectionView: View {
                 .foregroundColor(fixedAccentColor)
             }
         }
-        // Override colorScheme based on the current theme
         .preferredColorScheme(themeManager.currentTheme.preferredColorScheme)
+        .alert("Premium Theme", isPresented: $showPremiumAlert) {
+            Button("Cancel", role: .cancel) { }
+            Button("Subscribe") {
+                showSubscriptionView = true
+            }
+        } message: {
+            Text("This theme is available with a premium subscription.")
+        }
+        .sheet(isPresented: $showSubscriptionView) {
+            SubscriptionView()
+        }
+    }
+    
+    private func handleThemeSelection(_ theme: ThemeProtocol) {
+        Task {
+            do {
+                try await themeManager.setTheme(theme)
+                await MainActor.run {
+                    withAnimation(.easeInOut(duration: 0.3)) {
+                        selectedThemeId = theme.id
+                    }
+                }
+            } catch ThemeError.premiumRequired {
+                await MainActor.run {
+                    showPremiumAlert = true
+                }
+            } catch {
+                print("Error setting theme: \(error)")
+            }
+        }
     }
 }
 
 struct ThemeCard: View {
     let theme: ThemeProtocol
     let isSelected: Bool
+    let isPremium: Bool
     let onSelect: () -> Void
     
     // Fixed light and dark representations for System theme preview
@@ -77,116 +108,88 @@ struct ThemeCard: View {
     
     var body: some View {
         Button(action: onSelect) {
-            VStack(alignment: .leading, spacing: 8) {
-                // Theme preview
-                ZStack {
-                    // Special case for System Default theme to prevent it from changing
-                    if theme.id == "system" {
-                        // Create a split preview showing both light and dark modes
-                        HStack(spacing: 0) {
-                            // Light mode half
-                            systemLightBackground
-                                .overlay(
-                                    VStack(spacing: 8) {
-                                        Text("Light")
-                                            .font(.caption)
-                                            .foregroundColor(systemLightText)
-                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                        
-                                        Spacer()
-                                        
-                                        HStack {
-                                            Spacer()
-                                            Text("Aa")
-                                                .font(.caption)
-                                                .padding(.horizontal, 4)
-                                                .padding(.vertical, 2)
-                                                .background(systemAccent)
-                                                .foregroundColor(.white)
-                                                .cornerRadius(4)
-                                        }
-                                    }
-                                    .padding(8)
-                                )
-                            
-                            // Dark mode half
-                            systemDarkBackground
-                                .overlay(
-                                    VStack(spacing: 8) {
-                                        Text("Dark")
-                                            .font(.caption)
-                                            .foregroundColor(systemDarkText)
-                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                        
-                                        Spacer()
-                                        
-                                        HStack {
-                                            Spacer()
-                                            Text("Aa")
-                                                .font(.caption)
-                                                .padding(.horizontal, 4)
-                                                .padding(.vertical, 2)
-                                                .background(systemAccent)
-                                                .foregroundColor(.white)
-                                                .cornerRadius(4)
-                                        }
-                                    }
-                                    .padding(8)
-                                )
-                        }
-                        .frame(height: 100)
-                        .cornerRadius(12)
-                    } else {
-                        // Normal preview for other themes
-                        theme.background
-                            .frame(height: 100)
-                            .cornerRadius(12)
+            VStack(spacing: 0) {
+                if theme.id == "system" {
+                    // Special preview for System theme showing both light and dark
+                    VStack(spacing: 0) {
+                        // Light mode preview
+                        systemLightBackground
+                            .frame(height: 50)
+                            .overlay(
+                                Text("Aa")
+                                    .foregroundColor(systemLightText)
+                            )
                         
-                        VStack(spacing: 8) {
-                            // Sample title
-                            Text("Title")
-                                .font(.headline)
-                                .foregroundColor(theme.title)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            
-                            // Sample text
-                            Text("Sample text")
-                                .font(.subheadline)
-                                .foregroundColor(theme.text)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            
-                            // Sample button
-                            HStack {
-                                Spacer()
-                                Text("Button")
-                                    .font(.caption)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 4)
-                                    .background(theme.button)
-                                    .foregroundColor(theme.buttonelement)
-                                    .cornerRadius(4)
-                            }
+                        // Dark mode preview
+                        systemDarkBackground
+                            .frame(height: 50)
+                            .overlay(
+                                Text("Aa")
+                                    .foregroundColor(systemDarkText)
+                            )
+                    }
+                    .cornerRadius(12)
+                } else {
+                    // Normal preview for other themes
+                    ZStack(alignment: .topTrailing) {
+                        VStack(spacing: 0) {
+                            // Theme preview area with proper background
+                            theme.background
+                                .frame(height: 100)
+                                .overlay(
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(theme.displayName)
+                                            .font(.headline)
+                                            .foregroundColor(theme.title)
+                                        
+                                        Text("Sample text")
+                                            .font(.subheadline)
+                                            .foregroundColor(theme.text)
+                                        
+                                        Spacer()
+                                        
+                                        HStack {
+                                            Spacer()
+                                            Text("Button")
+                                                .font(.caption)
+                                                .padding(.horizontal, 12)
+                                                .padding(.vertical, 6)
+                                                .background(theme.button)
+                                                .foregroundColor(theme.buttonelement)
+                                                .cornerRadius(6)
+                                        }
+                                    }
+                                    .padding()
+                                )
                         }
-                        .padding(8)
+                        .background(theme.background)
+                        
+                        // Premium theme indicator
+                        if isPremium {
+                            ZStack {
+                                Image(systemName: "lock.fill")
+                                    .font(.caption)
+                                    .foregroundColor(theme.accent.opacity(0.8))
+                                    .overlay(alignment: .topTrailing) {
+                                        Image(systemName: "sparkle")
+                                            .font(.system(size: 6))
+                                            .foregroundColor(theme.accent)
+                                            .offset(x: 2, y: -2)
+                                    }
+                            }
+                            .padding(8)
+                        }
                     }
                 }
-                
-                // Theme name - adapt to current theme
-                Text(theme.displayName)
-                    .font(.subheadline)
-                    .foregroundColor(Color.primary) // Use dynamic system color
-                    .padding(.horizontal, 4)
             }
-            .padding(4)
-            .background(isSelected ? Color.primary.opacity(0.1) : Color.clear) // Subtle highlight
-            .cornerRadius(14)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(
-                RoundedRectangle(cornerRadius: 14)
-                    .stroke(isSelected ? Color.primary : Color.clear, lineWidth: 2)
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(isSelected ? theme.accent : Color.primary.opacity(0.1), lineWidth: isSelected ? 2 : 1)
             )
-            .animation(.easeInOut(duration: 0.2), value: isSelected) // Animate selection changes
+            .shadow(color: Color.black.opacity(0.05), radius: 2, x: 0, y: 1)
         }
-        .buttonStyle(ScaleButtonStyle()) // Custom button style with animation
+        .buttonStyle(ScaleButtonStyle())
     }
 }
 
