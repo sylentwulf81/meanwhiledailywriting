@@ -206,7 +206,7 @@ extension WritingMilestone {
             description: "Complete 10 writing sessions",
             category: .lifetime,
             requirement: 10,
-            iconName: "seed.fill"
+            iconName: "sprout.fill"
         ),
         WritingMilestone(
             id: "lifetime_25",

@@ -13,7 +13,7 @@ class ThemeManager: ObservableObject {
     @Published private(set) var currentTheme: ThemeProtocol
     
     // Premium themes
-    private let premiumThemeIds = ["mulholland", "twinpeaks", "inlandempire"]
+    private let premiumThemeIds = ["mulholland", "twinpeaks", "inlandempire", "popstar", "goldensunshine"]
     
     // Initialize with default themes
     init() {

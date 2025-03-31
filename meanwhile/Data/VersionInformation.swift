@@ -78,6 +78,31 @@ struct AppVersionHistory {
     
     // Array of all versions, newest first
     static let versions: [VersionInfo] = [
+        // Version 1.0 - Mulholland Release
+        VersionInfo(
+            version: "1.0.0",
+            buildNumber: "28",
+            name: "Palmer",
+            releaseDate: createDate(year: 2025, month: 4, day: 1),
+            generalFeatures: [
+                "First official release",
+                "Major stability improvements",
+                "Enhanced performance across all features"
+            ],
+            userFeatures: [
+                "Streamlined writing interface",
+                "Further improves prompt generation system",
+                "Enhanced cloud sync reliability",
+                "Beta tester recognition and rewards"
+            ],
+            developerFeatures: [
+                "Optimized state management",
+                "Launch and tap interaction improvements",
+                "Enhanced error handling",
+                "Improved testing infrastructure"
+            ]
+        ),
+        
         // Current version - Beta Release 0.5.5
         VersionInfo(
             version: "0.5.5", 
@@ -280,20 +305,19 @@ struct AppVersionHistory {
     // Version groups for organizing history
     static let versionGroups: [VersionGroup] = [
         VersionGroup(
-            title: "Recent Updates",
-            versions: Array(versions.dropFirst().prefix(2))  // Take the next 2 versions after current
+            title: "Current Release",
+            versions: [versions.first!]  // Version 1.0
         ),
         VersionGroup(
-            title: "Alpha Updates (0.4.x)",
+            title: "Beta Releases",
             versions: versions.filter { 
-                $0.version.starts(with: "0.4") && 
-                $0.version != "0.4.9" && 
-                $0.version != "0.4.8"
+                $0.version.starts(with: "0.5") 
             }
         ),
         VersionGroup(
-            title: "Early Releases",
+            title: "Alpha Releases",
             versions: versions.filter { 
+                $0.version.starts(with: "0.4") || 
                 $0.version.starts(with: "0.3") || 
                 $0.version.starts(with: "0.2") || 
                 $0.version.starts(with: "0.1")

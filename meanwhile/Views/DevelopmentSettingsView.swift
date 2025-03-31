@@ -14,8 +14,10 @@ struct PromptTesterView: View {
     @State private var sharedPrompts: [String] = []
     @State private var lastGenerationTime: Date?
     @State private var remainingCooldown: TimeInterval = 0
+    @State private var showLimitAlert = false
     private let generationCooldown: TimeInterval = 300 // 5 minutes cooldown
     @EnvironmentObject var themeManager: ThemeManager
+    @ObservedObject private var limitManager = DeepSeekLimitManager.shared
     
     private let localGenerator = LocalPromptGenerator.shared
     private let cloudKitManager = CloudKitManager.shared
@@ -29,6 +31,21 @@ struct PromptTesterView: View {
                     }
                 }
                 .pickerStyle(.menu)
+                
+                // AI Prompt Usage Counter
+                if selectedGenre == .lynchian {
+                    HStack {
+                        Image(systemName: "bolt.fill")
+                            .foregroundColor(limitManager.canGenerateAIPrompt() ? .blue : .red)
+                        Text("AI Prompts: \(limitManager.getUsageString())")
+                            .foregroundColor(.secondary)
+                        Spacer()
+                        Text(limitManager.canGenerateAIPrompt() ? "Available" : "Limit Reached")
+                            .font(.caption)
+                            .foregroundColor(limitManager.canGenerateAIPrompt() ? .green : .red)
+                    }
+                    .padding(.vertical, 4)
+                }
                 
                 if let lastGen = lastGenerationTime, remainingCooldown > 0 {
                     HStack {
@@ -107,9 +124,15 @@ struct PromptTesterView: View {
                         VStack(alignment: .leading) {
                             Text(historyItem.text)
                                 .padding()
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(Color.secondary.opacity(0.1))
-                                .cornerRadius(8)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color.secondary.opacity(0.1))
+                            .cornerRadius(8)
+                            
+                            // Show prompt source
+                            Text(historyItem.source == .ai ? "(AI Generated)" : "(Local Library)")
+                                .font(.caption)
+                                .foregroundColor(historyItem.source == .ai ? .blue : .secondary)
+                                .padding(.leading)
                         }
                     }
                 }
@@ -117,6 +140,11 @@ struct PromptTesterView: View {
         }
         .onAppear {
             startCooldownTimer()
+        }
+        .alert("AI Prompt Limit Reached", isPresented: $showLimitAlert) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text("You've reached the daily limit of 5 AI-generated prompts. The system will now use locally generated prompts to prevent API overuse. Your limit will reset tomorrow.")
         }
     }
     
@@ -180,6 +208,11 @@ struct PromptTesterView: View {
                         promptHistory.removeLast()
                     }
                     lastGenerationTime = Date()
+                    
+                    // Show limit alert if we tried to get an AI prompt but got local instead due to limits
+                    if selectedGenre == .lynchian && !limitManager.canGenerateAIPrompt() && promptSource == .local {
+                        showLimitAlert = true
+                    }
                 }
                 isGenerating = false
             }
@@ -189,7 +222,42 @@ struct PromptTesterView: View {
             
         } catch {
             await MainActor.run {
-                errorMessage = "Failed to generate prompt: \(error.localizedDescription)"
+                let errorStr = error.localizedDescription
+                
+                // Special handling for AI limit reached
+                if errorStr.contains("Daily API limit reached") {
+                    // Try again with local prompt
+                    Task {
+                        await generateLocalFallbackPrompt()
+                    }
+                } else {
+                    errorMessage = "Failed to generate prompt: \(errorStr)"
+                    isGenerating = false
+                }
+            }
+        }
+    }
+    
+    private func generateLocalFallbackPrompt() async {
+        // This is called when the AI limit is reached to fallback to local prompts
+        if let localPrompt = await localGenerator.generateLocalPromptFallback(for: selectedGenre) {
+            await MainActor.run {
+                prompt = localPrompt.text
+                promptSource = .local
+                promptHistory.insert((text: localPrompt.text, source: .local), at: 0)
+                if promptHistory.count > 10 {
+                    promptHistory.removeLast()
+                }
+                lastGenerationTime = Date()
+                showLimitAlert = true
+                isGenerating = false
+            }
+            
+            // Share the new prompt
+            try? await cloudKitManager.saveSharedPrompt(localPrompt.text, genre: selectedGenre)
+        } else {
+            await MainActor.run {
+                errorMessage = "Failed to generate a fallback prompt"
                 isGenerating = false
             }
         }

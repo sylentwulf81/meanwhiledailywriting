@@ -12,8 +12,8 @@
 	<array>
 		<string>CloudKit</string>
 	</array>
-	<key>com.apple.developer.in-app-payments</key>
-	<array/>
+	<key>com.apple.developer.in-app-purchase</key>
+	<true/>
 	<key>com.apple.security.app-sandbox</key>
 	<true/>
 	<key>com.apple.security.device.audio-input</key>

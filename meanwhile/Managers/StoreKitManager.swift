@@ -8,6 +8,15 @@ class StoreKitManager: ObservableObject {
     @Published private(set) var subscriptions: [Product] = []
     @Published private(set) var purchasedSubscriptions: [Product] = []
     @Published private(set) var isPremium = false
+    @Published var showBetaTesterThankYou = false
+    
+    // Beta tester IDs
+    private let betaTesterIds: Set<String> = [
+        "luis@luismendo.com",
+        "nicholaslockyet@hotmail.com",
+        "taemaeshoo@gmail.com",
+        "tracyerrett@gmail.com"
+    ]
     
     private let productIdentifiers = [
         "marakagk.meanwhile.premium.monthly",
@@ -61,11 +70,13 @@ class StoreKitManager: ObservableObject {
             log("warning", "StoreKit configuration file not found in bundle")
         }
         
-        // Check if we have a saved premium purchase
+        // Check if we have a saved premium purchase or if user is a beta tester
         let hasSavedPremium = UserDefaults.standard.bool(forKey: "hasPremiumPurchase")
-        if hasSavedPremium {
+        let userId = UserDefaults.standard.string(forKey: "userId") ?? ""
+        
+        if hasSavedPremium || betaTesterIds.contains(userId) {
             self.isPremium = true
-            log("success", "Found saved premium purchase - user has premium access")
+            log("success", "User has premium access - Source: \(hasSavedPremium ? "Purchase" : "Beta Tester")")
         }
         
         // Start listening for transactions
@@ -354,4 +365,23 @@ class StoreKitManager: ObservableObject {
         log("debug", "Reset premium status for testing")
     }
     #endif
+    
+    // Function to set user as beta tester
+    func setBetaTester(userId: String) {
+        if betaTesterIds.contains(userId) {
+            // Grant premium access
+            UserDefaults.standard.set(true, forKey: "hasPremiumPurchase")
+            // Show thank you sheet
+            showBetaTesterThankYou = true
+            // Unlock beta tester achievement
+            AchievementsManager.shared.unlockAchievement("beta_tester")
+            print("✨ Beta tester status granted to: \(userId)")
+        }
+    }
+    
+    // Function to check if user is a beta tester
+    func isBetaTester() -> Bool {
+        let userId = UserDefaults.standard.string(forKey: "userId") ?? ""
+        return betaTesterIds.contains(userId)
+    }
 } 

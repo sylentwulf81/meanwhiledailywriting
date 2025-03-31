@@ -30,73 +30,57 @@ struct AboutView: View {
             themeManager.currentTheme.background.ignoresSafeArea()
             
             List {
-                // Logo section with the secret tap feature
-                HStack {
-                    Spacer()
-                    VStack {
+                // App Icon and Name
+                Section {
+                    HStack {
                         Image(uiImage: getAppIcon())
                             .resizable()
-                            .frame(width: 80, height: 80)
-                            .cornerRadius(16)
-                            .shadow(color: isLogoAnimating ? themeManager.currentTheme.accent : Color.clear, 
-                                   radius: isLogoAnimating ? 15 : 0)
-                            .scaleEffect(isLogoAnimating ? 1.1 : 1.0)
-                            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: isLogoAnimating)
-                            .contentShape(Rectangle())
-                            .onTapGesture {
-                                tapCount += 1
-                                if tapCount >= 3 {
-                                    developerSettingsEnabled = true
-                                    
-                                    // Micro-celebration
-                                    isLogoAnimating = true
-                                    
-                                    // Haptic feedback
-                                    let generator = UINotificationFeedbackGenerator()
-                                    generator.notificationOccurred(.success)
-                                    
-                                    // Reset animation after a delay
-                                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                                        isLogoAnimating = false
-                                    }
-                                }
-                            }
+                            .frame(width: 60, height: 60)
+                            .cornerRadius(12)
                         
-                        Text(appName)
-                            .font(.headline)
+                        VStack(alignment: .leading) {
+                            Text(appName)
+                                .font(.title2)
+                                .bold()
+                                .foregroundColor(themeManager.currentTheme.title)
+                            
+                            Text("A place to write...")
+                                .font(.subheadline)
+                                .foregroundColor(themeManager.currentTheme.subtitle)
+                        }
+                        .padding(.leading, 8)
+                    }
+                    .listRowBackground(themeManager.currentTheme.background)
+                }
+                
+                // Links
+                Section {
+                    NavigationLink(destination: VersionView()) {
+                        HStack {
+                            Text("Version Info")
+                                .foregroundColor(themeManager.currentTheme.title)
+                            Spacer()
+                            Text(appVersion)
+                                .foregroundColor(themeManager.currentTheme.subtitle)
+                        }
+                    }
+                    .listRowBackground(themeManager.currentTheme.background)
+                    
+                    NavigationLink(destination: CreditsView()) {
+                        Text("Credits")
                             .foregroundColor(themeManager.currentTheme.title)
                     }
-                    Spacer()
-                }
-                .listRowBackground(themeManager.currentTheme.background)
-                
-                // Name row (without tap feature)
-                HStack {
-                    Text("Name")
-                        .foregroundColor(themeManager.currentTheme.title)
-                    Spacer()
-                    Text(appName)
-                        .foregroundColor(themeManager.currentTheme.subtitle)
-                }
-                .listRowBackground(themeManager.currentTheme.background)
-                
-                // tappable row using NavigationLink (display new view in place)
-                NavigationLink(destination: VersionView()) {
-                    HStack {
-                        Text("Version Info")
-                            .foregroundColor(themeManager.currentTheme.title)
-                        Spacer()
-                        Text(appVersion)
-                            .foregroundColor(themeManager.currentTheme.subtitle)
+                    .listRowBackground(themeManager.currentTheme.background)
+                    
+                    if developerSettingsEnabled {
+                        NavigationLink(destination: DevelopmentSettingsView(viewModel: viewModel)) {
+                            Text("Development")
+                                .foregroundColor(themeManager.currentTheme.title)
+                        }
+                        .listRowBackground(themeManager.currentTheme.background)
                     }
                 }
-                .listRowBackground(themeManager.currentTheme.background)
-                
-                NavigationLink(destination: CreditsView()) {
-                    Text("Credits")
-                        .foregroundColor(themeManager.currentTheme.title)
-                }
-                .listRowBackground(themeManager.currentTheme.background)
+                .scrollContentBackground(.hidden)
             }
             .scrollContentBackground(.hidden)
         }

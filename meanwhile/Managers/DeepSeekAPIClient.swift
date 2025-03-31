@@ -1,16 +1,87 @@
 import Foundation
 import os.log
-import meanwhile
+import SwiftUI
+
+// Manager to track and limit AI prompt resets for developers
+@MainActor
+class DeepSeekLimitManager: ObservableObject {
+    static let shared = DeepSeekLimitManager()
+    
+    // Daily limit of 5 AI-generated prompts
+    private let maxDailyResets = 5
+    
+    @AppStorage("aiPromptsUsedToday") private var aiPromptsUsedToday = 0
+    @AppStorage("lastResetDate") private var lastResetDateString = ""
+    @Published private(set) var remainingPrompts: Int = 5  // Initialize with max value
+    
+    private var lastResetDate: Date? {
+        guard !lastResetDateString.isEmpty else { return nil }
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.date(from: lastResetDateString)
+    }
+    
+    private init() {
+        checkAndResetDailyCounter()  // This will set the correct remainingPrompts value
+    }
+    
+    private func checkAndResetDailyCounter() {
+        let today = Date()
+        let calendar = Calendar.current
+        
+        if let lastDate = lastResetDate, !calendar.isDate(lastDate, inSameDayAs: today) {
+            // Reset counter if it's a new day
+            aiPromptsUsedToday = 0
+            updateLastResetDate()
+        } else if lastResetDate == nil {
+            // First time initialization
+            updateLastResetDate()
+        }
+        remainingPrompts = maxDailyResets - aiPromptsUsedToday
+    }
+    
+    private func updateLastResetDate() {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        lastResetDateString = formatter.string(from: Date())
+    }
+    
+    func incrementPromptUsage() {
+        aiPromptsUsedToday += 1
+        remainingPrompts = maxDailyResets - aiPromptsUsedToday
+    }
+    
+    func getRemainingResets() -> Int {
+        checkAndResetDailyCounter()
+        return max(0, maxDailyResets - aiPromptsUsedToday)
+    }
+    
+    func canGenerateAIPrompt() -> Bool {
+        checkAndResetDailyCounter()
+        return aiPromptsUsedToday < maxDailyResets
+    }
+    
+    func getUsageString() -> String {
+        return "\(aiPromptsUsedToday) / \(maxDailyResets)"
+    }
+}
 
 actor DeepSeekAPIClient {
     static let shared = DeepSeekAPIClient()
     private let apiKey = "sk-e0ddae3725104c6ab7568eef7c8350ca"
     private let baseURL = "https://api.deepseek.com/v1/chat/completions"
     private let logger = Logger(subsystem: "com.meanwhile.app", category: "DeepSeekAPI")
+    private let limitManager = DeepSeekLimitManager.shared
     
     private init() {}
     
     func generateLynchianPrompt() async throws -> GeneratedPrompt {
+        // Check if we've reached the daily limit
+        if await !limitManager.canGenerateAIPrompt() {
+            logger.info("Daily AI prompt limit reached, falling back to local prompts")
+            throw NSError(domain: "DeepSeekAPI", code: -2, userInfo: [NSLocalizedDescriptionKey: "Daily API limit reached"])
+        }
+        
         logger.info("Starting DeepSeek API call for Lynchian prompt generation")
         
         let prompt = """
@@ -76,6 +147,10 @@ actor DeepSeekAPIClient {
         
         let trimmedPrompt = promptText.trimmingCharacters(in: .whitespacesAndNewlines)
         logger.info("Successfully generated Lynchian prompt via DeepSeek API")
+        
+        // Increment usage count for today after successful generation
+        await limitManager.incrementPromptUsage()
+        
         return GeneratedPrompt(text: trimmedPrompt, source: .ai)
     }
 }

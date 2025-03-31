@@ -20,6 +20,14 @@ class AchievementsManager: ObservableObject {
     
     static let specialAchievements: [WritingMilestone] = [
         WritingMilestone(
+            id: "beta_tester",
+            name: "Early Supporter",
+            description: "One of the first to believe in Meanwhile",
+            category: .special,
+            requirement: 1,
+            iconName: "star.bubble.fill"
+        ),
+        WritingMilestone(
             id: "early_bird",
             name: "Early Bird",
             description: "Write before 9 AM",
@@ -269,7 +277,7 @@ class AchievementsManager: ObservableObject {
     
     // MARK: - Achievement Management
     
-    private func unlockAchievement(_ id: String) {
+    func unlockAchievement(_ id: String) {
         guard !unlockedAchievements.contains(id) else {
             print("📝 Achievement already unlocked: \(id)")
             return

@@ -93,7 +93,6 @@ struct meanwhileApp: App {
                 // Then sync achievements
                 print("🏆 Syncing achievements...")
                 await AchievementsManager.shared.syncWithCloud()
-                await AchievementsManager.shared.checkAllMilestones()
                 
                 // Clear notification badge
                 NotificationManager.shared.clearBadgeCount()

@@ -9,6 +9,7 @@ class PromptManager: ObservableObject {
     private let promptsKey = "dailyPrompts"
     private let localGenerator = LocalPromptGenerator.shared
     private let cloudKitManager = CloudKitManager.shared
+    private let limitManager = DeepSeekLimitManager.shared
     
     @Published private(set) var currentPrompts: [PromptGenre: DailyPrompt] = [:]
     @Published private(set) var isGenerating = false
@@ -65,6 +66,31 @@ class PromptManager: ObservableObject {
         // Try to get a shared prompt first
         if let sharedPrompt = await getSharedPrompt(for: genre) {
             return (sharedPrompt, false)
+        }
+        
+        // Check AI limits for Lynchian prompts
+        if genre == .lynchian {
+            let canGenerateAI = await limitManager.canGenerateAIPrompt()
+            if !canGenerateAI {
+                // If limit reached, use local fallback prompt
+                if let fallbackPrompt = await localGenerator.generateLocalPromptFallback(for: genre) {
+                    // Save the prompt
+                    let dailyPrompt = DailyPrompt(
+                        text: fallbackPrompt.text,
+                        genre: genre,
+                        isAIGenerated: false
+                    )
+                    currentPrompts[genre] = dailyPrompt
+                    savePrompts()
+                    
+                    // Share the generated prompt
+                    Task {
+                        try? await cloudKitManager.saveSharedPrompt(fallbackPrompt.text, genre: genre)
+                    }
+                    
+                    return (fallbackPrompt.text, false)
+                }
+            }
         }
         
         // Generate new prompt using local generator

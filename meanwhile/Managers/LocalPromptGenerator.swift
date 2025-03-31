@@ -286,6 +286,39 @@ actor LocalPromptGenerator {
         return GeneratedPrompt(text: prompt, source: .local)
     }
     
+    // Explicit method to generate a local prompt when needed as fallback
+    func generateLocalPromptFallback(for genre: PromptGenre) async -> GeneratedPrompt? {
+        logger.info("Generating local fallback prompt for genre: \(genre.rawValue)")
+        
+        if genre == .lynchian {
+            if unusedLynchianPrompts.isEmpty {
+                logger.info("Resetting unused Lynchian prompts for fallback")
+                _resetUnusedLynchianPrompts()
+            }
+            
+            guard !unusedLynchianPrompts.isEmpty else {
+                logger.error("No unused Lynchian prompts available for fallback")
+                return nil
+            }
+            
+            let localPrompt = unusedLynchianPrompts.removeLast()
+            logger.info("Using local Lynchian prompt for API limit fallback")
+            return GeneratedPrompt(text: localPrompt, source: .local)
+        } else {
+            // For other genres, generate from templates
+            let key = genre.rawValue.lowercased()
+            guard let genreTemplates = templates[key],
+                  let template = genreTemplates.randomElement() else {
+                logger.error("No templates found for genre: \(genre.rawValue)")
+                return GeneratedPrompt(text: "Write about your day", source: .local)
+            }
+            
+            let prompt = fillTemplate(template)
+            logger.info("Generated template-based fallback prompt for genre: \(key)")
+            return GeneratedPrompt(text: prompt, source: .local)
+        }
+    }
+    
     // Method for testing grammar checking (now just returns the raw prompt twice)
     func generatePromptWithGrammarCheck(for genre: PromptGenre) async -> (raw: String, corrected: String) {
         // Special handling for Lynchian prompts

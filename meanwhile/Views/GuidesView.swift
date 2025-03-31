@@ -73,13 +73,19 @@ struct GuidesView: View {
             Button {
                 showSubscriptionView = true
             } label: {
-                Text("Unlock Premium")
-                    .fontWeight(.semibold)
-                    .foregroundColor(.white)
-                    .padding(.vertical, 12)
-                    .padding(.horizontal, 24)
-                    .background(themeManager.currentTheme.accent)
-                    .cornerRadius(10)
+                HStack {
+                    Text("Unlock Premium")
+                        .fontWeight(.semibold)
+                        .foregroundColor(.white)
+                    
+                    Image(systemName: "lock.open.fill")
+                        .foregroundColor(.white)
+                }
+                .padding(.vertical, 12)
+                .padding(.horizontal, 24)
+                .background(themeManager.currentTheme.accent)
+                .cornerRadius(10)
+                .shadow(color: Color.black.opacity(0.2), radius: 2, x: 0, y: 2)
             }
             .padding(.top, 16)
             
@@ -176,8 +182,13 @@ struct GuideDetailView: View {
                     
                     if subsection.isPremium && !storeKitManager.isPremium {
                         // Premium subsection paywall
-                        premiumSubsectionCard(subsection: subsection, index: index)
-                            .padding(.horizontal)
+                        Button {
+                            showSubscriptionView = true
+                        } label: {
+                            premiumSubsectionCard(subsection: subsection, index: index)
+                        }
+                        .buttonStyle(PlainButtonStyle())
+                        .padding(.horizontal)
                     } else {
                         // Regular subsection
                         NavigationLink(destination: SubsectionDetailView(subsection: subsection)) {
@@ -221,27 +232,33 @@ struct GuideDetailView: View {
                     .font(.subheadline)
                     .foregroundColor(themeManager.currentTheme.subtitle)
                 
-                Button {
-                    showSubscriptionView = true
-                } label: {
-                    Text("Unlock Premium")
+                HStack {
+                    Text("Tap to unlock premium")
                         .font(.caption)
-                        .fontWeight(.semibold)
-                        .foregroundColor(.white)
-                        .padding(.vertical, 6)
-                        .padding(.horizontal, 12)
-                        .background(themeManager.currentTheme.accent)
-                        .cornerRadius(8)
+                        .foregroundColor(themeManager.currentTheme.accent)
+                    
+                    Image(systemName: "lock.open.fill")
+                        .font(.caption)
+                        .foregroundColor(themeManager.currentTheme.accent)
                 }
                 .padding(.top, 4)
             }
             .padding(.vertical, 12)
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
+            
+            // Right arrow to indicate the card is tappable
+            Image(systemName: "chevron.right")
+                .foregroundColor(themeManager.currentTheme.accent)
+                .padding(.trailing, 16)
         }
         .background(themeManager.currentTheme.elementBackground)
         .cornerRadius(10)
         .shadow(color: Color.black.opacity(0.1), radius: 2, x: 0, y: 1)
+        .overlay(
+            RoundedRectangle(cornerRadius: 10)
+                .stroke(themeManager.currentTheme.accent.opacity(0.3), lineWidth: 1)
+        )
     }
     
     // Card view for each subsection
