@@ -12,9 +12,22 @@ class WritingViewModel: ObservableObject {
     
     @WritingModeStorage("writingMode") var writingMode: WritingEntry.WritingMode = .dailyHabit
     @AppStorage("minimumWordCountValue") var minimumWordCountValue: Int = 100
-    @AppStorage("useCloudStorage") private var useCloudStorage: Bool = true
+    @AppStorage("useCloudStorage") private var _useCloudStorage: Bool = true
     // Preview mode removed
     @AppStorage("disableWritingLockout") private var disableWritingLockout: Bool = false
+    
+    // Public computed property providing a binding
+    public var useCloudSyncBinding: Binding<Bool> {
+        Binding(
+            get: { self._useCloudStorage },
+            set: { self._useCloudStorage = $0 }
+        )
+    }
+    
+    // Public simple getter
+    public var useCloudSync: Bool {
+        _useCloudStorage
+    }
     
     private let cloudKitManager = CloudKitManager.shared
     private let promptManager: PromptManager
@@ -37,6 +50,15 @@ class WritingViewModel: ObservableObject {
     }()
     
     private var entriesLoadTask: Task<Void, Error>?
+    
+    // Add published properties for UI feedback
+    @Published var isBackingUp: Bool = false
+    @Published var isRestoring: Bool = false
+    @Published var showBackupSuccess: Bool = false
+    @Published var showRestoreError: Bool = false
+    @Published var backupSuccessMessage: String = ""
+    @Published var restoreErrorMessage: String = ""
+    @Published var showCloudWarning: Bool = false // Add this if needed for the warning alert
     
     nonisolated init(promptManager: PromptManager = .shared, entryStore: EntryStore = .shared) {
         self.promptManager = promptManager
@@ -65,7 +87,7 @@ class WritingViewModel: ObservableObject {
             try? await self.loadPrompt()
             
             // Initial cloud sync
-            if self.useCloudStorage {
+            if self.useCloudSync {
                 do {
                     try await self.syncWithCloud()
                 } catch {
@@ -161,7 +183,7 @@ class WritingViewModel: ObservableObject {
             return currentPrompt.isEmpty ? "Create a story about two characters meeting and developing a connection." : currentPrompt
         case .horror:
             return currentPrompt.isEmpty ? "Write a suspenseful horror story that creates a sense of dread." : currentPrompt
-        case .lynchian:
+        case .dreamy:
             return currentPrompt.isEmpty ? "Create a surreal, dreamlike scenario that blurs the line between reality and imagination." : currentPrompt
         }
     }
@@ -184,9 +206,9 @@ class WritingViewModel: ObservableObject {
     
     func syncWithCloud() async throws {
         // Double-check preview mode status before any cloud operations
-        guard useCloudStorage else { 
+        guard useCloudSync else {
             print("ℹ️ Cloud sync skipped - cloud storage disabled")
-            return 
+            return
         }
         
         do {
@@ -209,23 +231,24 @@ class WritingViewModel: ObservableObject {
             // but preserving local favorite status when different
             for cloudEntry in cloudEntries {
                 if let existingEntry = entryDict[cloudEntry.id] {
-                    // If entry exists locally and in cloud, preserve local favorite status if different
-                    if existingEntry.isFavorite != cloudEntry.isFavorite {
-                        // Preserve local favorite status and update cloud
-                        cloudEntry.isFavorite = existingEntry.isFavorite
-                        
+                    // Preserve local favorite status if different
+                    var entryToUpdate = cloudEntry // Create mutable copy
+                    if existingEntry.isFavorite != entryToUpdate.isFavorite {
+                        entryToUpdate.isFavorite = existingEntry.isFavorite // Update the copy
+
                         // Update the cloud with local favorite status
                         Task {
-                            try? await cloudKitManager.updateEntry(cloudEntry)
+                            try? await cloudKitManager.updateEntry(entryToUpdate)
                         }
                     }
+                    // Update dictionary with the potentially modified entry
+                    entryDict[cloudEntry.id] = entryToUpdate
                     updatedEntries += 1
                 } else {
                     addedEntries += 1
+                    // Add the new cloud entry to the dictionary
+                    entryDict[cloudEntry.id] = cloudEntry
                 }
-                
-                // Add or update the entry in our dictionary
-                entryDict[cloudEntry.id] = cloudEntry
             }
             
             // Convert the dictionary back to array and sort
@@ -276,10 +299,19 @@ class WritingViewModel: ObservableObject {
     func addEntry(_ entry: WritingEntry) async throws {
         entryStore.saveEntry(entry)
         entries = entryStore.entries
-        
+
         // Double-check preview mode status before any cloud operations
-        if useCloudStorage {
-            try await cloudKitManager.saveEntry(entry)
+        if useCloudSync {
+            // Wrap the async CloudKit call in a Task and handle errors
+            Task {
+                do {
+                    try await cloudKitManager.saveEntry(entry)
+                    print("✅ Successfully saved entry to CloudKit from ViewModel: \\(entry.id)")
+                } catch {
+                    // Log error if CloudKit save fails
+                    print("❌ Error saving entry to CloudKit from ViewModel: \\(error.localizedDescription)")
+                }
+            }
         }
     }
     
@@ -296,7 +328,7 @@ class WritingViewModel: ObservableObject {
         entries = entryStore.entries
         
         // Double-check preview mode status before any cloud operations
-        if useCloudStorage {
+        if useCloudSync {
             try await cloudKitManager.updateEntry(updatedEntry)
         }
         return true
@@ -306,11 +338,11 @@ class WritingViewModel: ObservableObject {
         let updatedEntry = entry
         updatedEntry.isFavorite.toggle()
         
-        await entryStore.updateEntry(updatedEntry)
+        entryStore.updateEntry(updatedEntry)
         entries = entryStore.entries
         
         // Double-check preview mode status before any cloud operations
-        if useCloudStorage {
+        if useCloudSync {
             try await cloudKitManager.updateEntry(updatedEntry)
         }
     }
@@ -321,7 +353,7 @@ class WritingViewModel: ObservableObject {
         UserDefaults.standard.set(entry.date, forKey: "lastDeletedEntryDate")
         
         // Double-check preview mode status before any cloud operations
-        if useCloudStorage {
+        if useCloudSync {
             try await cloudKitManager.deleteEntry(entry)
         }
     }
@@ -378,13 +410,8 @@ class WritingViewModel: ObservableObject {
             writingMode: writingMode
         )
         
-        // Save locally first for immediate UI update
-        entryStore.saveEntry(entry)
-        
-        // Update UI state immediately
-        await MainActor.run {
-            entries.insert(entry, at: 0)
-        }
+        // Call addEntry to handle saving locally, updating UI state, and CloudKit sync
+        try await addEntry(entry)
         
         // Record the streak when an entry is saved (only for dailyHabit mode)
         if writingMode == .dailyHabit {
@@ -400,16 +427,7 @@ class WritingViewModel: ObservableObject {
             try await resetForNewDay()
         }
         
-        // Handle cloud sync in the background
-        if useCloudStorage {
-            try await cloudKitManager.saveEntry(entry)
-            // After successful cloud save, update the entry in the list to ensure consistency
-            await MainActor.run {
-                if let index = entries.firstIndex(where: { $0.id == entry.id }) {
-                    entries[index] = entry
-                }
-            }
-        }
+        // Removed direct CloudKit save and secondary entries update from here
         
         return true
     }
@@ -449,12 +467,93 @@ class WritingViewModel: ObservableObject {
             }
         }
         
-        if useCloudStorage {
+        if useCloudSync {
             try await cloudKitManager.saveEntry(entry)
         }
     }
     
     func getCurrentPrompt() -> String {
         return getPromptForGenre(selectedGenre)
+    }
+    
+    nonisolated func backupToCloud() async {
+        await MainActor.run {
+            isBackingUp = true
+        }
+
+        // Get current entries (ensure this is done safely)
+        let entriesToBackup = await MainActor.run { self.entries }
+
+        // Upload each entry to ensure they're all synced
+        var backupCount = 0
+        for entry in entriesToBackup {
+            do {
+                try await CloudKitManager.shared.updateEntry(entry)
+                print("Backed up entry: \\(entry.id) - Favorite status: \\(entry.isFavorite)")
+                backupCount += 1
+            } catch {
+                print("Error backing up entry \\(entry.id): \\(error.localizedDescription)")
+                // Optionally handle individual entry backup errors
+            }
+        }
+
+        let finalCount = backupCount
+        await MainActor.run {
+            backupSuccessMessage = "Successfully backed up \\(finalCount) entries to iCloud."
+            showBackupSuccess = true
+            isBackingUp = false
+        }
+    }
+
+    nonisolated func restoreFromCloud() async {
+        await MainActor.run {
+            isRestoring = true
+        }
+
+        do {
+            let restoredEntries = try await CloudKitManager.shared.forceRestoreFromCloud()
+
+            // Process entries to ensure all properties are preserved
+            for entry in restoredEntries {
+                print("Restored entry: \\(entry.id) - Favorite status: \\(entry.isFavorite)")
+            }
+
+            await MainActor.run {
+                // Update the main entries list
+                self.entries = restoredEntries.sorted { $0.date > $1.date } // Ensure sorting
+
+                // Also update the local store to ensure persistence
+                self.entryStore.setEntries(restoredEntries) // Use the new setEntries method
+
+                isRestoring = false
+            }
+        } catch {
+            await MainActor.run {
+                restoreErrorMessage = error.localizedDescription
+                showRestoreError = true
+                isRestoring = false
+            }
+        }
+    }
+
+    // Add this method if you still need the warning logic
+    func handleCloudSyncToggleChange(newValue: Bool) {
+        if !newValue {
+            // Logic to potentially show a warning before disabling
+             showCloudWarning = true // Trigger the alert via @Published property
+        } else {
+            // Enabling sync, potentially trigger an initial sync if needed
+            Task {
+                 try? await syncWithCloud()
+            }
+        }
+    }
+
+    // MARK: - Cache Management
+    
+    // Public method to clear the entry cache
+    func resetEntryCache() {
+        entryCache.removeAllObjects()
+        print("🗑️ Cleared entry cache")
     }
 }

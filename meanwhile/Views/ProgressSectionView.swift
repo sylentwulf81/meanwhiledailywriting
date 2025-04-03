@@ -2,27 +2,21 @@ import SwiftUI
 
 struct ProgressSectionView: View {
     @EnvironmentObject var themeManager: ThemeManager
+    @EnvironmentObject var viewModel: WritingViewModel
     
     var body: some View {
         Section {
-            NavigationLink {
-                MilestonesView()
-            } label: {
+            NavigationLink(destination: MilestonesView()) {
                 Label("Milestones", systemImage: "trophy.fill")
             }
             
-            NavigationLink {
-                HabitsView(viewModel: WritingViewModel())
-            } label: {
+            NavigationLink(destination: UserProgressView()) {
                 Label("Writing Habits", systemImage: "chart.bar")
             }
             
-            NavigationLink {
-                WritingInsightsView()
-            } label: {
+            NavigationLink(destination: WritingInsightsView()) {
                 Label("Writing Insights", systemImage: "chart.line.uptrend.xyaxis")
             }
-            
         } header: {
             Text("Progress & Stats")
                 .foregroundColor(themeManager.currentTheme.title)

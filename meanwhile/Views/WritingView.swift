@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - Main Writing View
 struct WritingView: View {
-    @ObservedObject var viewModel: WritingViewModel
+    @EnvironmentObject var viewModel: WritingViewModel
     @EnvironmentObject var themeManager: ThemeManager
     @Environment(\.dismiss) var dismiss
 
@@ -34,8 +34,7 @@ struct WritingView: View {
     // Add this property at the top of WritingView struct
     @State private var draftSaveTask: Task<Void, Never>?
 
-    init(viewModel: WritingViewModel, editingEntry: WritingEntry? = nil) {
-        self.viewModel = viewModel
+    init(editingEntry: WritingEntry? = nil) {
         self.editingEntry = editingEntry
     }
 
@@ -60,7 +59,6 @@ struct WritingView: View {
                         
                         // Genre selector
                         GenreSelectorView(
-                            viewModel: viewModel,
                             onGenreSelected: { newGenre in
                                 // Show loading indicator
                                 isLoadingPrompt = true
@@ -145,9 +143,9 @@ struct WritingView: View {
                 } else {
                     // Use Task to wrap the async call
                     Task {
-                        // Record writing session for insights
-                        let sessionDuration = Date().timeIntervalSince(sessionStartTime)
-                        WritingInsightsManager.shared.recordSession(wordCount: wordCount, duration: sessionDuration)
+                        // Record writing session for insights - REMOVED
+                        // let sessionDuration = Date().timeIntervalSince(sessionStartTime)
+                        // WritingInsightsManager.shared.recordSession(wordCount: wordCount, duration: sessionDuration)
                         
                         do {
                             _ = try await viewModel.saveEntry(prompt: prompt, content: content)
@@ -207,36 +205,28 @@ struct WritingView: View {
     
     private var saveButton: some View {
         Button(editingEntry != nil ? "Update" : "Save") {
-            showSaveConfirmation()
+            showingConfirmation = true
         }
+        .disabled(isSaveDisabled)
         .foregroundColor(themeManager.currentTheme.accent)
-        .disabled(
-            wordCount == 0 ||
-            isBelowMinimumWordCount ||
-            isAboveMaximumWordCount
-        )
     }
     
     private var cancelButton: some View {
         Button("Cancel") {
-            if content.trimmingCharacters(in: .whitespacesAndNewlines).count > 1 {
-                showingCancelConfirmation = true
-            } else {
+            if content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 clearDraftAndDismiss()
+            } else {
+                showingCancelConfirmation = true
             }
         }
         .foregroundColor(themeManager.currentTheme.accent)
     }
     
-    private var saveConfirmationMessage: some View {
-        Group {
-            if editingEntry != nil {
-                Text("Do you want to update this story?")
-            } else if writingMode == .dailyHabit {
-                Text("Once you save this entry, you won't be able to edit it. Are you sure you want to continue?")
-            } else {
-                Text("You can edit this story later if needed. Save now?")
-            }
+    private var saveConfirmationMessage: Text {
+        if let entry = editingEntry {
+            return Text("Are you sure you want to update this entry?")
+        } else {
+            return Text("Are you sure you want to save this entry? Once saved, it cannot be edited further in Daily Habit mode.")
         }
     }
 
@@ -247,15 +237,11 @@ struct WritingView: View {
     }
 
     private var isAboveMaximumWordCount: Bool {
-        writingMode == .storyteller && wordCount > 1000
+        return false
     }
 
     private var navigationTitle: String {
-        if editingEntry != nil {
-            return "Edit Story"
-        } else {
-            return writingMode == .dailyHabit ? "Today's Writing" : "New Story"
-        }
+        editingEntry != nil ? "Edit Entry" : "New Entry"
     }
 
     private func updateThemeColors() {
@@ -276,17 +262,33 @@ struct WritingView: View {
                !savedContent.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 content = savedContent
             }
-            if let savedPrompt = UserDefaults.standard.string(forKey: draftPromptKey) {
-                prompt = savedPrompt
-            } else {
-                // Set the prompt based on the selected genre - use getCurrentPrompt for consistency
-                prompt = viewModel.getCurrentPrompt()
+            
+            // Load prompt asynchronously to avoid blocking UI
+            Task {
+                isLoadingPrompt = true
+                if let savedPrompt = UserDefaults.standard.string(forKey: draftPromptKey) {
+                    prompt = savedPrompt
+                } else {
+                    // Set the prompt based on the selected genre - use getCurrentPrompt for consistency
+                    prompt = viewModel.getCurrentPrompt()
+                }
+                isLoadingPrompt = false
             }
         }
     }
 
-    private func showSaveConfirmation() {
-        showingConfirmation = true
+    private var isSaveDisabled: Bool {
+        let trimmedContent = content.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmedContent.isEmpty {
+            return true
+        }
+        
+        // Only check minimum for daily habit, ignore maximum for storyteller
+        if writingMode == .dailyHabit && isBelowMinimumWordCount {
+            return true
+        }
+        
+        return false
     }
 
     private func saveDraftContent() {
@@ -306,13 +308,14 @@ struct WritingView: View {
 // MARK: - Component Views
 
 struct PromptSectionView: View {
+    @EnvironmentObject var themeManager: ThemeManager
+    @EnvironmentObject var viewModel: WritingViewModel
     let prompt: String
     let backgroundColor: Color
     let textColor: Color
     let subtitleColor: Color
     let isLoading: Bool
     let isAIGenerated: Bool
-    @EnvironmentObject var themeManager: ThemeManager
     
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -338,7 +341,7 @@ struct PromptSectionView: View {
                         )
                     
                     VStack {
-                        ProgressView()
+                        SwiftUI.ProgressView()
                             .progressViewStyle(CircularProgressViewStyle())
                             .scaleEffect(1.0)
                         
@@ -437,19 +440,13 @@ struct WordCountView: View {
 
             Text("\(wordCount)")
                 .foregroundColor(
-                    isBelowMinimum || isAboveMaximum ?
-                        .red : textColor
+                    isBelowMinimum ? .red : textColor
                 )
 
             if writingMode == .dailyHabit {
                 // Show minimum for Daily Habit mode
                 Text("(min: \(minimumWordCount))")
                     .foregroundColor(isBelowMinimum ? .red : subtitleColor)
-                    .font(.caption)
-            } else {
-                // Show maximum for Storyteller mode
-                Text("/ 1000 max")
-                    .foregroundColor(isAboveMaximum ? .red : subtitleColor)
                     .font(.caption)
             }
         }
@@ -496,7 +493,7 @@ struct OptimizedTextEditor: UIViewRepresentable {
 
 // MARK: - Genre Selector View
 struct GenreSelectorView: View {
-    @ObservedObject var viewModel: WritingViewModel
+    @EnvironmentObject var viewModel: WritingViewModel
     @EnvironmentObject var themeManager: ThemeManager
     let onGenreSelected: (PromptGenre) -> Void
     @State private var isExpanded = false
@@ -584,6 +581,7 @@ struct GenreSelectorView: View {
 // MARK: - Preview
 
 #Preview {
-    WritingView(viewModel: WritingViewModel())
-        .environmentObject(ThemeManager())
+    WritingView(editingEntry: nil)
+        .environmentObject(ThemeManager.shared)
+        .environmentObject(WritingViewModel())
 }

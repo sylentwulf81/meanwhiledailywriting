@@ -16,10 +16,15 @@ import SwiftUI
 struct AboutView: View {
     @EnvironmentObject var themeManager: ThemeManager
     @State private var tapCount = 0
-    @State private var navigateToDevelopment = false
     @State private var isLogoAnimating = false
     @AppStorage("developerSettingsEnabled") private var developerSettingsEnabled = false
-    @ObservedObject var viewModel: WritingViewModel
+    @EnvironmentObject var viewModel: WritingViewModel
+    
+    // New state variables for passcode
+    @State private var showingPasscodeEntry = false
+    @State private var enteredPasscode = ""
+    @State private var passcodeError = false
+    private let correctPasscode = "549969" // Updated 6-digit passcode
     
     // version information
     let appName: String = "Meanwhile"
@@ -51,6 +56,21 @@ struct AboutView: View {
                         .padding(.leading, 8)
                     }
                     .listRowBackground(themeManager.currentTheme.background)
+                    // Add tap gesture to the logo/title section
+                    .onTapGesture {
+                        tapCount += 1
+                        isLogoAnimating.toggle()
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                            isLogoAnimating = false
+                        }
+                        
+                        if tapCount >= 7 { // Trigger after 7 taps
+                            tapCount = 0 // Reset tap count
+                            enteredPasscode = "" // Clear previous entry
+                            passcodeError = false // Reset error state
+                            showingPasscodeEntry = true // Show the passcode alert
+                        }
+                    }
                 }
                 
                 // Links
@@ -73,7 +93,9 @@ struct AboutView: View {
                     .listRowBackground(themeManager.currentTheme.background)
                     
                     if developerSettingsEnabled {
-                        NavigationLink(destination: DevelopmentSettingsView(viewModel: viewModel)) {
+                        NavigationLink(destination: DevelopmentSettingsView()
+                            .environmentObject(viewModel)
+                            .environmentObject(themeManager)) {
                             Text("Development")
                                 .foregroundColor(themeManager.currentTheme.title)
                         }
@@ -85,6 +107,26 @@ struct AboutView: View {
             .scrollContentBackground(.hidden)
         }
         .navigationTitle("About")
+        // Add the alert modifier for passcode entry
+        .alert("Developer Access", isPresented: $showingPasscodeEntry) {
+            // SecureField for passcode input
+            SecureField("Passcode", text: $enteredPasscode)
+                .keyboardType(.numberPad)
+            
+            Button("Cancel") { tapCount = 0 } // Reset taps on cancel
+            Button("Enter") {
+                if enteredPasscode == correctPasscode {
+                    developerSettingsEnabled = true // Enable developer mode
+                } else {
+                    passcodeError = true
+                    // Optionally keep the alert showing or provide feedback
+                    // For now, it will just dismiss
+                    tapCount = 0 // Reset taps on error
+                }
+            }
+        } message: {
+            Text("Enter the passcode to unlock developer settings." + (passcodeError ? "\nIncorrect passcode." : ""))
+        }
     }
     
     private func getAppIcon() -> UIImage {
@@ -107,8 +149,9 @@ struct AboutView: View {
 }
 
 #Preview {
-    AboutView(viewModel: WritingViewModel())
-        .environmentObject(ThemeManager())
+    AboutView()
+        .environmentObject(ThemeManager.shared)
+        .environmentObject(WritingViewModel())
 }
 
 

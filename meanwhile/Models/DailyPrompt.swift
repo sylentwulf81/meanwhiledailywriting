@@ -7,7 +7,7 @@ enum PromptGenre: String, CaseIterable, Hashable, Codable {
     case fantasy = "Fantasy"
     case romance = "Romance"
     case horror = "Horror"
-    case lynchian = "Lynchian"
+    case dreamy = "Dreamy"
     
     var promptContext: String {
         switch self {
@@ -23,8 +23,8 @@ enum PromptGenre: String, CaseIterable, Hashable, Codable {
             return "Romance stories focus on relationships, emotional connections, and personal chemistry between characters. They often include elements of attraction, conflict, personal growth, and the journey to finding love."
         case .horror:
             return "Horror writing creates atmosphere of fear, suspense, and dread. It often includes supernatural elements, psychological tension, unexplained phenomena, and situations that evoke primal fears."
-        case .lynchian:
-            return "Lynchian writing explores surreal, dreamlike scenarios that blur the line between reality and imagination. It often includes mundane elements that become uncanny, psychological undertones, and inexplicable events that challenge perception."
+        case .dreamy:
+            return "Dreamy writing explores surreal, dreamlike scenarios that blur the line between reality and imagination. It often includes mundane elements that become uncanny, psychological undertones, and inexplicable events. Mood is key."
         }
     }
 }

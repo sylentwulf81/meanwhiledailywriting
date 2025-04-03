@@ -2,23 +2,26 @@ import SwiftUI
 import Combine
 import UIKit
 
-class ThemeManager: ObservableObject {
+public class ThemeManager: ObservableObject {
     // Shared instance for app-wide use
-    static let shared = ThemeManager()
+    public static let shared = ThemeManager()
     
     // Dictionary of all available themes
     private var themes: [String: ThemeProtocol] = [:]
     
     // Currently selected theme
-    @Published private(set) var currentTheme: ThemeProtocol
+    @Published public private(set) var currentTheme: ThemeProtocol
+    @AppStorage("selectedThemeId") private var selectedThemeId: String = "default"
     
-    // Premium themes
-    private let premiumThemeIds = ["mulholland", "twinpeaks", "inlandempire", "popstar", "goldensunshine"]
-    
-    // Initialize with default themes
-    init() {
-        // Register all available themes
+    /// Initialize with default themes
+    /// - Note: This public initializer is provided for SwiftUI previews only.
+    /// For production code, use `ThemeManager.shared` instead.
+    public init() {
+        // Create default theme first to initialize currentTheme
         let systemTheme = SystemTheme()
+        self.currentTheme = systemTheme
+        
+        // Register all available themes
         let meanwhileTheme = MeanwhileTheme()
         let burbankTheme = BurbankTheme()
         let champernowneTheme = ChampernowneTheme()
@@ -28,6 +31,7 @@ class ThemeManager: ObservableObject {
         let inlandEmpireTheme = InlandEmpireTheme()
         let twinPeaksTheme = TwinPeaksTheme()
         let mulhollandTheme = MulhollandTheme()
+        let pacificTheme = PacificTheme()
         
         // Add themes to dictionary for lookup
         themes[systemTheme.id] = systemTheme
@@ -40,64 +44,53 @@ class ThemeManager: ObservableObject {
         themes[inlandEmpireTheme.id] = inlandEmpireTheme
         themes[twinPeaksTheme.id] = twinPeaksTheme
         themes[mulhollandTheme.id] = mulhollandTheme
+        themes[pacificTheme.id] = pacificTheme
         
-        // Load saved theme or use default
-        let savedThemeId = UserDefaults.standard.string(forKey: "selectedThemeId") ?? "meanwhile"
-        currentTheme = themes[savedThemeId] ?? meanwhileTheme
+        // Now that currentTheme is initialized, we can safely access selectedThemeId
+        if let theme = themes[selectedThemeId] {
+            self.currentTheme = theme
+        }
         
-        // Initialize alert colors with the current theme
-        updateAlertColors(with: currentTheme)
+        // Apply initial theme
+        applyTheme(currentTheme)
     }
     
     // Get all available themes
-    var availableThemes: [ThemeProtocol] {
+    public var availableThemes: [ThemeProtocol] {
         // Return all themes sorted by display name
         return Array(themes.values).sorted { $0.displayName < $1.displayName }
     }
     
-    // Check if a theme is premium
-    func isPremiumTheme(_ themeId: String) -> Bool {
-        return premiumThemeIds.contains(themeId.lowercased())
-    }
-    
     // Set theme by ID
-    func setTheme(id: String) async throws {
+    public func setTheme(id: String) async throws {
         if let theme = themes[id] {
-            // Check if theme is premium
-            if isPremiumTheme(id) {
-                // Check subscription status
-                if !(await StoreKitManager.shared.checkPremiumStatus()) {
-                    throw ThemeError.premiumRequired
-                }
-            }
-            
             // Ensure UI updates happen on the main thread
             await MainActor.run {
                 self.currentTheme = theme
+                self.selectedThemeId = theme.id
                 // explicitly tell the system the element has changed
                 self.objectWillChange.send()
                 UserDefaults.standard.set(theme.id, forKey: "selectedThemeId")
                 updateAlertColors(with: theme)
             }
+            
+            // Apply the theme
+            applyTheme(theme)
         }
     }
 
     // Set theme by direct reference
-    func setTheme(_ theme: ThemeProtocol) async throws {
-        // Check if theme is premium
-        if isPremiumTheme(theme.id) {
-            // Check subscription status
-            if !(await StoreKitManager.shared.checkPremiumStatus()) {
-                throw ThemeError.premiumRequired
+    public func setTheme(_ theme: ThemeProtocol) async throws {
+        // Ensure UI updates happen on the main thread
+        await MainActor.run {
+            withAnimation(.easeInOut(duration: 0.3)) {
+                self.currentTheme = theme
+                self.selectedThemeId = theme.id
             }
         }
         
-        // Ensure UI updates happen on the main thread
-        await MainActor.run {
-            self.currentTheme = theme
-            UserDefaults.standard.set(theme.id, forKey: "selectedThemeId")
-            updateAlertColors(with: theme)
-        }
+        // Apply the theme
+        applyTheme(theme)
     }
     
     // Update alert colors with the current theme
@@ -107,12 +100,30 @@ class ThemeManager: ObservableObject {
     }
 
     // Helper property for views that need to set ColorScheme
-    var colorScheme: ColorScheme? {
+    public var colorScheme: ColorScheme? {
         return currentTheme.preferredColorScheme
+    }
+    
+    private func applyTheme(_ theme: ThemeProtocol) {
+        // Apply theme to UI elements
+        if #available(iOS 15.0, *) {
+            let navigationBarAppearance = UINavigationBarAppearance()
+            navigationBarAppearance.configureWithOpaqueBackground()
+            navigationBarAppearance.backgroundColor = UIColor(theme.background)
+            navigationBarAppearance.titleTextAttributes = [.foregroundColor: UIColor(theme.title)]
+            navigationBarAppearance.largeTitleTextAttributes = [.foregroundColor: UIColor(theme.title)]
+            
+            UINavigationBar.appearance().standardAppearance = navigationBarAppearance
+            UINavigationBar.appearance().compactAppearance = navigationBarAppearance
+            UINavigationBar.appearance().scrollEdgeAppearance = navigationBarAppearance
+        }
+        
+        // Post notification for theme change
+        NotificationCenter.default.post(name: Notification.Name("ThemeChanged"), object: nil)
     }
 }
 
-// Theme-related errors
+// Re-enable ThemeError enum
 enum ThemeError: Error {
     case premiumRequired
 } 

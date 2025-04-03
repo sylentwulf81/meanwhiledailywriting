@@ -1,5 +1,175 @@
 import SwiftUI
 
+// MARK: - Entry Header View
+private struct EntryHeaderView: View {
+    let entry: WritingEntry
+    @EnvironmentObject var themeManager: ThemeManager
+    
+    var body: some View {
+        HStack {
+            Text(entry.date.formatted(date: .long, time: .omitted))
+                .font(.subheadline)
+                .foregroundColor(themeManager.currentTheme.subtitle)
+            
+            Spacer()
+            
+            WritingModeTag(entry: entry)
+        }
+    }
+}
+
+// MARK: - Writing Mode Tag
+private struct WritingModeTag: View {
+    let entry: WritingEntry
+    @EnvironmentObject var themeManager: ThemeManager
+    
+    var body: some View {
+        Text(entry.writingModeDisplayName())
+            .font(.caption)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(
+                entry.writingMode == .dailyHabit
+                    ? themeManager.currentTheme.accent.opacity(0.2)
+                    : Color.orange.opacity(0.2)
+            )
+            .foregroundColor(
+                entry.writingMode == .dailyHabit
+                    ? themeManager.currentTheme.accent
+                    : Color.orange
+            )
+            .cornerRadius(4)
+    }
+}
+
+// MARK: - Entry Prompt Section
+private struct EntryPromptSection: View {
+    let prompt: String
+    @EnvironmentObject var themeManager: ThemeManager
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Prompt")
+                .font(.headline)
+                .foregroundColor(themeManager.currentTheme.subtitle)
+            
+            Text(prompt)
+                .font(.body)
+                .foregroundColor(themeManager.currentTheme.text)
+                .padding()
+                .background(themeManager.currentTheme.callout)
+                .cornerRadius(8)
+        }
+        .padding(.top)
+    }
+}
+
+// MARK: - Entry Content Section
+private struct ContentSectionView: View {
+    let entry: WritingEntry
+    @EnvironmentObject var themeManager: ThemeManager
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(entry.writingMode == .dailyHabit ? "Your Writing" : "Your Story")
+                .font(.headline)
+                .foregroundColor(themeManager.currentTheme.subtitle)
+            
+            Text(entry.content)
+                .foregroundColor(themeManager.currentTheme.text)
+                .padding()
+                .background(themeManager.currentTheme.callout.opacity(0.5))
+                .cornerRadius(8)
+        }
+        .padding(.top)
+    }
+}
+
+// MARK: - Entry Word Count
+private struct EntryWordCount: View {
+    let count: Int
+    @EnvironmentObject var themeManager: ThemeManager
+    
+    var body: some View {
+        Text("Word count: \(count)")
+            .font(.caption)
+            .foregroundColor(themeManager.currentTheme.subtitle)
+            .padding(.top)
+    }
+}
+
+// MARK: - Action Buttons
+private struct ActionButtonsView: View {
+    let entry: WritingEntry
+    @Binding var isFavorite: Bool
+    @Binding var isSharePresented: Bool
+    @Binding var showDeleteAlert: Bool
+    @EnvironmentObject var themeManager: ThemeManager
+    @EnvironmentObject var viewModel: WritingViewModel
+    
+    var body: some View {
+        HStack(spacing: 30) {
+            Button(action: { showDeleteAlert = true }) {
+                ActionButtonContent(
+                    imageName: "trash",
+                    text: "Delete",
+                    color: .red
+                )
+            }
+            
+            Button(action: { isSharePresented = true }) {
+                ActionButtonContent(
+                    imageName: "square.and.arrow.up",
+                    text: "Share",
+                    color: themeManager.currentTheme.accent
+                )
+            }
+            
+            Button(action: {
+                Task {
+                    do {
+                        try await viewModel.toggleFavorite(for: entry)
+                        isFavorite.toggle()
+                    } catch {
+                        print("Error toggling favorite: \(error)")
+                    }
+                }
+            }) {
+                ActionButtonContent(
+                    imageName: isFavorite ? "star.fill" : "star",
+                    text: "Favorite",
+                    color: isFavorite ? .yellow : themeManager.currentTheme.subtitle
+                )
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity)
+        .background(themeManager.currentTheme.background.opacity(0.9))
+        .cornerRadius(12)
+        .shadow(color: Color.black.opacity(0.1), radius: 2, x: 0, y: 1)
+    }
+}
+
+// MARK: - Action Button Content
+private struct ActionButtonContent: View {
+    let imageName: String
+    let text: String
+    let color: Color
+    
+    var body: some View {
+        VStack(spacing: 4) {
+            Image(systemName: imageName)
+                .foregroundColor(color)
+                .frame(height: 20)
+            Text(text)
+                .font(.caption)
+                .foregroundColor(color)
+        }
+    }
+}
+
+// MARK: - Main Entry Detail View
 struct EntryDetailView: View {
     @StateObject var viewModel: WritingViewModel
     @EnvironmentObject var themeManager: ThemeManager
@@ -23,68 +193,10 @@ struct EntryDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                // Header with date and writing mode tag
-                HStack {
-                    Text(entry.date.formatted(date: .long, time: .omitted))
-                        .font(.subheadline)
-                        .foregroundColor(themeManager.currentTheme.subtitle)
-                    
-                    Spacer()
-                    
-                    // Writing mode tag
-                    Text(entry.writingModeDisplayName())
-                        .font(.caption)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(
-                            entry.writingMode == .dailyHabit
-                                ? themeManager.currentTheme.accent.opacity(0.2)
-                                : Color.orange.opacity(0.2)
-                        )
-                        .foregroundColor(
-                            entry.writingMode == .dailyHabit
-                                ? themeManager.currentTheme.accent
-                                : Color.orange
-                        )
-                        .cornerRadius(4)
-                }
-                
-                // prompt section
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Prompt")
-                        .font(.headline)
-                        .foregroundColor(themeManager.currentTheme.subtitle)
-                    
-                    Text(entry.prompt)
-                        .font(.body)
-                        .foregroundColor(themeManager.currentTheme.text)
-                        .padding()
-                        .background(themeManager.currentTheme.callout)
-                        .cornerRadius(8)
-                }
-                .padding(.top)
-                
-                // content section
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(entry.writingMode == .dailyHabit ? "Your Writing" : "Your Story")
-                        .font(.headline)
-                        .foregroundColor(themeManager.currentTheme.subtitle)
-                    
-                    Text(entry.content)
-                        .foregroundColor(themeManager.currentTheme.text)
-                        .padding()
-                        .background(themeManager.currentTheme.callout.opacity(0.5))
-                        .cornerRadius(8)
-                }
-                .padding(.top)
-                
-                // word count
-                Text("Word count: \(entry.wordCount)")
-                    .font(.caption)
-                    .foregroundColor(themeManager.currentTheme.subtitle)
-                    .padding(.top)
-                
-                // spacer to push buttons to the bottom
+                EntryHeaderView(entry: entry)
+                EntryPromptSection(prompt: entry.prompt)
+                ContentSectionView(entry: entry)
+                EntryWordCount(count: entry.wordCount)
                 Spacer()
             }
             .padding()
@@ -106,14 +218,18 @@ struct EntryDetailView: View {
         .sheet(isPresented: $showEditView) {
             if let editingEntry = viewModel.editingEntry {
                 NavigationView {
-                    WritingView(viewModel: viewModel, editingEntry: editingEntry)
+                    WritingView(editingEntry: editingEntry)
                         .environmentObject(themeManager)
                 }
             }
         }
-        // conditional toolbar remove
         .safeAreaInset(edge: .bottom) {
-            actionButtons
+            ActionButtonsView(
+                entry: entry,
+                isFavorite: $isFavorite,
+                isSharePresented: $isSharePresented,
+                showDeleteAlert: $showDeleteAlert
+            )
         }
         .sheet(isPresented: $isSharePresented) {
             ShareView(itemsToShare: [entry.content])
@@ -129,97 +245,14 @@ struct EntryDetailView: View {
         }
     }
     
-    // Separate function to handle async deletion
     private func deleteEntry() {
         Task {
             do {
                 try await viewModel.deleteEntry(entry)
-                dismiss() // return to previous page on action
+                dismiss()
             } catch {
                 print("Error deleting entry: \(error.localizedDescription)")
             }
         }
-    }
-    
-    // Toolbar positioned at bottom with action buttons
-    private var actionButtons: some View {
-        HStack(spacing: 30) {
-            // delete Button
-            Button(action: {
-                showDeleteAlert = true
-            }) {
-                VStack(spacing: 4) {
-                    Image(systemName: "trash")
-                        .foregroundColor(.red)
-                        .frame(height: 20)
-                    Text("Delete")
-                        .font(.caption)
-                        .foregroundColor(.red)
-                }
-            }
-            
-            // share Button
-            Button(action: {
-                isSharePresented = true
-            }) {
-                VStack(spacing: 4) {
-                    Image(systemName: "square.and.arrow.up")
-                        .foregroundColor(themeManager.currentTheme.accent)
-                        .frame(height: 20)
-                    Text("Share")
-                        .font(.caption)
-                        .foregroundColor(themeManager.currentTheme.accent)
-                }
-            }
-            
-            // favorite Button
-            Button(action: {
-                Task {
-                    do {
-                        try await viewModel.toggleFavorite(for: entry)
-                        isFavorite.toggle()
-                    } catch {
-                        // Handle the error appropriately
-                        print("Error toggling favorite: \(error)")
-                        // You might want to show an alert to the user here
-                    }
-                }
-            }) {
-                VStack(spacing: 4) {
-                    Image(systemName: isFavorite ? "star.fill" : "star")
-                        .foregroundColor(isFavorite ? .yellow : themeManager.currentTheme.subtitle)
-                        .frame(height: 20)
-                    Text("Favorite")
-                        .font(.caption)
-                        .foregroundColor(isFavorite ? .yellow : themeManager.currentTheme.subtitle)
-                }
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity)
-        .background(themeManager.currentTheme.background.opacity(0.9))
-        .cornerRadius(12)
-        .shadow(color: Color.black.opacity(0.1), radius: 2, x: 0, y: 1)
-        .padding(.horizontal, 16)
-        .padding(.bottom, safeAreaInsets.bottom > 0 ? 8 : 16)
-    }
-    
-    // Get safe area insets
-    private var safeAreaInsets: EdgeInsets {
-        let keyWindow = UIApplication.shared.connectedScenes
-            .filter { $0.activationState == .foregroundActive }
-            .map { $0 as? UIWindowScene }
-            .compactMap { $0 }
-            .first?.windows
-            .filter { $0.isKeyWindow }
-            .first
-        
-        return EdgeInsets(
-            top: keyWindow?.safeAreaInsets.top ?? 0,
-            leading: keyWindow?.safeAreaInsets.left ?? 0,
-            bottom: keyWindow?.safeAreaInsets.bottom ?? 0,
-            trailing: keyWindow?.safeAreaInsets.right ?? 0
-        )
     }
 }

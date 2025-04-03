@@ -78,11 +78,63 @@ struct AppVersionHistory {
     
     // Array of all versions, newest first
     static let versions: [VersionInfo] = [
+        // Version 1.0.3
+        VersionInfo(
+            version: "1.0.3",
+            buildNumber: "13", // Update as needed
+            name: "Mulholland",
+            releaseDate: createDate(year: 2025, month: 4, day: 4), // Update as needed
+            generalFeatures: [
+                "UI refinements and bug fixes related to settings and entry display."
+            ],
+            userFeatures: [
+                "Fixed journal entry sorting to show newest months first.",
+                "Improved settings layout, removing visual artifacts.",
+                "Word count limit setting now defaults to 100 words and is opt-out.",
+                "Added one-time explanation sheet when switching to Storyteller mode.",
+                "Smoothed toast notification animations in settings."
+            ],
+            developerFeatures: [
+                "Refactored Development Settings view into subviews to fix compiler performance issues.",
+                "Moved iCloud management tools (including details view) to Development Settings.",
+                "Corrected state management for cache reset alert.",
+                "Improved CloudKit error logging during entry save.",
+                "Clarified local storage mechanism (UserDefaults)."
+            ]
+        ),
+        
+        // Version 1.0.1 - Mulholland Release
+        VersionInfo(
+            version: "1.0.2",
+            buildNumber: "12",
+            name: "Mulholland",
+            releaseDate: createDate(year: 2025, month: 4, day: 1),
+            generalFeatures: [
+                "Performance improvements and bug fixes",
+                "Enhanced prompt generation system",
+                "Improved achievement system reliability"
+            ],
+            userFeatures: [
+                "Added 'Explore Premium' button in Settings for easier access",
+                "Improved shared prompt quality by only sharing AI-generated prompts",
+                "Fixed achievement unlocking delays",
+                "Removed ability to accidentally un-subscribe outside of Apple's system"
+            ],
+            developerFeatures: [
+                "Optimized achievement system performance",
+                "Improved CloudKit operations for shared prompts",
+                "Corrected tap gesture handling in WritingView",
+                "Optimized app init and load times",
+                "Enhanced state management for premium features",
+                "Fixed async/await usage in achievement system"
+            ]
+        ),
+        
         // Version 1.0 - Mulholland Release
         VersionInfo(
-            version: "1.0.0",
-            buildNumber: "28",
-            name: "Palmer",
+            version: "1.0",
+            buildNumber: "30",
+            name: "Mulholland",
             releaseDate: createDate(year: 2025, month: 4, day: 1),
             generalFeatures: [
                 "First official release",
@@ -207,9 +259,10 @@ struct AppVersionHistory {
             generalFeatures: ["Adds iPad version"],
             userFeatures: [
                 "Simplifies the UI for the 'Daily Habit' and 'Storyteller' modes",
-                "Adds new 'Lynchian' genre for surrealist prompts. Go dreamy!",
+                "Adds new 'Dreamy' genre for surrealist prompts. Go dreamy!",
                 "Improves prompt generation system with dynamic templates",
                 "Restores navigation title in Settings view",
+                "Enhances the visual design of the writing view",
                 "Enhances user feedback for data reset operations",
                 "\"Inland Empire\" theme should feel more desert-y. Stay hydrated.",
                 "Adds \"Burbank\" theme"

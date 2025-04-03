@@ -16,14 +16,15 @@ actor LocalPromptGenerator {
     static let shared = LocalPromptGenerator()
     private let deepSeekClient = DeepSeekAPIClient.shared
     private let logger = Logger(subsystem: "com.meanwhile.app", category: "LocalPromptGenerator")
+    private let limitManager = DeepSeekLimitManager.shared
     
-    // Track which Lynchian prompts have been used
-    private var unusedLynchianPrompts: [String] = []
+    // Track which Dreamy prompts have been used
+    private var unusedDreamyPrompts: [String] = []
     private var cachedAIPrompt: GeneratedPrompt?
     private var lastAIPromptDate: Date?
     
-    // Lynchian prompts migrated from promptArray
-    private let lynchianPrompts: [String] = [
+    // Dreamy prompts migrated from promptArray
+    private let dreamyPrompts: [String] = [
         "Her morning coffee tastes oddly like burnt engine oil. When she pours it out, she hears distant mechanical whirring from deep within the sink drain.",
         "Every night at 3:33 AM, the hallway light flickers and someone whistles a tune she almost recognizes, but can't quite place.",
         "His reflection has started wearing different clothes than him. Today, it showed up in a red velvet suit from the 1950s. Whenever he looks at it directly, their eyes don't quite meet.",
@@ -202,15 +203,15 @@ actor LocalPromptGenerator {
     ]
     
     private init() {
-        resetUnusedLynchianPrompts()
+        resetUnusedDreamyPrompts()
     }
     
-    nonisolated func resetUnusedLynchianPrompts() {
-        Task { await _resetUnusedLynchianPrompts() }
+    nonisolated func resetUnusedDreamyPrompts() {
+        Task { await _resetUnusedDreamyPrompts() }
     }
     
-    private func _resetUnusedLynchianPrompts() {
-        unusedLynchianPrompts = lynchianPrompts.shuffled()
+    private func _resetUnusedDreamyPrompts() {
+        unusedDreamyPrompts = dreamyPrompts.shuffled()
     }
     
     public func fillTemplate(_ template: String) -> String {
@@ -239,38 +240,44 @@ actor LocalPromptGenerator {
     }
     
     func generatePrompt(for genre: PromptGenre) async -> GeneratedPrompt {
-        // Special handling for Lynchian prompts
-        if genre == .lynchian {
-            logger.info("Generating prompt for Lynchian genre")
+        // Special handling for Dreamy prompts
+        if genre == .dreamy {
+            logger.info("Generating prompt for Dreamy genre")
             
             // Check if we have a valid cached AI prompt
             if let cachedPrompt = cachedAIPrompt,
                let lastDate = lastAIPromptDate,
                Calendar.current.isDate(lastDate, inSameDayAs: Date()) {
-                logger.info("Using cached AI-generated Lynchian prompt from \(lastDate)")
+                logger.info("Using cached AI-generated Dreamy prompt from \(lastDate)")
                 return cachedPrompt
             }
             
-            // Try to generate a new AI prompt
-            do {
-                logger.info("Attempting to generate new AI prompt via DeepSeek")
-                let aiGeneratedPrompt = try await deepSeekClient.generateLynchianPrompt()
-                cachedAIPrompt = aiGeneratedPrompt
-                lastAIPromptDate = Date()
-                logger.info("Successfully cached new AI-generated Lynchian prompt")
-                return aiGeneratedPrompt
-            } catch {
-                logger.error("Failed to generate AI prompt: \(error.localizedDescription)")
-                logger.info("Falling back to local Lynchian prompts")
-                // Fallback to local prompts if AI generation fails
-                if unusedLynchianPrompts.isEmpty {
-                    logger.info("Resetting unused Lynchian prompts")
-                    _resetUnusedLynchianPrompts()
+            // Try to generate a new AI prompt if allowed
+            if await limitManager.canGenerateAIPrompt() {
+                do {
+                    let aiGeneratedPrompt = try await deepSeekClient.generateDreamyPrompt()
+                    cachedAIPrompt = aiGeneratedPrompt
+                    lastAIPromptDate = Date()
+                    logger.info("Successfully cached new AI-generated Dreamy prompt")
+                    return aiGeneratedPrompt
+                } catch {
+                    logger.error("Error generating AI prompt: \(error.localizedDescription)")
                 }
-                let localPrompt = unusedLynchianPrompts.removeLast()
-                logger.info("Using local Lynchian prompt as fallback")
-                return GeneratedPrompt(text: localPrompt, source: .local)
+            } else {
+                logger.info("Falling back to local Dreamy prompts")
             }
+            
+            if unusedDreamyPrompts.isEmpty {
+                logger.info("Resetting unused Dreamy prompts")
+                _resetUnusedDreamyPrompts()
+            }
+            guard !unusedDreamyPrompts.isEmpty else {
+                logger.error("No unused Dreamy prompts available")
+                return GeneratedPrompt(text: "Error: No local Dreamy prompts available.", source: .local)
+            }
+            let localPrompt = unusedDreamyPrompts.removeLast()
+            logger.info("Using local Dreamy prompt as fallback")
+            return GeneratedPrompt(text: localPrompt, source: .local)
         }
         
         // Regular template-based generation for other genres
@@ -290,19 +297,19 @@ actor LocalPromptGenerator {
     func generateLocalPromptFallback(for genre: PromptGenre) async -> GeneratedPrompt? {
         logger.info("Generating local fallback prompt for genre: \(genre.rawValue)")
         
-        if genre == .lynchian {
-            if unusedLynchianPrompts.isEmpty {
-                logger.info("Resetting unused Lynchian prompts for fallback")
-                _resetUnusedLynchianPrompts()
+        if genre == .dreamy {
+            if unusedDreamyPrompts.isEmpty {
+                logger.info("Resetting unused Dreamy prompts for fallback")
+                _resetUnusedDreamyPrompts()
             }
             
-            guard !unusedLynchianPrompts.isEmpty else {
-                logger.error("No unused Lynchian prompts available for fallback")
+            guard !unusedDreamyPrompts.isEmpty else {
+                logger.error("No unused Dreamy prompts available for fallback")
                 return nil
             }
             
-            let localPrompt = unusedLynchianPrompts.removeLast()
-            logger.info("Using local Lynchian prompt for API limit fallback")
+            let localPrompt = unusedDreamyPrompts.removeLast()
+            logger.info("Using local Dreamy prompt for API limit fallback")
             return GeneratedPrompt(text: localPrompt, source: .local)
         } else {
             // For other genres, generate from templates
@@ -321,12 +328,12 @@ actor LocalPromptGenerator {
     
     // Method for testing grammar checking (now just returns the raw prompt twice)
     func generatePromptWithGrammarCheck(for genre: PromptGenre) async -> (raw: String, corrected: String) {
-        // Special handling for Lynchian prompts
-        if genre == .lynchian {
-            if unusedLynchianPrompts.isEmpty {
-                _resetUnusedLynchianPrompts()
+        // Special handling for Dreamy prompts
+        if genre == .dreamy {
+            if unusedDreamyPrompts.isEmpty {
+                _resetUnusedDreamyPrompts()
             }
-            let rawPrompt = unusedLynchianPrompts.removeLast()
+            let rawPrompt = unusedDreamyPrompts.removeLast()
             // Return the same raw prompt for both values
             return (rawPrompt, rawPrompt)
         }
@@ -361,8 +368,8 @@ extension PromptGenre {
             return "Tell a story about"
         case .horror:
             return "Write about a situation where"
-        case .lynchian:
-            return "Write about a Lynchian occurrence"
+        case .dreamy:
+            return "Write about a Dreamy occurrence"
         }
     }
 }

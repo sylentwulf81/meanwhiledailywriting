@@ -15,7 +15,7 @@ struct SearchFilterBar: View {
                     .font(.system(size: 14))
                     .padding(.leading, 4)
                 
-                TextField("Search entries...".localized, text: $searchText)
+                TextField("Search entries...", text: $searchText)
                     .foregroundColor(themeManager.currentTheme.text)
                     .font(.system(size: 14))
                     .disableAutocorrection(true)

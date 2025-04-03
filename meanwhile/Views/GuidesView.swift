@@ -10,25 +10,16 @@ import SwiftUI
 // Main guide list view
 struct GuidesView: View {
     @EnvironmentObject var themeManager: ThemeManager
-    @StateObject private var storeKitManager = StoreKitManager.shared
-    @State private var showSubscriptionView = false
     let guides = GuideData.guides
     
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 24) {
-                    // Using indices to avoid potential Equatable issues
                     ForEach(0..<guides.count, id: \.self) { index in
                         let guide = guides[index]
                         NavigationLink(destination: 
-                            Group {
-                                if guide.isPremium && !storeKitManager.isPremium {
-                                    premiumPaywall(for: guide)
-                                } else {
-                                    GuideDetailView(guide: guide)
-                                }
-                            }
+                            GuideDetailView(guide: guide)
                         ) {
                             guideCard(guide: guide, index: index)
                         }
@@ -40,59 +31,7 @@ struct GuidesView: View {
             }
             .navigationTitle("Writing Guides")
             .background(themeManager.currentTheme.background)
-            .sheet(isPresented: $showSubscriptionView) {
-                SubscriptionView()
-            }
         }
-    }
-    
-    // Premium paywall view
-    private func premiumPaywall(for guide: GuideSection) -> some View {
-        VStack(spacing: 24) {
-            Image(systemName: "star.fill")
-                .font(.system(size: 60))
-                .foregroundColor(themeManager.currentTheme.accent)
-                .padding(.top, 40)
-            
-            Text("Premium Guide")
-                .font(.title2)
-                .fontWeight(.bold)
-                .foregroundColor(themeManager.currentTheme.title)
-            
-            Text("This premium content enhances your writing experience. All basic app functionality remains free and always will be.")
-                .multilineTextAlignment(.center)
-                .foregroundColor(themeManager.currentTheme.subtitle)
-                .padding(.horizontal)
-            
-            Text("Your support helps us develop new features and content.")
-                .multilineTextAlignment(.center)
-                .font(.subheadline)
-                .foregroundColor(themeManager.currentTheme.subtitle)
-                .padding(.horizontal)
-            
-            Button {
-                showSubscriptionView = true
-            } label: {
-                HStack {
-                    Text("Unlock Premium")
-                        .fontWeight(.semibold)
-                        .foregroundColor(.white)
-                    
-                    Image(systemName: "lock.open.fill")
-                        .foregroundColor(.white)
-                }
-                .padding(.vertical, 12)
-                .padding(.horizontal, 24)
-                .background(themeManager.currentTheme.accent)
-                .cornerRadius(10)
-                .shadow(color: Color.black.opacity(0.2), radius: 2, x: 0, y: 2)
-            }
-            .padding(.top, 16)
-            
-            Spacer()
-        }
-        .navigationTitle(guide.title)
-        .background(themeManager.currentTheme.background)
     }
     
     // Card view for each guide section
@@ -108,12 +47,6 @@ struct GuidesView: View {
                     Text(guide.title)
                         .font(.headline)
                         .foregroundColor(themeManager.currentTheme.title)
-                    
-                    if guide.isPremium {
-                        Image(systemName: "star.fill")
-                            .foregroundColor(themeManager.currentTheme.accent)
-                            .font(.caption)
-                    }
                 }
                 
                 Text(guide.introduction)
@@ -137,6 +70,24 @@ struct GuidesView: View {
         .background(themeManager.currentTheme.elementBackground)
         .cornerRadius(12)
         .shadow(color: Color.black.opacity(0.1), radius: 3, x: 0, y: 2)
+        .overlay(
+            Group {
+                if guide.isPremium {
+                    RoundedRectangle(cornerRadius: 12)
+                        .stroke(
+                            LinearGradient(
+                                gradient: Gradient(colors: [
+                                    themeManager.currentTheme.accent,
+                                    themeManager.currentTheme.accent.opacity(0.5)
+                                ]),
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 2
+                        )
+                }
+            }
+        )
         .padding(.horizontal)
     }
     
@@ -164,8 +115,6 @@ struct GuidesView: View {
 // Detail view for a guide section
 struct GuideDetailView: View {
     @EnvironmentObject var themeManager: ThemeManager
-    @StateObject private var storeKitManager = StoreKitManager.shared
-    @State private var showSubscriptionView = false
     let guide: GuideSection
     
     var body: some View {
@@ -179,86 +128,17 @@ struct GuideDetailView: View {
                 // List of subsections
                 ForEach(0..<guide.subsections.count, id: \.self) { index in
                     let subsection = guide.subsections[index]
-                    
-                    if subsection.isPremium && !storeKitManager.isPremium {
-                        // Premium subsection paywall
-                        Button {
-                            showSubscriptionView = true
-                        } label: {
-                            premiumSubsectionCard(subsection: subsection, index: index)
-                        }
-                        .buttonStyle(PlainButtonStyle())
-                        .padding(.horizontal)
-                    } else {
-                        // Regular subsection
-                        NavigationLink(destination: SubsectionDetailView(subsection: subsection)) {
-                            subsectionCard(subsection: subsection, index: index)
-                        }
-                        .buttonStyle(PlainButtonStyle())
-                        .padding(.horizontal)
+                    NavigationLink(destination: SubsectionDetailView(subsection: subsection)) {
+                        subsectionCard(subsection: subsection, index: index)
                     }
+                    .buttonStyle(PlainButtonStyle())
+                    .padding(.horizontal)
                 }
             }
             .padding(.bottom)
         }
         .navigationTitle(guide.title)
         .background(themeManager.currentTheme.background)
-        .sheet(isPresented: $showSubscriptionView) {
-            SubscriptionView()
-        }
-    }
-    
-    // Premium paywall for subsections
-    private func premiumSubsectionCard(subsection: GuideSubsection, index: Int) -> some View {
-        HStack(alignment: .center, spacing: 0) {
-            // Left color bar
-            Rectangle()
-                .fill(colorForIndex(index))
-                .frame(width: 8)
-            
-            // Content
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text(subsection.title)
-                        .font(.headline)
-                        .foregroundColor(themeManager.currentTheme.title)
-                    
-                    Image(systemName: "star.fill")
-                        .foregroundColor(themeManager.currentTheme.accent)
-                        .font(.caption)
-                }
-                
-                Text("Premium content - supports future development")
-                    .font(.subheadline)
-                    .foregroundColor(themeManager.currentTheme.subtitle)
-                
-                HStack {
-                    Text("Tap to unlock premium")
-                        .font(.caption)
-                        .foregroundColor(themeManager.currentTheme.accent)
-                    
-                    Image(systemName: "lock.open.fill")
-                        .font(.caption)
-                        .foregroundColor(themeManager.currentTheme.accent)
-                }
-                .padding(.top, 4)
-            }
-            .padding(.vertical, 12)
-            .padding(.horizontal, 12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            
-            // Right arrow to indicate the card is tappable
-            Image(systemName: "chevron.right")
-                .foregroundColor(themeManager.currentTheme.accent)
-                .padding(.trailing, 16)
-        }
-        .background(themeManager.currentTheme.elementBackground)
-        .cornerRadius(10)
-        .shadow(color: Color.black.opacity(0.1), radius: 2, x: 0, y: 1)
-        .overlay(
-            RoundedRectangle(cornerRadius: 10)
-                .stroke(themeManager.currentTheme.accent.opacity(0.3), lineWidth: 1)
-        )
     }
     
     // Card view for each subsection
@@ -275,12 +155,6 @@ struct GuideDetailView: View {
                     Text(subsection.title)
                         .font(.headline)
                         .foregroundColor(themeManager.currentTheme.title)
-                    
-                    if subsection.isPremium {
-                        Image(systemName: "star.fill")
-                            .foregroundColor(themeManager.currentTheme.accent)
-                            .font(.caption)
-                    }
                 }
                 
                 // Check if paragraphs exist first
@@ -303,6 +177,24 @@ struct GuideDetailView: View {
         .background(themeManager.currentTheme.elementBackground)
         .cornerRadius(10)
         .shadow(color: Color.black.opacity(0.1), radius: 2, x: 0, y: 1)
+        .overlay(
+            Group {
+                if subsection.isPremium {
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(
+                            LinearGradient(
+                                gradient: Gradient(colors: [
+                                    themeManager.currentTheme.accent,
+                                    themeManager.currentTheme.accent.opacity(0.5)
+                                ]),
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 2
+                        )
+                }
+            }
+        )
     }
     
     // Generate different colors for each card

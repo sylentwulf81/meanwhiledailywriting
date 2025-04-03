@@ -2,75 +2,46 @@ import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject var themeManager: ThemeManager
-    @EnvironmentObject var languageManager: LanguageManager
-    @ObservedObject var viewModel: WritingViewModel
-    
-    // AppStorage variables
-    @AppStorage("writingMode") var writingMode = "dailyHabit"
-    @AppStorage("minimumWordCountValue") var minimumWordCountValue: Int = 100
-    @AppStorage("developerSettingsEnabled") var developerSettingsEnabled = false
-    @AppStorage("useCloudStorage") private var useCloudStorage = true
-    // Preview mode removed
-    @AppStorage("reminderEnabled") private var reminderEnabled = false
-    @AppStorage("reminderTime") private var reminderTimeString = "19:00" // Default to 7:00 PM
-    
-    // State variables
-    @State private var showDeveloperModeAlert = false
-    @State private var showResetDataAlert = false
-    @State private var showWritingModeInfo = false
-    @State private var isRestoring = false
-    @State private var isBackingUp = false
-    @State private var showRestoreAlert = false
-    @State private var showBackupAlert = false
-    @State private var showRestoreError = false
-    @State private var showBackupSuccess = false
-    @State private var showBackupError = false
-
-    @State private var restoreErrorMessage = ""
-    @State private var backupErrorMessage = ""
-    @State private var backupSuccessMessage = ""
-    @State private var reminderTimeDate: Date = {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm"
-        return formatter.date(from: "19:00") ?? Date()
-    }()
-    @State private var showHabitsResetAlert = false
-    @State private var showCloudWarning = false
+    @EnvironmentObject var viewModel: WritingViewModel
+    @AppStorage("writingMode") private var writingMode = WritingEntry.WritingMode.dailyHabit
+    @AppStorage("maxWordCount") private var maxWordCount: Int = 100
+    @State private var showModeChangeToast = false
+    @State private var toastMessage = ""
+    @State private var showModeExplanationSheet = false
+    @AppStorage("hasSeenModeExplanation") private var hasSeenModeExplanation = false
     
     var body: some View {
-        Form {
+        List {
             // Writing Mode section
             Section {
-                HStack {
-                    Text("Writing Mode")
-                        .foregroundColor(themeManager.currentTheme.text)
-                    Spacer()
-                    Button(action: {
-                        showWritingModeInfo = true
-                    }) {
-                        Image(systemName: "info.circle")
-                            .foregroundColor(themeManager.currentTheme.accent)
+                Picker("Writing Mode", selection: $writingMode) {
+                    ForEach([WritingEntry.WritingMode.dailyHabit, WritingEntry.WritingMode.storyteller], id: \.self) { mode in
+                        Text(mode.displayName).tag(mode)
+                    }
+                }
+                .onChange(of: writingMode) { newMode in
+                    showToast(message: "Writing mode changed to \(newMode.displayName)")
+                    
+                    if newMode == .storyteller && !hasSeenModeExplanation {
+                        showModeExplanationSheet = true
                     }
                 }
                 
-                Picker("", selection: $writingMode) {
-                    Text("Daily Habit").tag("dailyHabit")
-                    Text("Storyteller").tag("storyteller")
-                }
-                .pickerStyle(.segmented)
-                .tint(themeManager.currentTheme.accent)
-                
-                if writingMode == "dailyHabit" {
-                    Picker("Minimum Word Count", selection: $minimumWordCountValue) {
-                        Text("100").tag(100)
-                        Text("250").tag(250)
-                        Text("300").tag(300)
-                    }
-                    .foregroundColor(themeManager.currentTheme.subtitle)
+                if writingMode == .dailyHabit {
+                    Toggle("Disable Word Count Minimum", isOn: Binding(
+                        get: { maxWordCount == 0 },
+                        set: { isDisabled in
+                            maxWordCount = isDisabled ? 0 : 100
+                        }
+                    ))
                     .tint(themeManager.currentTheme.accent)
-                } else {
-                    Text("Maximum Word Count: 1000")
-                        .foregroundColor(themeManager.currentTheme.subtitle)
+                    
+                    if maxWordCount > 0 {
+                        Stepper(value: $maxWordCount, in: 50...10000, step: 50) {
+                            Text("\(maxWordCount) word minimum")
+                                .foregroundColor(themeManager.currentTheme.text)
+                        }
+                    }
                 }
             } header: {
                 Text("Writing")
@@ -83,144 +54,78 @@ struct SettingsView: View {
                     ThemeSelectionView()
                 } label: {
                     HStack {
-                        Text("Appearance".localized)
+                        Text("Appearance")
                             .foregroundColor(themeManager.currentTheme.text)
                         Spacer()
                         Text(themeManager.currentTheme.displayName)
                             .foregroundColor(themeManager.currentTheme.subtitle)
                     }
                 }
-                
-                // Add Language settings link
-                /* Temporarily hidden until more text fields are localized
-                NavigationLink {
-                    LanguageSettingsView(languageManager: self.languageManager)
-                } label: {
-                    HStack {
-                        Text("Language".localized)
-                            .foregroundColor(themeManager.currentTheme.text)
-                        Spacer()
-                        Text(languageManager.currentLanguage.localizedName)
-                            .foregroundColor(themeManager.currentTheme.subtitle)
-                    }
-                }
-                */
             } header: {
-                Text("Display".localized)
+                Text("Display")
                     .foregroundColor(themeManager.currentTheme.title)
             }
             
             // Information section
-            InformationSectionView(viewModel: viewModel)
-            
-            // Progress & Stats section
-            ProgressSectionView()
-            
-            // Premium section
-            SubscriptionSectionView()
-            
-            // iCloud section
-            ICloudSectionView(
-                viewModel: viewModel,
-                useCloudStorage: $useCloudStorage,
-                showCloudWarning: $showCloudWarning,
-                isBackingUp: $isBackingUp,
-                isRestoring: $isRestoring,
-                showBackupSuccess: $showBackupSuccess,
-                showRestoreError: $showRestoreError,
-                backupSuccessMessage: $backupSuccessMessage,
-                restoreErrorMessage: $restoreErrorMessage
-            )
-            
-            // Reminder section
-            ReminderSectionView(
-                reminderEnabled: $reminderEnabled,
-                reminderTimeDate: $reminderTimeDate,
-                reminderTimeString: $reminderTimeString
-            )
-            
-            // Development section (moved to the bottom)
-            if developerSettingsEnabled {
-                DevelopmentSectionView(viewModel: viewModel)
-            }
-            
-            // Extra space for the bottom tab bar
-            Section {
-                Color.clear.frame(height: 20)
-                    .listRowBackground(Color.clear)
-            }
+            InformationSectionView()
+                .environmentObject(viewModel)
         }
-        .navigationTitle("Settings".localized)
+        .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
         .scrollContentBackground(.hidden)
         .background(themeManager.currentTheme.background)
         .safeAreaInset(edge: .bottom) {
-            Color.clear.frame(height: 10)
+            Color.clear.frame(height: 40)
         }
-        .preferredColorScheme(themeManager.currentTheme.preferredColorScheme)
-        .alert("Writing Modes", isPresented: $showWritingModeInfo) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Daily Habit: Minimum 100 words with no maximum. Entries are tagged as daily writings.\n\nStoryteller: Write up to 1000 words. These entries can be edited later and are tagged as stories.")
+        .overlay(alignment: .top) {
+            if showModeChangeToast {
+                Text(toastMessage)
+                    .font(.caption)
+                    .foregroundColor(themeManager.currentTheme.text)
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, 16)
+                    .background(themeManager.currentTheme.elementBackground.opacity(0.9))
+                    .clipShape(Capsule())
+                    .shadow(radius: 2)
+                    .padding(.top, 10)
+                    .transition(.opacity)
+                    .animation(.easeInOut(duration: 0.3), value: showModeChangeToast)
+            }
         }
-        .alert("Reset All Data".localized, isPresented: $showResetDataAlert) {
-            Button("Cancel".localized, role: .cancel) {}
-            Button("Reset Everything".localized, role: .destructive) {
-                Task {
-                    await resetAllUserData()
+        .sheet(isPresented: $showModeExplanationSheet, onDismiss: { hasSeenModeExplanation = true }) {
+            // Explanation Sheet Content
+            VStack(spacing: 20) {
+                Text("Daily Habit vs. Storyteller")
+                    .font(.title2).fontWeight(.bold)
+                
+                VStack(alignment: .leading, spacing: 15) {
+                    Text("**Daily Habit** mode is for your core practice: capturing thoughts, feelings, and experiences regularly. It helps build consistency.")
+                    
+                    Text("**Storyteller** mode is for freeform creative writing, like short stories or scenes, without the daily pressure or word count minimum.")
+                    
+                    Text("Feel free to explore Storyteller mode! Just remember the value of your daily habit for consistent self-reflection and growth.")
+                        .italic()
                 }
+                
+                Spacer() // Push button to bottom
+                
+                Button("Got it!") {
+                    showModeExplanationSheet = false // Dismiss the sheet
+                }
+                .buttonStyle(.borderedProminent)
             }
-        } message: {
-            Text("⚠️ WARNING: This will delete / reset ALL app data including entries and persistent settings. This action cannot be undone.".localized)
-        }
-        .onAppear {
-            // Initialize reminderTimeDate from the stored string
-            let formatter = DateFormatter()
-            formatter.dateFormat = "HH:mm"
-            if let date = formatter.date(from: reminderTimeString) {
-                reminderTimeDate = date
-            }
-        }
-        // Listen for language changes
-        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("LanguageChanged"))) { _ in
-            // Force view to refresh
-            self.languageManager.objectWillChange.send()
+            .padding()
+            .presentationDetents([.medium]) // Make the sheet medium height
         }
     }
     
-    // MARK: - Helper Functions
-    
-    // isPreviewModeActive function removed
-    
-    private func resetAllUserData() async {
-        // Clear all entries
-        viewModel.entries = []
+    private func showToast(message: String) {
+        toastMessage = message
+        showModeChangeToast = true
         
-        // Reset user preferences while preserving developer mode
-        let developerMode = developerSettingsEnabled
-        
-        // Remove all user defaults
-        if let bundleID = Bundle.main.bundleIdentifier {
-            UserDefaults.standard.removePersistentDomain(forName: bundleID)
+        // Hide the toast after 2 seconds
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            showModeChangeToast = false
         }
-        
-        // Reset streak data
-        do {
-            try await HabitsManager.resetAllData()
-        } catch {
-            print("Error resetting habits data: \(error.localizedDescription)")
-        }
-        
-        // Restore developer mode if it was enabled
-        if developerMode {
-            developerSettingsEnabled = true
-        }
-        
-        // Reset writing settings to defaults
-        writingMode = "dailyHabit"
-        minimumWordCountValue = 100
-        
-        // Notify the app
-        NotificationCenter.default.post(name: Notification.Name("AppDataReset"), object: nil)
     }
 }

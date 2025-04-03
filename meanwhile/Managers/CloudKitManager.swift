@@ -21,6 +21,35 @@ class CloudKitManager: ObservableObject {
         container = CKContainer(identifier: "iCloud.marakagk.meanwhile")
         database = container.privateCloudDatabase
         publicDatabase = container.publicCloudDatabase
+        
+        // Initialize user ID
+        Task {
+            await initializeUserId()
+        }
+    }
+    
+    // Initialize or fetch user ID
+    private func initializeUserId() async {
+        // Check if we already have a user ID
+        if let existingUserId = UserDefaults.standard.string(forKey: "userId") {
+            print("✅ Using existing user ID: \(existingUserId)")
+            return
+        }
+        
+        do {
+            // Try to get the CloudKit user record ID
+            let recordID = try await container.userRecordID()
+            let userId = recordID.recordName
+            
+            // Save the user ID
+            UserDefaults.standard.set(userId, forKey: "userId")
+            print("✅ Initialized new user ID: \(userId)")
+        } catch {
+            // If CloudKit is not available, generate a random UUID
+            let fallbackId = UUID().uuidString
+            UserDefaults.standard.set(fallbackId, forKey: "userId")
+            print("⚠️ Using fallback user ID: \(fallbackId)")
+        }
     }
     
     // Preview mode check removed - always return false for backward compatibility
@@ -341,5 +370,50 @@ class CloudKitManager: ObservableObject {
             print("❌ CloudKit update error: \(error.localizedDescription)")
             throw error
         }
+    }
+    
+    // MARK: - Achievement Management
+    
+    // Save achievement to CloudKit
+    func saveAchievement(_ achievementId: String) async throws {
+        guard useCloudStorage && !isInPreviewMode() else { return }
+        
+        // First try to fetch existing achievements record
+        let predicate = NSPredicate(format: "userIdentifier == %@", "default")
+        let query = CKQuery(recordType: "Achievements", predicate: predicate)
+        
+        do {
+            let records = try await fetchRecords(query: query)
+            var record: CKRecord
+            var achievements: [String]
+            
+            if let existingRecord = records.first {
+                // Update existing record
+                record = existingRecord
+                achievements = (existingRecord["unlockedAchievements"] as? [String]) ?? []
+                achievements.append(achievementId)
+            } else {
+                // Create new record
+                record = CKRecord(recordType: "Achievements")
+                record["userIdentifier"] = "default" as CKRecordValue
+                achievements = [achievementId]
+            }
+            
+            // Update record with current achievements
+            record["unlockedAchievements"] = achievements as CKRecordValue
+            
+            try await saveRecord(record)
+            print("✅ Saved achievement to CloudKit: \(achievementId)")
+        } catch {
+            print("❌ CloudKit save achievement error: \(error.localizedDescription)")
+            throw error
+        }
+    }
+    
+    // MARK: - Public Database Access
+    
+    /// Fetch records from the private database matching a given query
+    func fetchRecordsFromPrivateDB(matching query: CKQuery) async throws -> (matchResults: [(CKRecord.ID, Result<CKRecord, Error>)], queryCursor: CKQueryOperation.Cursor?) {
+        return try await database.records(matching: query)
     }
 } 

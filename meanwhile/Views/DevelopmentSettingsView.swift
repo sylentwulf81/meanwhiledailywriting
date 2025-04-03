@@ -33,7 +33,7 @@ struct PromptTesterView: View {
                 .pickerStyle(.menu)
                 
                 // AI Prompt Usage Counter
-                if selectedGenre == .lynchian {
+                if selectedGenre == .dreamy {
                     HStack {
                         Image(systemName: "bolt.fill")
                             .foregroundColor(limitManager.canGenerateAIPrompt() ? .blue : .red)
@@ -47,7 +47,8 @@ struct PromptTesterView: View {
                     .padding(.vertical, 4)
                 }
                 
-                if let lastGen = lastGenerationTime, remainingCooldown > 0 {
+                // Simplified condition: Check if lastGenerationTime is non-nil and cooldown > 0
+                if lastGenerationTime != nil && remainingCooldown > 0 {
                     HStack {
                         Image(systemName: "timer")
                         Text("Next generation available in: \(Int(remainingCooldown))s")
@@ -210,15 +211,17 @@ struct PromptTesterView: View {
                     lastGenerationTime = Date()
                     
                     // Show limit alert if we tried to get an AI prompt but got local instead due to limits
-                    if selectedGenre == .lynchian && !limitManager.canGenerateAIPrompt() && promptSource == .local {
+                    if selectedGenre == .dreamy && !limitManager.canGenerateAIPrompt() && promptSource == .local {
                         showLimitAlert = true
                     }
                 }
                 isGenerating = false
             }
             
-            // Share the new prompt
-            try? await cloudKitManager.saveSharedPrompt(generatedPrompt.text, genre: selectedGenre)
+            // Only share AI-generated prompts
+            if generatedPrompt.source == .ai {
+                try? await cloudKitManager.saveSharedPrompt(generatedPrompt.text, genre: selectedGenre)
+            }
             
         } catch {
             await MainActor.run {
@@ -253,8 +256,7 @@ struct PromptTesterView: View {
                 isGenerating = false
             }
             
-            // Share the new prompt
-            try? await cloudKitManager.saveSharedPrompt(localPrompt.text, genre: selectedGenre)
+            // Don't share local fallback prompts
         } else {
             await MainActor.run {
                 errorMessage = "Failed to generate a fallback prompt"
@@ -410,8 +412,29 @@ struct TimerSection: View {
     }
 }
 
+// MARK: - Habit Testing Section
+struct HabitTestingSection: View {
+    @Binding var showHabitsResetAlert: Bool
+    
+    var body: some View {
+        Section(header: Text("Habit Testing")) {
+            Button(role: .destructive, action: {
+                showHabitsResetAlert = true
+            }) {
+                Label("Reset Habit Data", systemImage: "arrow.counterclockwise")
+            }
+        }
+    }
+}
+
 // MARK: - Development Settings View
 struct DevelopmentSettingsView: View {
+    @EnvironmentObject var themeManager: ThemeManager
+    @EnvironmentObject var viewModel: WritingViewModel
+    
+    // Add AppStorage property wrapper to access the flag
+    @AppStorage("developerSettingsEnabled") private var developerSettingsEnabled = false
+    
     // Preview mode removed
     @State private var debugDateOverride: Date? = UserDefaults.standard.object(forKey: "debugDateOverride") as? Date
     @AppStorage("disableWritingLockout") private var disableWritingLockout = false
@@ -420,7 +443,6 @@ struct DevelopmentSettingsView: View {
     @State private var showResetPromptsExplanation = false
     @State private var showResetSuccess = false
     @State private var nextWritingTime: Date? = nil
-    @ObservedObject var viewModel: WritingViewModel
     
     // State for cleanup operation
     @State private var isCleaningUp = false
@@ -432,6 +454,12 @@ struct DevelopmentSettingsView: View {
     @State private var testNotificationMessage = ""
     @State private var showHabitsResetAlert = false
     @State private var showNotificationTestMenu = false
+    @State private var showPromptGenerationError = false
+    @State private var promptGenerationErrorMessage = ""
+    @State private var isSyncingHabits = false
+    @State private var showHabitSyncSuccess = false
+    @State private var showHabitSyncError = false
+    @State private var habitSyncErrorMessage = ""
     
     private let promptManager = PromptManager.shared
     
@@ -475,26 +503,34 @@ struct DevelopmentSettingsView: View {
                     Label("Test Notifications", systemImage: "bell.fill")
                 }
             }
+        
             
             Section(header: Text("Data Management")) {
-                Button(role: .destructive, action: { 
-                    Task { 
-                        await resetAppData()
+                Button(action: {
+                    Task {
+                        await syncHabitsData()
                     }
                 }) {
-                    Text("Reset App Data")
+                    HStack {
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                        Text("Force Sync Habit Data")
+                        if isSyncingHabits {
+                            Spacer()
+                            SwiftUI.ProgressView()
+                        }
+                    }
                 }
+                .disabled(isSyncingHabits)
             }
             
-            Section(header: Text("Habit Testing")) {
-                Button(role: .destructive, action: {
-                    showHabitsResetAlert = true
-                }) {
-                    Label("Reset Habit Data", systemImage: "arrow.counterclockwise")
-                }
-            }
+            HabitTestingSection(showHabitsResetAlert: $showHabitsResetAlert)
         }
         .navigationTitle("Development")
+        // Add the onDisappear modifier
+        .onDisappear {
+            // Hide the developer settings when navigating away
+            developerSettingsEnabled = false
+        }
         .alert("Reset Daily Prompts?", isPresented: $showingResetConfirmation) {
             Button("Cancel", role: .cancel) { }
             Button("Reset", role: .destructive) {
@@ -537,6 +573,16 @@ struct DevelopmentSettingsView: View {
             }
         } message: {
             Text("This will reset all your habit tracking data including streaks and history. This action cannot be undone.")
+        }
+        .alert("Sync Complete", isPresented: $showHabitSyncSuccess) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text("Habit data has been synchronized successfully.")
+        }
+        .alert("Sync Error", isPresented: $showHabitSyncError) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(habitSyncErrorMessage)
         }
         .sheet(isPresented: $showingDatePicker) {
             DatePickerView(debugDateOverride: $debugDateOverride, showingDatePicker: $showingDatePicker)
@@ -721,6 +767,28 @@ struct DevelopmentSettingsView: View {
             }
         }
     }
+    
+    private func syncHabitsData() async {
+        await MainActor.run {
+            isSyncingHabits = true
+        }
+        
+        do {
+            try await HabitsManager.forceFullSync()
+            await MainActor.run {
+                showHabitSyncSuccess = true
+            }
+        } catch {
+            await MainActor.run {
+                habitSyncErrorMessage = error.localizedDescription
+                showHabitSyncError = true
+            }
+        }
+        
+        await MainActor.run {
+            isSyncingHabits = false
+        }
+    }
 }
 
 struct DatePickerView: View {
@@ -755,7 +823,11 @@ struct DatePickerView: View {
 
 struct DevelopmentSettingsView_Previews: PreviewProvider {
     static var previews: some View {
-        DevelopmentSettingsView(viewModel: WritingViewModel())
+        NavigationStack {
+            DevelopmentSettingsView()
+                .environmentObject(ThemeManager.shared)
+                .environmentObject(WritingViewModel())
+        }
     }
 }
 

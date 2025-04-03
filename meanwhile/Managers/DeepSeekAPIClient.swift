@@ -72,33 +72,36 @@ actor DeepSeekAPIClient {
     private let baseURL = "https://api.deepseek.com/v1/chat/completions"
     private let logger = Logger(subsystem: "com.meanwhile.app", category: "DeepSeekAPI")
     private let limitManager = DeepSeekLimitManager.shared
+    private let model = "deepseek-chat"
     
     private init() {}
     
-    func generateLynchianPrompt() async throws -> GeneratedPrompt {
+    func generateDreamyPrompt() async throws -> GeneratedPrompt {
         // Check if we've reached the daily limit
         if await !limitManager.canGenerateAIPrompt() {
             logger.info("Daily AI prompt limit reached, falling back to local prompts")
             throw NSError(domain: "DeepSeekAPI", code: -2, userInfo: [NSLocalizedDescriptionKey: "Daily API limit reached"])
         }
         
-        logger.info("Starting DeepSeek API call for Lynchian prompt generation")
+        logger.info("Starting DeepSeek API call for Dreamy prompt generation")
         
         let prompt = """
-        Generate a surreal, dreamlike writing prompt in the style of David Lynch. The prompt should be 50-70 words long and should:
+        Please generate a surreal, dreamlike writing prompt in the style of David Lynch's films and writing. 
+        The prompt should be 50-70 words long and should:
         - Focus on mundane elements becoming uncanny
-        - Include psychological undertones
-        - Create a sense of unease through everyday situations
-        - Avoid explicit horror or violence
+        - Create a sense of unease from everyday situations
+        - Avoid explicit horror, violence, gore, or explicit content
         - Be written as a single paragraph without any formatting or labels
         - Not include "Prompt:" or any other labels
         - Not include any optional challenges or additional sections
+        - Be written in a way that encourages the user to write a creative story or continuation of the prompt
+        - sometimes include dialogue
         """
         
         let requestBody: [String: Any] = [
             "model": "deepseek-chat",
             "messages": [
-                ["role": "system", "content": "You are a creative writing assistant specializing in generating surreal, Lynchian prompts. Your prompts should be concise, atmospheric, and focus on making the ordinary feel strange and dreamlike."],
+                ["role": "system", "content": "You are a creative writing assistant specializing in generating surreal, dreamy writing prompts for creative fiction. Your prompts should be concise, atmospheric, and focus on making the ordinary feel strange and dreamlike."],
                 ["role": "user", "content": prompt]
             ],
             "temperature": 0.8,
@@ -146,7 +149,7 @@ actor DeepSeekAPIClient {
         }
         
         let trimmedPrompt = promptText.trimmingCharacters(in: .whitespacesAndNewlines)
-        logger.info("Successfully generated Lynchian prompt via DeepSeek API")
+        logger.info("Successfully generated Dreamy prompt via DeepSeek API")
         
         // Increment usage count for today after successful generation
         await limitManager.incrementPromptUsage()

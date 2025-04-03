@@ -119,4 +119,14 @@ class EntryStore {
         // Return the cached value or false if not set
         return UserDefaults.standard.bool(forKey: "hasDailyHabitEntryForToday")
     }
+
+    // Method to replace all entries
+    func setEntries(_ newEntries: [WritingEntry]) {
+        // Ensure this runs on the main actor as it updates a @Published property
+        // and calls saveEntries which accesses UserDefaults
+        Task { @MainActor in
+            self.entries = newEntries.sorted { $0.date > $1.date } // Ensure sorting
+            self.saveEntries()
+        }
+    }
 } 

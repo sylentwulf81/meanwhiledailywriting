@@ -3,10 +3,7 @@ import SwiftUI
 struct ThemeSelectionView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject var themeManager: ThemeManager
-    @StateObject private var storeKitManager = StoreKitManager.shared
     @State private var selectedThemeId: String = ""
-    @State private var showPremiumAlert = false
-    @State private var showSubscriptionView = false
     
     // Use fixed colors just for the UI elements (not the background)
     private let fixedTextColor = Color(hex: "#F7FAFC")       // Light text
@@ -15,35 +12,12 @@ struct ThemeSelectionView: View {
     
     var body: some View {
         ZStack {
-            // Use the current theme's background instead of a fixed color
             themeManager.currentTheme.background
                 .ignoresSafeArea()
                 .animation(.easeInOut(duration: 0.3), value: themeManager.currentTheme.id)
             
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    Text("Select a theme for your writing experience")
-                        .font(.subheadline)
-                        .foregroundColor(themeManager.currentTheme.text)
-                        .opacity(0.9)
-                        .padding(.horizontal)
-                        .animation(.easeInOut(duration: 0.3), value: themeManager.currentTheme.id)
-                    
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
-                        ForEach(themeManager.availableThemes, id: \.id) { theme in
-                            ThemeCard(
-                                theme: theme,
-                                isSelected: theme.id == selectedThemeId,
-                                isPremium: themeManager.isPremiumTheme(theme.id),
-                                onSelect: {
-                                    handleThemeSelection(theme)
-                                }
-                            )
-                        }
-                    }
-                    .padding(.horizontal)
-                }
-                .padding(.vertical)
+                scrollViewContent
             }
         }
         .navigationTitle("Themes")
@@ -60,17 +34,32 @@ struct ThemeSelectionView: View {
             }
         }
         .preferredColorScheme(themeManager.currentTheme.preferredColorScheme)
-        .alert("Premium Theme", isPresented: $showPremiumAlert) {
-            Button("Cancel", role: .cancel) { }
-            Button("Subscribe") {
-                showSubscriptionView = true
+    }
+    
+    private var scrollViewContent: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Text("Select a theme for your writing experience")
+                .font(.subheadline)
+                .foregroundColor(themeManager.currentTheme.text)
+                .opacity(0.9)
+                .padding(.horizontal)
+                .animation(.easeInOut(duration: 0.3), value: themeManager.currentTheme.id)
+            
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
+                ForEach(themeManager.availableThemes, id: \.id) { theme in
+                    ThemeCard(
+                        theme: theme,
+                        isSelected: theme.id == selectedThemeId,
+                        isPremium: false,
+                        onSelect: {
+                            handleThemeSelection(theme)
+                        }
+                    )
+                }
             }
-        } message: {
-            Text("This theme is available with a premium subscription.")
+            .padding(.horizontal)
         }
-        .sheet(isPresented: $showSubscriptionView) {
-            SubscriptionView()
-        }
+        .padding(.vertical)
     }
     
     private func handleThemeSelection(_ theme: ThemeProtocol) {
@@ -81,10 +70,6 @@ struct ThemeSelectionView: View {
                     withAnimation(.easeInOut(duration: 0.3)) {
                         selectedThemeId = theme.id
                     }
-                }
-            } catch ThemeError.premiumRequired {
-                await MainActor.run {
-                    showPremiumAlert = true
                 }
             } catch {
                 print("Error setting theme: \(error)")
@@ -170,12 +155,6 @@ struct ThemeCard: View {
                                 Image(systemName: "lock.fill")
                                     .font(.caption)
                                     .foregroundColor(theme.accent.opacity(0.8))
-                                    .overlay(alignment: .topTrailing) {
-                                        Image(systemName: "sparkle")
-                                            .font(.system(size: 6))
-                                            .foregroundColor(theme.accent)
-                                            .offset(x: 2, y: -2)
-                                    }
                             }
                             .padding(8)
                         }
@@ -205,6 +184,6 @@ struct ScaleButtonStyle: ButtonStyle {
 #Preview {
     NavigationView {
         ThemeSelectionView()
-            .environmentObject(ThemeManager())
+            .environmentObject(ThemeManager.shared)
     }
 } 

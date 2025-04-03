@@ -2,18 +2,34 @@ import SwiftUI
 
 struct CloudDetailsView: View {
     @EnvironmentObject var themeManager: ThemeManager
-    var entries: [WritingEntry]
+    @EnvironmentObject var viewModel: WritingViewModel
     
     var body: some View {
         List {
-            Section(header: Text("iCloud Status")) {
+            Section(header: Text("Cloud Storage Details")) {
                 HStack {
-                    Text("Total Entries Synced")
+                    Text("Total Entries")
                     Spacer()
-                    Text("\(entries.count)")
-                        .foregroundColor(.secondary)
+                    Text("\(viewModel.entries.count)")
+                        .foregroundColor(themeManager.currentTheme.subtitle)
                 }
                 
+                HStack {
+                    Text("Daily Habit Entries")
+                    Spacer()
+                    Text("\(viewModel.entries.filter { $0.writingMode == .dailyHabit }.count)")
+                        .foregroundColor(themeManager.currentTheme.subtitle)
+                }
+                
+                HStack {
+                    Text("Storyteller Entries")
+                    Spacer()
+                    Text("\(viewModel.entries.filter { $0.writingMode == .storyteller }.count)")
+                        .foregroundColor(themeManager.currentTheme.subtitle)
+                }
+            }
+            
+            Section(header: Text("iCloud Status")) {
                 HStack {
                     Text("Last Sync")
                     Spacer()
@@ -23,7 +39,7 @@ struct CloudDetailsView: View {
             }
             
             Section(header: Text("Entry Details")) {
-                ForEach(entries) { entry in
+                ForEach(viewModel.entries) { entry in
                     VStack(alignment: .leading) {
                         Text(entry.date.formatted(date: .abbreviated, time: .shortened))
                             .font(.caption)
@@ -36,6 +52,7 @@ struct CloudDetailsView: View {
             }
         }
         .navigationTitle("iCloud Details")
+        .navigationBarTitleDisplayMode(.inline)
         .background(themeManager.currentTheme.background)
     }
 } 

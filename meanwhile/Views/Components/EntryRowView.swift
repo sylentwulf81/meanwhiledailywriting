@@ -38,5 +38,10 @@ struct EntryRowView: View {
         )
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
+        .shadow(color: Color.black.opacity(0.08), radius: 4, x: 0, y: 2)
     }
-} 
+}
+
+#Preview {
+    EntryRowView(entry: WritingEntry(date: Date(), prompt: "Sample Prompt", content: "This is a sample entry content. It's quite long, so we'll limit it to 100 characters. This is a sample entry content. It's quite long, so we'll limit it to 100 characters."))
+}

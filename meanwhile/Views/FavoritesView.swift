@@ -10,8 +10,8 @@ import Combine;
 import Foundation;
 
 struct FavoritesView: View {
-    @ObservedObject var viewModel: WritingViewModel
     @EnvironmentObject var themeManager: ThemeManager
+    @EnvironmentObject var viewModel: WritingViewModel
     @State private var searchText = ""
     @State private var selectedFilter: EntryFilter = .all
     
@@ -191,11 +191,18 @@ struct FavoritesView: View {
             ForEach(sortedMonths, id: \.self) { month in
                 Section(header: monthHeaderView(month)) {
                     ForEach(groupedEntries[month] ?? []) { entry in
-                        NavigationLink(destination: EntryDetailView(entry: entry, viewModel: viewModel)) {
-                            entryRowView(entry)
+                        // Use ZStack to layer invisible NavigationLink under EntryRowView
+                        ZStack {
+                            NavigationLink(destination: EntryDetailView(entry: entry, viewModel: viewModel)) {
+                                EmptyView()
+                            }
+                            .opacity(0.0) // Make the link invisible
+
+                            EntryRowView(entry: entry)
                         }
-                        .buttonStyle(PlainButtonStyle())
-                        .listRowBackground(themeManager.currentTheme.background)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8))
                     }
                 }
                 .listSectionSeparator(.hidden)
@@ -205,7 +212,7 @@ struct FavoritesView: View {
         .padding(.bottom, 70) // Increased padding to avoid content being hidden by TabView
         .background(themeManager.currentTheme.background)
         .scrollContentBackground(.hidden)
-        .listStyle(PlainListStyle())
+        .listStyle(.plain)
         .onAppear {
             UITableView.appearance().sectionHeaderTopPadding = 0
         }
@@ -243,44 +250,12 @@ struct FavoritesView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(themeManager.currentTheme.background)
     }
-    
-    private func entryRowView(_ entry: WritingEntry) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            // Date row
-            Text(entry.date.formatted(date: .abbreviated, time: .omitted))
-                .font(.subheadline)
-                .foregroundColor(themeManager.currentTheme.subtitle)
-            
-            Divider()
-                .background(themeManager.currentTheme.subtitle.opacity(0.2))
-                .padding(.vertical, 4)
-            
-            // Preview of content (now more prominent)
-            let previewText = entry.content.prefix(100).trimmingCharacters(in: .whitespacesAndNewlines)
-            if !previewText.isEmpty {
-                Text(previewText)
-                    .font(.headline)
-                    .foregroundColor(themeManager.currentTheme.text)
-                    .lineLimit(2)
-            }
-            
-            // Prompt row (now less prominent)
-            Text(entry.prompt)
-                .font(.subheadline)
-                .foregroundColor(themeManager.currentTheme.subtitle)
-                .lineLimit(2)
-        }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 16)
-        .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(Color(themeManager.currentTheme.background))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .strokeBorder(themeManager.currentTheme.subtitle.opacity(0.2), lineWidth: 1.5)
-                )
-        )
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
+}
+
+#Preview {
+    NavigationStack {
+        FavoritesView()
+            .environmentObject(ThemeManager.shared)
+            .environmentObject(WritingViewModel())
     }
 }

@@ -2,8 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject var themeManager: ThemeManager
-    @EnvironmentObject var languageManager: LanguageManager
-    @StateObject private var viewModel = WritingViewModel()
+    @EnvironmentObject var viewModel: WritingViewModel
     
     // MARK: - State Properties
     @State private var showingWritingView = false
@@ -75,7 +74,7 @@ struct ContentView: View {
             syncTask = nil
         }
         .sheet(isPresented: $showingWritingView) {
-            WritingView(viewModel: viewModel)
+            WritingView()
         }
         .withAlerts(
             showingAlreadyWrittenAlert: $showingAlreadyWrittenAlert,
@@ -126,6 +125,7 @@ private extension ContentView {
                         .padding(.bottom, 0)
                 }
             }
+            .background(themeManager.currentTheme.background.ignoresSafeArea())
         }
     }
     
@@ -190,9 +190,9 @@ private extension ContentView {
                 }
             }
         }
-        .padding(.top, 0)
-        .frame(width: 80)
-        .background(themeManager.currentTheme.callout)
+        .padding(.vertical, 30)
+        .frame(minWidth: 80, maxWidth: 100)
+        .background(themeManager.currentTheme.background.ignoresSafeArea())
     }
 }
 
@@ -203,26 +203,28 @@ private extension ContentView {
             switch selectedTab {
             case 0:
                 EntriesTab(
-                    viewModel: viewModel,
                     searchText: $searchText,
                     selectedFilter: $selectedFilter,
                     isLoading: $isLoading,
                     isViewingEntry: $isViewingEntry
                 )
+                .environmentObject(viewModel)
             case 1:
                 NavigationStack {
-                    FavoritesView(viewModel: viewModel)
+                    FavoritesView()
                 }
             case 2:
                 NavigationStack {
-                    HabitsView(viewModel: viewModel)
+                    UserProgressView()
                 }
             case 3:
                 GuidesView()
             case 4:
                 NavigationStack {
-                    SettingsView(viewModel: viewModel)
+                    SettingsView()
                 }
+                .environmentObject(viewModel)
+                .environmentObject(themeManager)
             default:
                 EmptyView()
             }
@@ -240,13 +242,13 @@ private extension View {
         remainingTimeMessage: @escaping () -> String
     ) -> some View {
         self
-            .alert("Already Written".localized, isPresented: showingAlreadyWrittenAlert) {
-                Button("OK".localized, role: .cancel) {}
+            .alert("Already Written", isPresented: showingAlreadyWrittenAlert) {
+                Button("OK", role: .cancel) {}
             } message: {
                 Text(remainingTimeMessage())
             }
-            .alert("iCloud Sync Error".localized, isPresented: showingCloudError) {
-                Button("OK".localized, role: .cancel) {}
+            .alert("iCloud Sync Error", isPresented: showingCloudError) {
+                Button("OK", role: .cancel) {}
             } message: {
                 Text(cloudErrorMessage)
             }
@@ -255,22 +257,22 @@ private extension View {
 
 // MARK: - Helper Functions
 private extension ContentView {
-    func getIconForTab(_ tab: Int) -> String {
-        switch tab {
-        case 0: return "book.pages"
-        case 1: return "pin.circle"
-        case 2: return "flame.fill"
-        case 3: return "book.fill"
-        case 4: return "gearshape.fill"
+    func getIconForTab(_ index: Int) -> String {
+        switch index {
+        case 0: return "book.closed"
+        case 1: return "heart"
+        case 2: return "chart.bar.xaxis"
+        case 3: return "lightbulb"
+        case 4: return "gear"
         default: return "questionmark"
         }
     }
     
-    func getTitleForTab(_ tab: Int) -> String {
-        switch tab {
-        case 0: return "Entries"
-        case 1: return "Collection"
-        case 2: return "Habits"
+    func getTitleForTab(_ index: Int) -> String {
+        switch index {
+        case 0: return "Journal"
+        case 1: return "Favorites"
+        case 2: return "Progress"
         case 3: return "Guides"
         case 4: return "Settings"
         default: return ""
@@ -300,11 +302,11 @@ private extension ContentView {
         let totalMinutes = time.hours * 60 + time.minutes
         
         if totalMinutes < 60 {
-            return "You've already written your entry for today.\n\nI'll see you again in \(totalMinutes) minutes.".localized
+            return "You've already written your entry for today.\n\nI'll see you again in \(totalMinutes) minutes."
         } else if totalMinutes == 60 {
             return "You've already written your entry for today. \n\nI'll see you again in \(time.hours) hour."
         } else {
-            return "You've already written your entry for today.\n\nI'll see you again in \(time.hours) hours.".localized
+            return "You've already written your entry for today.\n\nI'll see you again in \(time.hours) hours."
         }
     }
     
@@ -355,6 +357,6 @@ private extension ContentView {
 #Preview {
     ContentView()
         .environmentObject(ThemeManager.shared)
-        .environmentObject(LanguageManager.shared)
+        .environmentObject(WritingViewModel())
 }
 

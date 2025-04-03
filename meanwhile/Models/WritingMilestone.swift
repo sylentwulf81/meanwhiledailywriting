@@ -9,7 +9,7 @@ enum MilestoneCategory: String, CaseIterable, Codable {
 }
 
 // Struct to define a milestone
-struct WritingMilestone: Identifiable, Codable {
+struct WritingMilestone: Identifiable, Codable, CaseIterable {
     let id: String
     let name: String
     let description: String
@@ -19,6 +19,11 @@ struct WritingMilestone: Identifiable, Codable {
     
     // Cache for achievement status to prevent repeated calculations
     private static let achievementCacheActor = AchievementCacheActor()
+    
+    // Static property for CaseIterable conformance
+    static var allCases: [WritingMilestone] {
+        return allMilestones
+    }
     
     actor AchievementCacheActor {
         private var cache: [String: Bool] = [:]
@@ -43,8 +48,8 @@ struct WritingMilestone: Identifiable, Codable {
             return cachedStatus
         }
         
-        let status: Bool
         let habits = await HabitsManager.shared
+        let status: Bool // Define status variable here
         
         switch category {
         case .streaks:
@@ -206,7 +211,7 @@ extension WritingMilestone {
             description: "Complete 10 writing sessions",
             category: .lifetime,
             requirement: 10,
-            iconName: "sprout.fill"
+            iconName: "leaf.fill"
         ),
         WritingMilestone(
             id: "lifetime_25",

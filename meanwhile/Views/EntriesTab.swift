@@ -2,7 +2,7 @@ import SwiftUI
 
 struct EntriesTab: View {
     @EnvironmentObject var themeManager: ThemeManager
-    @ObservedObject var viewModel: WritingViewModel
+    @EnvironmentObject var viewModel: WritingViewModel
     
     @Binding var searchText: String
     @Binding var selectedFilter: EntryFilter
@@ -13,7 +13,7 @@ struct EntriesTab: View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 0) {
                 // Title in same position/style as Collection view
-                Text("Entries")
+                Text("Journal")
                     .font(.largeTitle)
                     .fontWeight(.bold)
                     .foregroundColor(themeManager.currentTheme.title)

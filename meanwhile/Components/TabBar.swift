@@ -14,11 +14,11 @@ struct TabBar: View {
     @EnvironmentObject var themeManager: ThemeManager
     
     private let tabs = [
-        TabItem(title: "Journal", icon: "book.pages", tag: 0),
-        TabItem(title: "Collection", icon: "pin.circle", tag: 1),
-        TabItem(title: "Habits", icon: "flame.fill", tag: 2),
-        TabItem(title: "Guides", icon: "book.fill", tag: 3),
-        TabItem(title: "Settings", icon: "gearshape.fill", tag: 4)
+        TabItem(title: "Journal", icon: "book.closed", tag: 0),
+        TabItem(title: "Favorites", icon: "heart", tag: 1),
+        TabItem(title: "Progress", icon: "chart.bar.xaxis", tag: 2),
+        TabItem(title: "Guides", icon: "lightbulb", tag: 3),
+        TabItem(title: "Settings", icon: "gear", tag: 4)
     ]
     
     var body: some View {
@@ -48,7 +48,7 @@ struct TabBar: View {
                 Image(systemName: tab.icon)
                     .font(.system(size: 22, weight: selectedTab == tab.tag ? .semibold : .regular))
                 
-                Text(tab.title.localized)
+                Text(tab.title)
                     .font(.system(size: 10, weight: selectedTab == tab.tag ? .medium : .regular))
             }
             .foregroundColor(selectedTab == tab.tag ? themeManager.currentTheme.accent : themeManager.currentTheme.subtitle)

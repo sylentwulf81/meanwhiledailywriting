@@ -38,7 +38,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
 @main
 struct meanwhileApp: App {
     @StateObject private var themeManager = ThemeManager.shared
-    @StateObject private var languageManager = LanguageManager.shared
+    @StateObject private var viewModel = WritingViewModel()
     @AppStorage("reminderEnabled") private var reminderEnabled = false
     @AppStorage("reminderTime") private var reminderTimeString = "19:00"
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
@@ -55,7 +55,7 @@ struct meanwhileApp: App {
             ContentView()
                 .id(uiRefreshID) // This forces a full UI refresh when ID changes
                 .environmentObject(themeManager)
-                .environmentObject(languageManager)
+                .environmentObject(viewModel)
                 .preferredColorScheme(themeManager.colorScheme)
                 .onAppear {
                     setupApp()
@@ -117,9 +117,17 @@ struct meanwhileApp: App {
     }
     
     private func setupPrompts() async {
-        // Load prompts from API or generate locally
-        // Since PromptManager will handle this on demand, no need to pre-load
-        // The getPrompt method will be called when needed
+        // Preload prompts for all genres to avoid delays when writing view opens
+        print("🔄 Preloading prompts...")
+        for genre in PromptGenre.allCases {
+            do {
+                _ = try await PromptManager.shared.getPromptWithSource(for: genre)
+                print("✅ Preloaded prompt for genre: \(genre.rawValue)")
+            } catch {
+                print("⚠️ Failed to preload prompt for genre: \(genre.rawValue)")
+            }
+        }
+        print("✅ Prompt preloading completed")
     }
     
     // Function to determine if reminders need to be re-registered

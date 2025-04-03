@@ -2,6 +2,7 @@ import SwiftUI
 
 struct CloudButtonView: View {
     @EnvironmentObject var themeManager: ThemeManager
+    @EnvironmentObject var viewModel: WritingViewModel
     
     let icon: String
     let title: String
@@ -12,7 +13,7 @@ struct CloudButtonView: View {
         Button(action: action) {
             HStack {
                 if isLoading {
-                    ProgressView()
+                    SwiftUI.ProgressView()
                         .progressViewStyle(.circular)
                         .tint(themeManager.currentTheme.accent)
                     Text("\(title)...")

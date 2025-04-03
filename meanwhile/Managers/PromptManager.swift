@@ -15,6 +15,7 @@ class PromptManager: ObservableObject {
     @Published private(set) var isGenerating = false
     private var lastUpdateDate: Date?
     private var sharedPromptCache: [PromptGenre: [String]] = [:]
+    private var isPreloading = false
     
     private init() {
         self.isGenerating = false
@@ -22,18 +23,20 @@ class PromptManager: ObservableObject {
     }
     
     func getPrompt(for genre: PromptGenre) async -> String {
-        if shouldRefreshPrompts() {
-            await refreshPrompts()
-        }
-        
-        // Return cached prompt if available
-        if let cachedPrompt = currentPrompts[genre] {
+        // Return cached prompt if available and not expired
+        if let cachedPrompt = currentPrompts[genre], !shouldRefreshPrompts() {
             return cachedPrompt.text
         }
         
-        // Try to get a shared prompt first
-        if let sharedPrompt = await getSharedPrompt(for: genre) {
-            return sharedPrompt
+        // Try to get a shared prompt from cache first
+        if var cachedPrompts = sharedPromptCache[genre], !cachedPrompts.isEmpty {
+            let prompt = cachedPrompts.removeFirst()
+            sharedPromptCache[genre] = cachedPrompts
+            // Increment usage count in background
+            Task {
+                try? await cloudKitManager.incrementPromptUsage(prompt)
+            }
+            return prompt
         }
         
         // Generate new prompt using local generator
@@ -45,7 +48,7 @@ class PromptManager: ObservableObject {
         currentPrompts[genre] = DailyPrompt(text: generatedPrompt.text, genre: genre)
         savePrompts()
         
-        // Share the generated prompt
+        // Share the generated prompt in background
         Task {
             try? await cloudKitManager.saveSharedPrompt(generatedPrompt.text, genre: genre)
         }
@@ -54,23 +57,25 @@ class PromptManager: ObservableObject {
     }
     
     func getPromptWithSource(for genre: PromptGenre) async throws -> (text: String, isAI: Bool) {
-        if shouldRefreshPrompts() {
-            await refreshPrompts()
-        }
-        
-        // Return cached prompt if available
-        if let cachedPrompt = currentPrompts[genre] {
+        // Return cached prompt if available and not expired
+        if let cachedPrompt = currentPrompts[genre], !shouldRefreshPrompts() {
             return (cachedPrompt.text, cachedPrompt.isAIGenerated)
         }
         
-        // Try to get a shared prompt first
-        if let sharedPrompt = await getSharedPrompt(for: genre) {
-            return (sharedPrompt, false)
+        // Try to get a shared prompt from cache first
+        if var cachedPrompts = sharedPromptCache[genre], !cachedPrompts.isEmpty {
+            let prompt = cachedPrompts.removeFirst()
+            sharedPromptCache[genre] = cachedPrompts
+            // Increment usage count in background
+            Task {
+                try? await cloudKitManager.incrementPromptUsage(prompt)
+            }
+            return (prompt, false)
         }
         
-        // Check AI limits for Lynchian prompts
-        if genre == .lynchian {
-            let canGenerateAI = await limitManager.canGenerateAIPrompt()
+        // Check AI limits for Dreamy prompts
+        if genre == .dreamy {
+            let canGenerateAI = limitManager.canGenerateAIPrompt()
             if !canGenerateAI {
                 // If limit reached, use local fallback prompt
                 if let fallbackPrompt = await localGenerator.generateLocalPromptFallback(for: genre) {
@@ -83,7 +88,7 @@ class PromptManager: ObservableObject {
                     currentPrompts[genre] = dailyPrompt
                     savePrompts()
                     
-                    // Share the generated prompt
+                    // Share the generated prompt in background
                     Task {
                         try? await cloudKitManager.saveSharedPrompt(fallbackPrompt.text, genre: genre)
                     }
@@ -107,7 +112,7 @@ class PromptManager: ObservableObject {
         currentPrompts[genre] = dailyPrompt
         savePrompts()
         
-        // Share the generated prompt
+        // Share the generated prompt in background
         Task {
             try? await cloudKitManager.saveSharedPrompt(generatedPrompt.text, genre: genre)
         }
@@ -120,7 +125,7 @@ class PromptManager: ObservableObject {
         if var cachedPrompts = sharedPromptCache[genre], !cachedPrompts.isEmpty {
             let prompt = cachedPrompts.removeFirst()
             sharedPromptCache[genre] = cachedPrompts
-            // Increment usage count
+            // Increment usage count in background
             Task {
                 try? await cloudKitManager.incrementPromptUsage(prompt)
             }
@@ -133,7 +138,7 @@ class PromptManager: ObservableObject {
             if !prompts.isEmpty {
                 sharedPromptCache[genre] = Array(prompts.dropFirst())
                 let prompt = prompts[0]
-                // Increment usage count
+                // Increment usage count in background
                 Task {
                     try? await cloudKitManager.incrementPromptUsage(prompt)
                 }

@@ -58,8 +58,28 @@ class HabitsManager {
     }()
     
     private init() {
+        // Load initial data from UserDefaults (might be empty/stale after reinstall)
         habitsData = HabitsData.loadFromDefaults()
-        loadState = .loaded
+        loadState = .notLoaded // Mark as not fully loaded initially
+        
+        // Immediately trigger a background sync with EntryStore data
+        Task {
+            do {
+                try await syncWithEntriesData()
+                // Mark as loaded *after* the initial sync attempt
+                await MainActor.run {
+                    self.loadState = .loaded
+                    // Notify UI that initial potentially correct data is loaded
+                    NotificationCenter.default.post(name: Notification.Name("HabitsDataChanged"), object: nil)
+                }
+            } catch {
+                // Mark as error if the initial sync fails
+                await MainActor.run {
+                    self.loadState = .error(error)
+                }
+                print("Error during initial HabitsManager sync: \(error)")
+            }
+        }
     }
     
     // MARK: - Public Interface
@@ -170,7 +190,7 @@ class HabitsManager {
     }
     
     func syncWithEntriesData() async throws {
-        let entries = await entryStore.entries
+        let entries = entryStore.entries
         let uniqueDates = Set(entries.map { Calendar.current.startOfDay(for: $0.date) })
         let sortedDates = Array(uniqueDates).sorted()
         

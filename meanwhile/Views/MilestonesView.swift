@@ -11,40 +11,43 @@ struct MilestonesView: View {
     ]
     
     var body: some View {
-        VStack(spacing: 0) {
-            // Category Picker
-            Picker("Category", selection: $selectedCategory) {
-                ForEach(MilestoneCategory.allCases, id: \.self) { category in
-                    Text(category.rawValue)
-                        .tag(category)
-                }
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal)
-            .padding(.vertical, 8)
-            
-            // Milestones Grid
-            TabView(selection: $selectedCategory) {
-                ForEach(MilestoneCategory.allCases, id: \.self) { category in
-                    ScrollView {
-                        LazyVGrid(columns: columns, spacing: 16) {
-                            ForEach(WritingMilestone.milestones(for: category)) { milestone in
-                                MilestoneCard(milestone: milestone)
-                                    .onTapGesture {
-                                        showingMilestoneDetail = milestone
-                                    }
-                            }
-                        }
-                        .padding(.horizontal)
-                        .padding(.top, 8)
-                        .padding(.bottom, 30)
+        ZStack {
+            themeManager.currentTheme.background.ignoresSafeArea()
+
+            VStack(spacing: 0) {
+                // Category Picker
+                Picker("Category", selection: $selectedCategory) {
+                    ForEach(MilestoneCategory.allCases, id: \.self) { category in
+                        Text(category.rawValue)
+                            .tag(category)
                     }
-                    .tag(category)
                 }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                
+                // Milestones Grid
+                TabView(selection: $selectedCategory) {
+                    ForEach(MilestoneCategory.allCases, id: \.self) { category in
+                        ScrollView {
+                            LazyVGrid(columns: columns, spacing: 16) {
+                                ForEach(WritingMilestone.milestones(for: category)) { milestone in
+                                    MilestoneCard(milestone: milestone)
+                                        .onTapGesture {
+                                            showingMilestoneDetail = milestone
+                                        }
+                                }
+                            }
+                            .padding(.horizontal)
+                            .padding(.top, 8)
+                            .padding(.bottom, 30)
+                        }
+                        .tag(category)
+                    }
+                }
+                .tabViewStyle(.page(indexDisplayMode: .never))
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
         }
-        .background(themeManager.currentTheme.background)
         .navigationTitle("Milestones")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $showingMilestoneDetail) { milestone in
@@ -111,6 +114,7 @@ struct MilestoneCard: View {
         // Add refresh on notification
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("HabitsDataChanged"))) { _ in
             Task {
+                WritingMilestone.clearAchievementCache() // Clear cache first
                 await updateProgress()
             }
         }
@@ -228,6 +232,7 @@ struct MilestoneDetailView: View {
         // Add refresh on notification
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("HabitsDataChanged"))) { _ in
             Task {
+                WritingMilestone.clearAchievementCache() // Clear cache first
                 await updateProgress()
             }
         }
@@ -368,8 +373,9 @@ struct QuoteCardView: View {
 }
 
 #Preview {
-    NavigationView {
+    NavigationStack {
         MilestonesView()
-            .environmentObject(ThemeManager())
+            .environmentObject(ThemeManager.shared)
+            .environmentObject(WritingViewModel())
     }
 } 

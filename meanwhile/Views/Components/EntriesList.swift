@@ -15,17 +15,21 @@ struct EntriesList: View {
             } else if filteredEntries.isEmpty {
                 EmptyListPlaceholder()
             } else {
-                ForEach(groupedEntries.keys.sorted().reversed(), id: \.self) { month in
+                ForEach(groupedEntries.keys.sorted(), id: \.self) { month in
                     Section {
                         ForEach(groupedEntries[month] ?? []) { entry in
-                            NavigationLink(
-                                destination: EntryDetailView(entry: entry, viewModel: viewModel)
-                                    .onAppear { isViewingEntry = true }
-                                    .onDisappear { isViewingEntry = false }
-                            ) {
+                            // Use ZStack to layer invisible NavigationLink under EntryRowView
+                            ZStack {
+                                NavigationLink(destination: EntryDetailView(entry: entry, viewModel: viewModel)
+                                        .onAppear { isViewingEntry = true }
+                                        .onDisappear { isViewingEntry = false }
+                                ) {
+                                    EmptyView()
+                                }
+                                .opacity(0.0) // Make the link invisible
+
                                 EntryRowView(entry: entry)
                             }
-                            .buttonStyle(PlainButtonStyle())
                             .listRowBackground(Color.clear)
                             .listRowSeparator(.hidden)
                             .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8))
