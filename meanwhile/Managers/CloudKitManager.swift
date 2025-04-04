@@ -416,4 +416,20 @@ class CloudKitManager: ObservableObject {
     func fetchRecordsFromPrivateDB(matching query: CKQuery) async throws -> (matchResults: [(CKRecord.ID, Result<CKRecord, Error>)], queryCursor: CKQueryOperation.Cursor?) {
         return try await database.records(matching: query)
     }
+    
+    // Function to get the current user's CloudKit record name
+    func getUserRecordName() async -> String? {
+        do {
+            let userRecordID = try await container.userRecordID()
+            return userRecordID.recordName
+        } catch {
+            print("❌ Failed to fetch user record ID: \(error.localizedDescription)")
+            return nil
+        }
+    }
+    
+    // MARK: - Zone Management
+    private func createPrivateZoneIfNeeded() async throws {
+        // Implementation of createPrivateZoneIfNeeded method
+    }
 } 

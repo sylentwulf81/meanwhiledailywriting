@@ -80,7 +80,7 @@ struct AppVersionHistory {
     static let versions: [VersionInfo] = [
         // Version 1.0.3
         VersionInfo(
-            version: "1.0.3",
+            version: "1.0.6",
             buildNumber: "13", // Update as needed
             name: "Mulholland",
             releaseDate: createDate(year: 2025, month: 4, day: 4), // Update as needed

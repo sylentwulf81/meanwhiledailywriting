@@ -20,7 +20,7 @@ struct ThemeSelectionView: View {
                     Button {
                         Task {
                             do {
-                                try await themeManager.applyPreviewedTheme()
+                                try themeManager.applyPreviewedTheme()
                                 // No dismissal needed here anymore
                             } catch {
                                 print("Error applying theme: \(error)")

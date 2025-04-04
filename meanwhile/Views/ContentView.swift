@@ -131,7 +131,7 @@ struct ContentView: View {
         guard let viewController = viewController else { return }
         
         // If it's a tab bar controller, enable theme updates
-        if let tabBarController = viewController as? UITabBarController {
+        if viewController is UITabBarController {
             // Remove the call to the non-existent method
             // tabBarController.enableThemeUpdates()
         }

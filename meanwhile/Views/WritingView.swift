@@ -223,7 +223,7 @@ struct WritingView: View {
     }
     
     private var saveConfirmationMessage: Text {
-        if let entry = editingEntry {
+        if editingEntry != nil {
             return Text("Are you sure you want to update this entry?")
         } else {
             return Text("Are you sure you want to save this entry? Once saved, it cannot be edited further in Daily Habit mode.")

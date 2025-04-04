@@ -182,6 +182,18 @@ class AchievementsManager: ObservableObject {
     func checkAllMilestones() async {
         print("🏆 Checking all milestones...")
         
+        // --- Check for Early Supporter Badge --- 
+        if !unlockedAchievements.contains("beta_tester") { // Only check if not already unlocked
+            if let currentUserRecordName = await cloudKitManager.getUserRecordName() {
+                // Check against Supabase instead of hardcoded list
+                if await SupabaseManager.shared.isEarlySupporter(cloudKitRecordName: currentUserRecordName) {
+                    print("🌟 Found Early Supporter: \(currentUserRecordName)")
+                    await unlockAchievement("beta_tester")
+                }
+            }
+        }
+        // -------------------------------------
+        
         // Get habits data once to avoid multiple async calls
         let habits = await HabitsManager.shared
         let currentStreak = await habits.currentStreak

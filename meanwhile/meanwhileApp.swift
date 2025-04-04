@@ -8,7 +8,6 @@
 import SwiftUI
 import UserNotifications
 import CloudKit
-import StoreKit
 
 /*
  Apple "strongly recommends" (read: requires) Apps to explicitly prompt the user for notification

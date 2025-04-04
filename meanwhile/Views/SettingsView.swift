@@ -19,7 +19,7 @@ struct SettingsView: View {
                         Text(mode.displayName).tag(mode)
                     }
                 }
-                .onChange(of: writingMode) { newMode in
+                .onChange(of: writingMode) { oldMode, newMode in
                     showToast(message: "Writing mode changed to \(newMode.displayName)")
                     
                     if newMode == .storyteller && !hasSeenModeExplanation {
