@@ -53,7 +53,7 @@ struct meanwhileApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
-                .id(uiRefreshID) // This forces a full UI refresh when ID changes
+                // .id(uiRefreshID) // Remove ID modifier
                 .environmentObject(themeManager)
                 .environmentObject(viewModel)
                 .preferredColorScheme(themeManager.colorScheme)
@@ -67,10 +67,11 @@ struct meanwhileApp: App {
                         setupNotifications()
                     }
                 }
-                .onReceive(NotificationCenter.default.publisher(for: Notification.Name("AppNeedsFullRefresh"))) { _ in
+                /* Remove .onReceive listener
+                .onReceive(NotificationCenter.default.publisher(for: Notification.Name("AppNeedsFullRefresh")).receive(on: RunLoop.main)) { _ in // Ensure execution on main thread
                     // Force full UI refresh by changing the ID
                     uiRefreshID = UUID()
-                }
+                }*/
         }
     }
     

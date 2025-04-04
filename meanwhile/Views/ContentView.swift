@@ -31,6 +31,7 @@ struct ContentView: View {
         }
         .onAppear {
             updateAppearanceWithTheme()
+            setupTabBarThemeObservers()
             
             // Only start a sync if it's been more than 5 seconds since last theme change
             // This prevents unnecessary syncs when just changing themes
@@ -50,7 +51,7 @@ struct ContentView: View {
                 isLoading = false
             }
         }
-        .onChange(of: themeManager.currentTheme.id) { _, _ in
+        .onChange(of: themeManager.effectiveTheme.id) { _, _ in
             updateAppearanceWithTheme()
             lastThemeUpdate = Date() // Track when theme was last changed
         }
@@ -83,6 +84,50 @@ struct ContentView: View {
             remainingTimeMessage: remainingTimeMessage
         )
     }
+    
+    // MARK: - Theme Methods
+    private func updateAppearanceWithTheme() {
+        UINavigationBar.appearance().largeTitleTextAttributes = [
+            .foregroundColor: UIColor(themeManager.effectiveTheme.title)
+        ]
+        UINavigationBar.appearance().titleTextAttributes = [
+            .foregroundColor: UIColor(themeManager.effectiveTheme.title)
+        ]
+    }
+    
+    private func setupTabBarThemeObservers() {
+        // Find the top-level tab bar controller
+        for window in UIApplication.shared.windows {
+            findAndUpdateTabBarControllers(in: window.rootViewController)
+        }
+    }
+    
+    private func findAndUpdateTabBarControllers(in viewController: UIViewController?) {
+        guard let viewController = viewController else { return }
+        
+        // If it's a tab bar controller, enable theme updates
+        if let tabBarController = viewController as? UITabBarController {
+            // Remove the call to the non-existent method
+            // tabBarController.enableThemeUpdates()
+        }
+        
+        // Check for presented view controllers
+        if let presented = viewController.presentedViewController {
+            findAndUpdateTabBarControllers(in: presented)
+        }
+        
+        // Check for child view controllers
+        for child in viewController.children {
+            findAndUpdateTabBarControllers(in: child)
+        }
+        
+        // Check for navigation controller
+        if let navController = viewController as? UINavigationController {
+            for child in navController.viewControllers {
+                findAndUpdateTabBarControllers(in: child)
+            }
+        }
+    }
 }
 
 // MARK: - Layout Components
@@ -90,7 +135,7 @@ private extension ContentView {
     func iPhoneLayout() -> some View {
         ZStack(alignment: .bottom) {
             // 1. Full background
-            themeManager.currentTheme.background
+            themeManager.effectiveTheme.background
                 .ignoresSafeArea()
             
             // 2. Main content
@@ -125,7 +170,7 @@ private extension ContentView {
                         .padding(.bottom, 0)
                 }
             }
-            .background(themeManager.currentTheme.background.ignoresSafeArea())
+            .background(themeManager.effectiveTheme.background.ignoresSafeArea())
         }
     }
     
@@ -139,13 +184,13 @@ private extension ContentView {
         }) {
             ZStack {
                 Circle()
-                    .fill(themeManager.currentTheme.button)
+                    .fill(themeManager.effectiveTheme.button)
                     .frame(width: 75, height: 75)
                     .shadow(color: Color.black.opacity(0.2), radius: 4, x: 0, y: 2)
                 
                 Image(systemName: "pencil.line")
                     .font(.system(size: 30, weight: .semibold))
-                    .foregroundColor(themeManager.currentTheme.buttonelement)
+                    .foregroundColor(themeManager.effectiveTheme.buttonelement)
             }
         }
         .zIndex(1)
@@ -161,13 +206,13 @@ private extension ContentView {
         }) {
             ZStack {
                 Circle()
-                    .fill(themeManager.currentTheme.button)
+                    .fill(themeManager.effectiveTheme.button)
                     .frame(width: 60, height: 60)
                     .shadow(color: Color.black.opacity(0.25), radius: 4, x: 0, y: 2)
                 
                 Image(systemName: "pencil.line")
                     .font(.system(size: 25, weight: .semibold))
-                    .foregroundColor(themeManager.currentTheme.buttonelement)
+                    .foregroundColor(themeManager.effectiveTheme.buttonelement)
             }
         }
         .animation(.easeInOut(duration: 0.1), value: selectedTab)
@@ -186,13 +231,13 @@ private extension ContentView {
                         Text(getTitleForTab(index))
                             .font(.caption2)
                     }
-                    .foregroundColor(selectedTab == index ? themeManager.currentTheme.accent : themeManager.currentTheme.subtitle)
+                    .foregroundColor(selectedTab == index ? themeManager.effectiveTheme.accent : themeManager.effectiveTheme.subtitle)
                 }
             }
         }
         .padding(.vertical, 30)
         .frame(minWidth: 80, maxWidth: 100)
-        .background(themeManager.currentTheme.background.ignoresSafeArea())
+        .background(themeManager.effectiveTheme.background.ignoresSafeArea())
     }
 }
 
@@ -229,7 +274,7 @@ private extension ContentView {
                 EmptyView()
             }
         }
-        .background(themeManager.currentTheme.background)
+        .background(themeManager.effectiveTheme.background)
     }
 }
 
@@ -308,15 +353,6 @@ private extension ContentView {
         } else {
             return "You've already written your entry for today.\n\nI'll see you again in \(time.hours) hours."
         }
-    }
-    
-    func updateAppearanceWithTheme() {
-        UINavigationBar.appearance().largeTitleTextAttributes = [
-            .foregroundColor: UIColor(themeManager.currentTheme.title)
-        ]
-        UINavigationBar.appearance().titleTextAttributes = [
-            .foregroundColor: UIColor(themeManager.currentTheme.title)
-        ]
     }
     
     func performSync() async {

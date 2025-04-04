@@ -1,28 +1,29 @@
 import SwiftUI
 import Combine
-import UIKit
+// Remove UIKit import as we are removing direct UIKit manipulation
+// import UIKit
 
 public class ThemeManager: ObservableObject {
     // Shared instance for app-wide use
     public static let shared = ThemeManager()
     
-    // Dictionary of all available themes
+    // Dictionary of available themes
     private var themes: [String: ThemeProtocol] = [:]
     
     // Currently selected theme
     @Published public private(set) var currentTheme: ThemeProtocol
-    @AppStorage("selectedThemeId") private var selectedThemeId: String = "default"
+    @AppStorage("selectedThemeId") private var selectedThemeId: String = "system" // Default to system
     
-    /// Initialize with default themes
-    /// - Note: This public initializer is provided for SwiftUI previews only.
-    /// For production code, use `ThemeManager.shared` instead.
+    // Preview mode properties
+    @Published public private(set) var isPreviewMode: Bool = false
+    @Published public private(set) var previewTheme: ThemeProtocol?
+    
     public init() {
-        // Create default theme first to initialize currentTheme
+        // Register the simplified set of themes
         let systemTheme = SystemTheme()
-        self.currentTheme = systemTheme
-        
-        // Register all available themes
         let meanwhileTheme = MeanwhileTheme()
+        let lightTheme = LightTheme()
+        let darkTheme = DarkTheme()
         let burbankTheme = BurbankTheme()
         let champernowneTheme = ChampernowneTheme()
         let popStarTheme = PopStarTheme()
@@ -33,9 +34,10 @@ public class ThemeManager: ObservableObject {
         let mulhollandTheme = MulhollandTheme()
         let pacificTheme = PacificTheme()
         
-        // Add themes to dictionary for lookup
         themes[systemTheme.id] = systemTheme
         themes[meanwhileTheme.id] = meanwhileTheme
+        themes[lightTheme.id] = lightTheme
+        themes[darkTheme.id] = darkTheme
         themes[burbankTheme.id] = burbankTheme
         themes[champernowneTheme.id] = champernowneTheme
         themes[popStarTheme.id] = popStarTheme
@@ -46,84 +48,107 @@ public class ThemeManager: ObservableObject {
         themes[mulhollandTheme.id] = mulhollandTheme
         themes[pacificTheme.id] = pacificTheme
         
-        // Now that currentTheme is initialized, we can safely access selectedThemeId
-        if let theme = themes[selectedThemeId] {
-            self.currentTheme = theme
+        // **Fix:** Initialize currentTheme *before* accessing self.selectedThemeId
+        self.currentTheme = systemTheme // Start with a default
+        
+        // Now that all stored properties are initialized, read the stored preference
+        if let storedTheme = themes[selectedThemeId] {
+            // If a valid theme ID was stored, set it as the current theme
+            self.currentTheme = storedTheme
+        } else {
+            // If the stored ID is invalid (e.g., theme removed), default to system 
+            // and update the stored ID to reflect the actual default.
+            self.currentTheme = systemTheme
+            self.selectedThemeId = systemTheme.id
         }
         
-        // Apply initial theme
-        applyTheme(currentTheme)
+        // No initial complex applyTheme call needed
     }
     
     // Get all available themes
     public var availableThemes: [ThemeProtocol] {
-        // Return all themes sorted by display name
         return Array(themes.values).sorted { $0.displayName < $1.displayName }
     }
     
-    // Set theme by ID
-    public func setTheme(id: String) async throws {
-        if let theme = themes[id] {
-            // Ensure UI updates happen on the main thread
-            await MainActor.run {
-                self.currentTheme = theme
-                self.selectedThemeId = theme.id
-                // explicitly tell the system the element has changed
-                self.objectWillChange.send()
-                UserDefaults.standard.set(theme.id, forKey: "selectedThemeId")
-                updateAlertColors(with: theme)
-            }
-            
-            // Apply the theme
-            applyTheme(theme)
+    // Get the effective theme (preview or current)
+    public var effectiveTheme: ThemeProtocol {
+        if isPreviewMode, let preview = previewTheme {
+            return preview
         }
-    }
-
-    // Set theme by direct reference
-    public func setTheme(_ theme: ThemeProtocol) async throws {
-        // Ensure UI updates happen on the main thread
-        await MainActor.run {
-            withAnimation(.easeInOut(duration: 0.3)) {
-                self.currentTheme = theme
-                self.selectedThemeId = theme.id
-            }
-        }
-        
-        // Apply the theme
-        applyTheme(theme)
+        return currentTheme
     }
     
-    // Update alert colors with the current theme
-    private func updateAlertColors(with theme: ThemeProtocol) {
-        // Set alert button colors to match theme accent color
-        UIApplication.setAlertButtonsColor(to: UIColor(theme.accent))
+    // Start previewing a theme by ID
+    public func previewTheme(id: String) {
+        guard let theme = themes[id] else { return }
+        previewTheme(theme) // Call the other preview function
+    }
+    
+    // Start previewing a theme by reference (Simplified)
+    public func previewTheme(_ theme: ThemeProtocol) {
+        // Don't do anything if this is already the previewed theme or the current theme
+        if (isPreviewMode && previewTheme?.id == theme.id) || (!isPreviewMode && currentTheme.id == theme.id) {
+            return
+        }
+        
+        // Update preview state
+        self.isPreviewMode = true
+        self.previewTheme = theme
+        
+        // No explicit objectWillChange, UIKit updates, or notifications
+    }
+    
+    // Cancel preview mode (Simplified)
+    public func cancelPreview() {
+        // Just reset the preview state
+        self.isPreviewMode = false
+        self.previewTheme = nil
+        
+        // No need to reapply current theme or force updates
+    }
+    
+    // Apply the previewed theme permanently (Simplified)
+    public func applyPreviewedTheme() {
+        guard isPreviewMode, let themeToApply = previewTheme else { return }
+        
+        // Apply the theme
+        applyTheme(themeToApply)
+        
+        // Exit preview mode
+        self.isPreviewMode = false
+        self.previewTheme = nil
+        
+        // No async/await needed, no complex setters, no notifications
+    }
+    
+    // Set theme directly (Simplified internal method)
+    private func applyTheme(_ theme: ThemeProtocol) {
+        // Update the current theme
+        self.currentTheme = theme
+        
+        // Persist the selection
+        self.selectedThemeId = theme.id
+        
+        // No animations or complex setters needed here;
+        // rely on @Published to update SwiftUI views.
     }
 
     // Helper property for views that need to set ColorScheme
     public var colorScheme: ColorScheme? {
-        return currentTheme.preferredColorScheme
+        // Return the scheme of the *effective* theme (could be preview or current)
+        return effectiveTheme.preferredColorScheme
     }
     
-    private func applyTheme(_ theme: ThemeProtocol) {
-        // Apply theme to UI elements
-        if #available(iOS 15.0, *) {
-            let navigationBarAppearance = UINavigationBarAppearance()
-            navigationBarAppearance.configureWithOpaqueBackground()
-            navigationBarAppearance.backgroundColor = UIColor(theme.background)
-            navigationBarAppearance.titleTextAttributes = [.foregroundColor: UIColor(theme.title)]
-            navigationBarAppearance.largeTitleTextAttributes = [.foregroundColor: UIColor(theme.title)]
-            
-            UINavigationBar.appearance().standardAppearance = navigationBarAppearance
-            UINavigationBar.appearance().compactAppearance = navigationBarAppearance
-            UINavigationBar.appearance().scrollEdgeAppearance = navigationBarAppearance
-        }
-        
-        // Post notification for theme change
-        NotificationCenter.default.post(name: Notification.Name("ThemeChanged"), object: nil)
-    }
+    // Remove all complex UIKit appearance methods
+    // private func updateAlertColors(with theme: ThemeProtocol) { ... }
+    // private func applyThemeTemporarily(_ theme: ThemeProtocol) { ... }
+    // private func applyTheme(_ theme: ThemeProtocol) { ... } // Replaced with simpler version
+    // private func forceAppearanceUpdate() { ... }
+    // private func updateTabBarDirectly(_ viewController: UIViewController?) { ... }
+    // private func updateAppearanceForView(_ viewController: UIViewController?) { ... }
 }
 
-// Re-enable ThemeError enum
-enum ThemeError: Error {
-    case premiumRequired
-} 
+// Remove ThemeError enum if not used elsewhere, or keep if needed
+// enum ThemeError: Error {
+//    case premiumRequired
+// } 

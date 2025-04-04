@@ -1,49 +1,72 @@
 import SwiftUI
 
 struct ThemeSelectionView: View {
-    @Environment(\.dismiss) private var dismiss
     @EnvironmentObject var themeManager: ThemeManager
     @State private var selectedThemeId: String = ""
     
-    // Use fixed colors just for the UI elements (not the background)
-    private let fixedTextColor = Color(hex: "#F7FAFC")       // Light text
-    private let fixedTitleColor = Color(hex: "#FFFFFF")      // White for titles
-    private let fixedAccentColor = Color(hex: "#90CDF4")     // Light blue accent
-    
     var body: some View {
         ZStack {
-            themeManager.currentTheme.background
+            // Use theme manager's effective theme
+            themeManager.effectiveTheme.background
                 .ignoresSafeArea()
-                .animation(.easeInOut(duration: 0.3), value: themeManager.currentTheme.id)
             
-            ScrollView {
-                scrollViewContent
+            VStack {
+                ScrollView {
+                    scrollViewContent
+                }
+                
+                // Add Apply button if in preview mode
+                if themeManager.isPreviewMode {
+                    Button {
+                        Task {
+                            do {
+                                try await themeManager.applyPreviewedTheme()
+                                // No dismissal needed here anymore
+                            } catch {
+                                print("Error applying theme: \(error)")
+                            }
+                        }
+                    } label: {
+                        Text("Apply Theme")
+                            .frame(maxWidth: .infinity)
+                            .padding()
+                            .background(themeManager.effectiveTheme.accent)
+                            .foregroundColor(themeManager.effectiveTheme.buttonelement)
+                            .cornerRadius(10)
+                    }
+                    .padding()
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    .animation(.easeInOut, value: themeManager.isPreviewMode)
+                }
             }
+            // Add animation for theme changes to the container VStack
+            .animation(.easeInOut, value: themeManager.effectiveTheme.id)
         }
         .navigationTitle("Themes")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
+            // Store initial theme selection
             selectedThemeId = themeManager.currentTheme.id
-        }
-        .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                Button("Done") {
-                    dismiss()
-                }
-                .foregroundColor(fixedAccentColor)
+            // Ensure preview is off when first appearing
+            if themeManager.isPreviewMode {
+                themeManager.cancelPreview()
             }
         }
-        .preferredColorScheme(themeManager.currentTheme.preferredColorScheme)
+        // Add onDisappear to cancel preview if user navigates back
+        .onDisappear {
+            if themeManager.isPreviewMode {
+                themeManager.cancelPreview()
+            }
+        }
     }
     
     private var scrollViewContent: some View {
         VStack(alignment: .leading, spacing: 20) {
             Text("Select a theme for your writing experience")
                 .font(.subheadline)
-                .foregroundColor(themeManager.currentTheme.text)
+                .foregroundColor(themeManager.effectiveTheme.text)
                 .opacity(0.9)
                 .padding(.horizontal)
-                .animation(.easeInOut(duration: 0.3), value: themeManager.currentTheme.id)
             
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
                 ForEach(themeManager.availableThemes, id: \.id) { theme in
@@ -63,18 +86,11 @@ struct ThemeSelectionView: View {
     }
     
     private func handleThemeSelection(_ theme: ThemeProtocol) {
-        Task {
-            do {
-                try await themeManager.setTheme(theme)
-                await MainActor.run {
-                    withAnimation(.easeInOut(duration: 0.3)) {
-                        selectedThemeId = theme.id
-                    }
-                }
-            } catch {
-                print("Error setting theme: \(error)")
-            }
-        }
+        // Use the ThemeManager's preview functionality
+        themeManager.previewTheme(theme)
+        
+        // Update selected theme ID for UI (Remove animation)
+        selectedThemeId = theme.id
     }
 }
 

@@ -34,36 +34,37 @@ struct SettingsView: View {
                             maxWordCount = isDisabled ? 0 : 100
                         }
                     ))
-                    .tint(themeManager.currentTheme.accent)
+                    .tint(themeManager.effectiveTheme.accent)
                     
                     if maxWordCount > 0 {
                         Stepper(value: $maxWordCount, in: 50...10000, step: 50) {
                             Text("\(maxWordCount) word minimum")
-                                .foregroundColor(themeManager.currentTheme.text)
+                                .foregroundColor(themeManager.effectiveTheme.text)
                         }
                     }
                 }
             } header: {
                 Text("Writing")
-                    .foregroundColor(themeManager.currentTheme.title)
+                    .foregroundColor(themeManager.effectiveTheme.title)
             }
             
             // Appearance section
             Section {
                 NavigationLink {
                     ThemeSelectionView()
+                        .environmentObject(themeManager)
                 } label: {
                     HStack {
                         Text("Appearance")
-                            .foregroundColor(themeManager.currentTheme.text)
+                            .foregroundColor(themeManager.effectiveTheme.text)
                         Spacer()
                         Text(themeManager.currentTheme.displayName)
-                            .foregroundColor(themeManager.currentTheme.subtitle)
+                            .foregroundColor(themeManager.effectiveTheme.subtitle)
                     }
                 }
             } header: {
                 Text("Display")
-                    .foregroundColor(themeManager.currentTheme.title)
+                    .foregroundColor(themeManager.effectiveTheme.title)
             }
             
             // Information section
@@ -73,7 +74,7 @@ struct SettingsView: View {
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
         .scrollContentBackground(.hidden)
-        .background(themeManager.currentTheme.background)
+        .background(themeManager.effectiveTheme.background)
         .safeAreaInset(edge: .bottom) {
             Color.clear.frame(height: 40)
         }
@@ -81,10 +82,10 @@ struct SettingsView: View {
             if showModeChangeToast {
                 Text(toastMessage)
                     .font(.caption)
-                    .foregroundColor(themeManager.currentTheme.text)
+                    .foregroundColor(themeManager.effectiveTheme.text)
                     .padding(.vertical, 8)
                     .padding(.horizontal, 16)
-                    .background(themeManager.currentTheme.elementBackground.opacity(0.9))
+                    .background(themeManager.effectiveTheme.elementBackground.opacity(0.9))
                     .clipShape(Capsule())
                     .shadow(radius: 2)
                     .padding(.top, 10)

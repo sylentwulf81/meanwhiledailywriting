@@ -12,6 +12,8 @@ struct TabItem: Identifiable {
 struct TabBar: View {
     @Binding var selectedTab: Int
     @EnvironmentObject var themeManager: ThemeManager
+    // Add state property to force view updates
+    @State private var themeRefreshID = UUID()
     
     private let tabs = [
         TabItem(title: "Journal", icon: "book.closed", tag: 0),
@@ -25,7 +27,7 @@ struct TabBar: View {
         VStack(spacing: 0) {
             // Top separator line
             Divider()
-                .overlay(themeManager.currentTheme.subtitle.opacity(0.2))
+                .overlay(themeManager.effectiveTheme.subtitle.opacity(0.2))
             
             // Main tab bar content
             HStack(spacing: 0) {
@@ -35,7 +37,20 @@ struct TabBar: View {
             }
             .frame(height: 49)
         }
-        .background(themeManager.currentTheme.background)
+        .background(themeManager.effectiveTheme.background)
+        .id(themeRefreshID) // Use ID to force redraw when theme changes
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("ThemePreviewChanged"))) { _ in
+            // Instead of sending objectWillChange, update the ID to force a refresh
+            themeRefreshID = UUID()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("ThemeApplied"))) { _ in
+            // Instead of sending objectWillChange, update the ID to force a refresh
+            themeRefreshID = UUID()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("ThemeChanged"))) { _ in
+            // Instead of sending objectWillChange, update the ID to force a refresh
+            themeRefreshID = UUID()
+        }
     }
     
     private func tabButton(_ tab: TabItem) -> some View {
@@ -51,7 +66,7 @@ struct TabBar: View {
                 Text(tab.title)
                     .font(.system(size: 10, weight: selectedTab == tab.tag ? .medium : .regular))
             }
-            .foregroundColor(selectedTab == tab.tag ? themeManager.currentTheme.accent : themeManager.currentTheme.subtitle)
+            .foregroundColor(selectedTab == tab.tag ? themeManager.effectiveTheme.accent : themeManager.effectiveTheme.subtitle)
             .frame(maxWidth: .infinity, minHeight: 49)
             .contentShape(Rectangle())
         }
