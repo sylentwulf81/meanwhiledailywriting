@@ -4,12 +4,16 @@ struct ContentView: View {
     @EnvironmentObject var themeManager: ThemeManager
     @EnvironmentObject var viewModel: WritingViewModel
     
+    // Navigation Manager for popping tabs to root
+    @StateObject private var navigationManager = NavigationManager()
+    
     // MARK: - State Properties
     @State private var showingWritingView = false
     @State private var showingAlreadyWrittenAlert = false
     @State private var selectedTab = 0
     @State private var isViewingEntry = false
     @State private var searchText = ""
+    @State private var previousTab: Int? // Track previous tab for pop-to-root
     @State private var selectedFilter: EntryFilter = .all
     @State private var isSyncing = false
     @State private var showingCloudError = false
@@ -25,8 +29,10 @@ struct ContentView: View {
         Group {
             if isIPad {
                 iPadLayout()
+                    .environmentObject(navigationManager)
             } else {
                 iPhoneLayout()
+                    .environmentObject(navigationManager)
             }
         }
         .onAppear {
@@ -82,6 +88,25 @@ struct ContentView: View {
             showingCloudError: $showingCloudError,
             cloudErrorMessage: cloudErrorMessage,
             remainingTimeMessage: remainingTimeMessage
+        )
+        // Add onChange to handle tapping the active tab
+        .onChange(of: selectedTab) { oldValue, newValue in
+            if oldValue == newValue {
+                // Tapped the same tab again, pop to root
+                navigationManager.popToRoot(for: newValue)
+            }
+            // Update previous tab tracker
+            previousTab = oldValue
+        }
+    }
+    
+    // Helper function to create a Binding<NavigationPath> for a given tab index
+    private func pathBinding(for index: Int) -> Binding<NavigationPath> {
+        Binding(
+            // Safely get the path, return empty if somehow nil (shouldn't happen with current init)
+            get: { navigationManager.paths[index] ?? NavigationPath() },
+            // Set the path back into the dictionary
+            set: { navigationManager.paths[index] = $0 }
         )
     }
     
@@ -247,29 +272,30 @@ private extension ContentView {
         Group {
             switch selectedTab {
             case 0:
-                EntriesTab(
-                    searchText: $searchText,
-                    selectedFilter: $selectedFilter,
-                    isLoading: $isLoading,
-                    isViewingEntry: $isViewingEntry
-                )
-                .environmentObject(viewModel)
+                NavigationStack(path: pathBinding(for: 0)) {
+                    EntriesTab(
+                        searchText: $searchText,
+                        selectedFilter: $selectedFilter,
+                        isLoading: $isLoading,
+                        isViewingEntry: $isViewingEntry
+                    )
+                }
             case 1:
-                NavigationStack {
+                NavigationStack(path: pathBinding(for: 1)) {
                     FavoritesView()
                 }
             case 2:
-                NavigationStack {
+                NavigationStack(path: pathBinding(for: 2)) {
                     UserProgressView()
                 }
             case 3:
-                GuidesView()
+                NavigationStack(path: pathBinding(for: 3)) {
+                    GuidesView()
+                }
             case 4:
-                NavigationStack {
+                NavigationStack(path: pathBinding(for: 4)) {
                     SettingsView()
                 }
-                .environmentObject(viewModel)
-                .environmentObject(themeManager)
             default:
                 EmptyView()
             }
