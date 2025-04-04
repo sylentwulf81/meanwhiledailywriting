@@ -15,6 +15,8 @@ struct PromptTesterView: View {
     @State private var lastGenerationTime: Date?
     @State private var remainingCooldown: TimeInterval = 0
     @State private var showLimitAlert = false
+    @State private var canUseAI: Bool = true
+    @State private var aiUsageString: String = "0/5"
     private let generationCooldown: TimeInterval = 300 // 5 minutes cooldown
     @EnvironmentObject var themeManager: ThemeManager
     @ObservedObject private var limitManager = DeepSeekLimitManager.shared
@@ -36,13 +38,13 @@ struct PromptTesterView: View {
                 if selectedGenre == .dreamy {
                     HStack {
                         Image(systemName: "bolt.fill")
-                            .foregroundColor(limitManager.canGenerateAIPrompt() ? .blue : .red)
-                        Text("AI Prompts: \(limitManager.getUsageString())")
+                            .foregroundColor(canUseAI ? .blue : .red)
+                        Text("AI Prompts: \(aiUsageString)")
                             .foregroundColor(.secondary)
                         Spacer()
-                        Text(limitManager.canGenerateAIPrompt() ? "Available" : "Limit Reached")
+                        Text(canUseAI ? "Available" : "Limit Reached")
                             .font(.caption)
-                            .foregroundColor(limitManager.canGenerateAIPrompt() ? .green : .red)
+                            .foregroundColor(canUseAI ? .green : .red)
                     }
                     .padding(.vertical, 4)
                 }
@@ -141,11 +143,44 @@ struct PromptTesterView: View {
         }
         .onAppear {
             startCooldownTimer()
+            updateAIState()
+        }
+        .onChange(of: selectedGenre) { _, _ in
+            updateAIState()
         }
         .alert("AI Prompt Limit Reached", isPresented: $showLimitAlert) {
             Button("OK", role: .cancel) { }
         } message: {
             Text("You've reached the daily limit of 5 AI-generated prompts. The system will now use locally generated prompts to prevent API overuse. Your limit will reset tomorrow.")
+        }
+    }
+    
+    private func updateAIState() {
+        Task {
+            // Get values from the limitManager
+            var canGenerate: Bool = false
+            var usageString: String = "0/0"
+            
+            // Execute this on the main actor to avoid concurrency issues
+            await MainActor.run {
+                canGenerate = limitManager.canGenerateAIPrompt()
+                usageString = limitManager.getUsageString()
+            }
+            
+            // Update UI state on main actor
+            await MainActor.run {
+                self.canUseAI = canGenerate
+                self.aiUsageString = usageString
+                
+                // Force view update - sometimes SwiftUI needs a nudge
+                if selectedGenre == .dreamy {
+                    // This creates a small state change to ensure view refresh
+                    let temp = self.prompt
+                    self.prompt = ""
+                    // Display back immediately to avoid flicker
+                    self.prompt = temp
+                }
+            }
         }
     }
     
@@ -180,8 +215,62 @@ struct PromptTesterView: View {
         }
         
         do {
-            // Try to get a shared prompt first
-            if let sharedPrompt = try? await cloudKitManager.fetchSharedPrompts(for: selectedGenre, limit: 1).first {
+            // Special handling for Dreamy genre - prioritize AI generation for testing
+            if selectedGenre == .dreamy {
+                // Check AI availability outside of view update cycle
+                let localCanUseAI = limitManager.canGenerateAIPrompt()
+                
+                // Cache the result for UI display
+                await MainActor.run {
+                    canUseAI = localCanUseAI
+                }
+                
+                if localCanUseAI {
+                    // Try to generate a new AI prompt directly
+                    let generatedPrompt = await localGenerator.generatePrompt(for: selectedGenre)
+                    
+                    await MainActor.run {
+                        if !generatedPrompt.text.isEmpty {
+                            prompt = generatedPrompt.text
+                            promptSource = generatedPrompt.source
+                            promptHistory.insert((text: generatedPrompt.text, source: generatedPrompt.source), at: 0)
+                            if promptHistory.count > 10 {
+                                promptHistory.removeLast()
+                            }
+                            lastGenerationTime = Date()
+                        }
+                        isGenerating = false
+                    }
+                    
+                    // Update AI state after generation
+                    updateAIState()
+                    
+                    // Share AI-generated prompt to help build the database
+                    if generatedPrompt.source == .ai {
+                        do {
+                            try await cloudKitManager.saveSharedPrompt(generatedPrompt.text, genre: selectedGenre)
+                        } catch {
+                            print("Failed to share AI prompt: \(error.localizedDescription)")
+                        }
+                    }
+                    
+                    return
+                } else {
+                    // If AI limit reached, use local fallback
+                    await generateLocalFallbackPrompt()
+                    return
+                }
+            }
+            
+            // For non-Dreamy genres, try to get a shared prompt first 
+            let sharedPrompt: String?
+            do {
+                sharedPrompt = try await cloudKitManager.fetchSharedPrompts(for: selectedGenre, limit: 1).first
+            } catch {
+                sharedPrompt = nil
+            }
+            
+            if let sharedPrompt = sharedPrompt {
                 await MainActor.run {
                     prompt = sharedPrompt
                     promptSource = .local
@@ -193,7 +282,13 @@ struct PromptTesterView: View {
                 }
                 
                 // Increment usage count
-                try? await cloudKitManager.incrementPromptUsage(sharedPrompt)
+                do {
+                    try await cloudKitManager.incrementPromptUsage(sharedPrompt)
+                } catch {
+                    // Log error but continue - this is a non-critical operation
+                    print("Failed to increment prompt usage: \(error.localizedDescription)")
+                    // Don't show error to user as getting the prompt still succeeded
+                }
                 return
             }
             
@@ -209,18 +304,22 @@ struct PromptTesterView: View {
                         promptHistory.removeLast()
                     }
                     lastGenerationTime = Date()
-                    
-                    // Show limit alert if we tried to get an AI prompt but got local instead due to limits
-                    if selectedGenre == .dreamy && !limitManager.canGenerateAIPrompt() && promptSource == .local {
-                        showLimitAlert = true
-                    }
                 }
                 isGenerating = false
             }
             
+            // Update AI state after generation
+            updateAIState()
+            
             // Only share AI-generated prompts
             if generatedPrompt.source == .ai {
-                try? await cloudKitManager.saveSharedPrompt(generatedPrompt.text, genre: selectedGenre)
+                do {
+                    try await cloudKitManager.saveSharedPrompt(generatedPrompt.text, genre: selectedGenre)
+                } catch {
+                    print("Failed to share AI prompt: \(error.localizedDescription)")
+                    // This is non-critical - the prompt was still generated
+                    // Optionally show a non-intrusive message that sharing failed
+                }
             }
             
         } catch {
@@ -238,6 +337,9 @@ struct PromptTesterView: View {
                     isGenerating = false
                 }
             }
+            
+            // Update AI state after error
+            updateAIState()
         }
     }
     
@@ -252,9 +354,19 @@ struct PromptTesterView: View {
                     promptHistory.removeLast()
                 }
                 lastGenerationTime = Date()
-                showLimitAlert = true
+                
+                // Always show the limit alert when using local fallback for Dreamy
+                if selectedGenre == .dreamy {
+                    showLimitAlert = true
+                }
+                
                 isGenerating = false
+                // Ensure UI state reflects AI limit reached
+                canUseAI = false
             }
+            
+            // Update AI state to ensure it's current
+            updateAIState()
             
             // Don't share local fallback prompts
         } else {
@@ -286,15 +398,22 @@ struct PromptTesterView: View {
     }
     
     private func useSharedPrompt(_ sharedPrompt: String) async {
-        prompt = sharedPrompt
-        promptSource = .local
-        promptHistory.insert((text: sharedPrompt, source: .local), at: 0)
-        if promptHistory.count > 10 {
-            promptHistory.removeLast()
+        await MainActor.run {
+            prompt = sharedPrompt
+            promptSource = .local
+            promptHistory.insert((text: sharedPrompt, source: .local), at: 0)
+            if promptHistory.count > 10 {
+                promptHistory.removeLast()
+            }
         }
         
         // Increment usage count
-        try? await cloudKitManager.incrementPromptUsage(sharedPrompt)
+        do {
+            try await cloudKitManager.incrementPromptUsage(sharedPrompt)
+        } catch {
+            // Log error but continue - this is non-critical
+            print("Failed to increment prompt usage: \(error.localizedDescription)")
+        }
     }
 }
 
@@ -529,7 +648,12 @@ struct DevelopmentSettingsView: View {
         // Add the onDisappear modifier
         .onDisappear {
             // Hide the developer settings when navigating away
-            developerSettingsEnabled = false
+            // Use Task to defer state changes outside of view update cycle
+            Task {
+                await MainActor.run {
+                    developerSettingsEnabled = false
+                }
+            }
         }
         .alert("Reset Daily Prompts?", isPresented: $showingResetConfirmation) {
             Button("Cancel", role: .cancel) { }

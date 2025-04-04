@@ -7,6 +7,7 @@ struct EntriesList: View {
     let selectedFilter: EntryFilter
     let isLoading: Bool
     @Binding var isViewingEntry: Bool
+    @State private var isRefreshing = false
     
     var body: some View {
         List {
@@ -50,6 +51,9 @@ struct EntriesList: View {
         .scrollContentBackground(.hidden)
         .scrollIndicators(.hidden)
         .listStyle(.plain)
+        .refreshable {
+            await refreshEntries()
+        }
         .onAppear {
             // Set consistent header appearance
             UITableView.appearance().sectionHeaderTopPadding = 0
@@ -59,6 +63,27 @@ struct EntriesList: View {
                 UITableViewHeaderFooterView.appearance().tintColor = UIColor(themeManager.currentTheme.background)
             }
         }
+    }
+    
+    private func refreshEntries() async {
+        isRefreshing = true
+        
+        do {
+            // First try to sync with cloud if enabled
+            if viewModel.useCloudSync {
+                try await viewModel.syncWithCloud()
+            }
+            
+            // Then refresh entries from local storage
+            try await viewModel.refreshEntries()
+            
+            // Small delay to make the refresh animation visible
+            try await Task.sleep(nanoseconds: 500_000_000) // 0.5 second
+        } catch {
+            print("Error refreshing entries: \(error.localizedDescription)")
+        }
+        
+        isRefreshing = false
     }
     
     private var filteredEntries: [WritingEntry] {

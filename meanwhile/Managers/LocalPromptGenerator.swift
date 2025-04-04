@@ -64,7 +64,7 @@ actor LocalPromptGenerator {
         "He wakes up to find that his shadow has disappeared. At first, he thinks it's a trick of the light, but then he notices something strange: whenever he's near other people, their shadows start to flicker and distort, as if they're trying to escape.",
         
         // New prompts
-        "He suspects that whenenver he's not looking, all of the clocks skip backwards a few seconds, sometimes up to a minute at a time.",
+        "He suspects that whenever he's not looking, all of the clocks skip backwards a few seconds, sometimes up to a minute at a time.",
         "You find an old Polaroid camera at a yard sale. The photos it takes show the same scenes you're photographing, but everyone in them is wearing masks from their childhood memories.",
         "The elevator in your apartment building has started stopping at a floor that doesn't seem to exist. The doors open and it's a perfect replica of the same hallway on your floor, but everything feels fake and somehow 'wrong'.",
         "Your neighbor's cat speaks to you, but only in quotes from 1940s noir films. It seems increasingly concerned about something it sees in the mirror above your fireplace, something that hides behind the doorframe and only peeks out when you're not looking.",
@@ -85,7 +85,7 @@ actor LocalPromptGenerator {
     // Templates
     public let templates: [String: [String]] = [
         "personal": [
-            "Write about a time when you felt [emotion] very strongly",
+            "Describe a time you felt completely out of your comfort zone. What did you learn from it?",
             "Write about a time when [emotion] led you to [action]",
             "Describe [place] and why it fills you with [emotion]",
             "Share a memory of [object] that changed your perspective",
@@ -95,7 +95,9 @@ actor LocalPromptGenerator {
             "Describe the moment you realized [revelation] about yourself",
             "Write about a choice between [option] and [option] that defined your path",
             "Share how [place] became significant in your journey",
-            "Reflect on how [person] challenged your perspective about [concept]"
+            "Reflect on how [person] challenged your perspective about [concept]",
+            "Describe a time you collaborated with someone effectively on a task or project.",
+            
         ],
         "mystery": [
             "A [character] discovers [object] in [place], revealing a hidden truth about their past",
@@ -252,8 +254,32 @@ actor LocalPromptGenerator {
                 return cachedPrompt
             }
             
+            // Check network connectivity first
+            let isOnline = await MainActor.run { NetworkMonitor.shared.isConnected }
+            
+            if !isOnline {
+                logger.info("Device is offline, using local Dreamy prompts")
+                // If offline, use local prompts directly
+                if unusedDreamyPrompts.isEmpty {
+                    logger.info("Resetting unused Dreamy prompts")
+                    _resetUnusedDreamyPrompts()
+                }
+                
+                guard !unusedDreamyPrompts.isEmpty else {
+                    logger.error("No unused Dreamy prompts available")
+                    return GeneratedPrompt(text: "Error: No local Dreamy prompts available.", source: .local)
+                }
+                
+                let localPrompt = unusedDreamyPrompts.removeLast()
+                logger.info("Using local Dreamy prompt while offline")
+                return GeneratedPrompt(text: localPrompt, source: .local)
+            }
+            
+            // First check if we can generate an AI prompt - use isolated check to avoid UI updates during view rendering
+            let canGenerate = await limitManager.canGenerateAIPrompt()
+            
             // Try to generate a new AI prompt if allowed
-            if await limitManager.canGenerateAIPrompt() {
+            if canGenerate {
                 do {
                     let aiGeneratedPrompt = try await deepSeekClient.generateDreamyPrompt()
                     cachedAIPrompt = aiGeneratedPrompt

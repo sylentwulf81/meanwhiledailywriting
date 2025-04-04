@@ -5,6 +5,7 @@ struct WritingView: View {
     @EnvironmentObject var viewModel: WritingViewModel
     @EnvironmentObject var themeManager: ThemeManager
     @Environment(\.dismiss) var dismiss
+    @EnvironmentObject var networkMonitor: NetworkMonitor
 
     @State private var content: String = ""
     @State private var prompt: String = ""
@@ -495,6 +496,7 @@ struct OptimizedTextEditor: UIViewRepresentable {
 struct GenreSelectorView: View {
     @EnvironmentObject var viewModel: WritingViewModel
     @EnvironmentObject var themeManager: ThemeManager
+    @EnvironmentObject var networkMonitor: NetworkMonitor
     let onGenreSelected: (PromptGenre) -> Void
     @State private var isExpanded = false
     var hasStartedWriting: Bool = false
@@ -536,6 +538,14 @@ struct GenreSelectorView: View {
                                             .font(.body)
                                             .foregroundColor(themeManager.currentTheme.text)
                                         
+                                        // Add indicator for AI-generated genres
+                                        if let (symbol, description) = genre.getGenreSymbol(isConnected: networkMonitor.isConnected) {
+                                            Text(symbol)
+                                                .font(.caption)
+                                                .padding(.leading, 4)
+                                                .help(description)
+                                        }
+                                        
                                         Spacer()
                                         
                                         if viewModel.selectedGenre == genre {
@@ -561,6 +571,14 @@ struct GenreSelectorView: View {
                         Text(viewModel.selectedGenre.rawValue)
                             .font(.body)
                             .foregroundColor(themeManager.currentTheme.text)
+                        
+                        // Add indicator in selected genre display
+                        if let (symbol, description) = viewModel.selectedGenre.getGenreSymbol(isConnected: networkMonitor.isConnected) {
+                            Text(symbol)
+                                .font(.caption)
+                                .padding(.leading, 2)
+                                .help(description)
+                        }
                         
                         Spacer()
                     }

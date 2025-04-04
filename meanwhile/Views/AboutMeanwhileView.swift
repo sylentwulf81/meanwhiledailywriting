@@ -116,7 +116,13 @@ struct AboutView: View {
             Button("Cancel") { tapCount = 0 } // Reset taps on cancel
             Button("Enter") {
                 if enteredPasscode == correctPasscode {
-                    developerSettingsEnabled = true // Enable developer mode
+                    // Use Task to defer state changes outside of view update cycle
+                    Task {
+                        // Wrap AppStorage property change in MainActor to ensure it's updated safely
+                        await MainActor.run {
+                            developerSettingsEnabled = true // Enable developer mode
+                        }
+                    }
                 } else {
                     passcodeError = true
                     // Optionally keep the alert showing or provide feedback
