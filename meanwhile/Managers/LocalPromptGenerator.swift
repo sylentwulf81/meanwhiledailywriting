@@ -82,7 +82,7 @@ actor LocalPromptGenerator {
         "He had a dream. In his dream he was standing on the precipice of a great, ancient structure. The structure appears alien but he knows - deep in his bones - that it is of human make. As he watches, the titanic stone doors begin to open, silently, slowly. He is not afraid.",
     ]
     
-    // Make templates public
+    // Templates
     public let templates: [String: [String]] = [
         "personal": [
             "Write about a time when you felt [emotion] very strongly",
@@ -161,7 +161,7 @@ actor LocalPromptGenerator {
     
     private let replacements: [String: [String]] = [
         "emotion": ["joy", "fear", "hope", "regret", "excitement", "nostalgia", "wonder", "anxiety"],
-        "action": ["make a life-changing decision", "embark on an unexpected journey", "make a remarkable discovery", "face a moment of truth"],
+        "action": ["make a life-changing decision", "embark on an unexpected journey", "make a remarkable discovery", "face a moment of truth", "look at a friendship in a new way"],
         "place": ["an abandoned library", "a bustling cafe", "a quiet garden", "a hidden beach", "an old bookstore"],
         "object": ["an old photograph", "a mysterious letter", "a forgotten book", "an antique watch", "a strange device", "a family heirloom", "a precious jewel", "a unique statuette", "a small toy", "an old, worn-out coat"],
         "time": ["sunrise", "midnight", "a stormy evening", "a quiet afternoon", "a foggy morning"],
