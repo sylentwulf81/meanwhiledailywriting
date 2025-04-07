@@ -140,14 +140,19 @@ struct MilestoneCard: View {
             case .lifetime:
                 current = Double(habits.lifetimeWritingDays)
             case .special:
-                current = 0
+                current = 0 // Special achievements don't have numeric progress this way
             }
             
             // Get achievement status
             isAchieved = try await milestone.isAchieved()
             
-            // Calculate progress
-            progress = min(current / Double(milestone.requirement), 0.99)
+            // Calculate progress (remove the 0.99 cap)
+            if milestone.requirement > 0 {
+                progress = current / Double(milestone.requirement)
+            } else {
+                progress = isAchieved ? 1.0 : 0.0 // Handle potential division by zero or requirement 0
+            }
+            
         } catch {
             self.error = error
             print("Error updating milestone progress: \(error)")
@@ -258,14 +263,19 @@ struct MilestoneDetailView: View {
             case .lifetime:
                 current = Double(habits.lifetimeWritingDays)
             case .special:
-                current = 0
+                current = 0 // Special achievements don't have numeric progress this way
             }
             
             // Get achievement status
             isAchieved = try await milestone.isAchieved()
             
-            // Calculate progress
-            progress = min(current / Double(milestone.requirement), 0.99)
+            // Calculate progress (remove the 0.99 cap)
+            if milestone.requirement > 0 {
+                progress = current / Double(milestone.requirement)
+            } else {
+                progress = isAchieved ? 1.0 : 0.0 // Handle potential division by zero or requirement 0
+            }
+            
         } catch {
             self.error = error
             print("Error updating milestone progress: \(error)")
@@ -376,6 +386,5 @@ struct QuoteCardView: View {
     NavigationStack {
         MilestonesView()
             .environmentObject(ThemeManager.shared)
-            .environmentObject(WritingViewModel())
     }
 } 

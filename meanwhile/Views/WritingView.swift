@@ -133,32 +133,33 @@ struct WritingView: View {
             Button("Cancel", role: .cancel) { }
             Button(editingEntry != nil ? "Update" : "Save", role: .none) {
                 if let entry = editingEntry {
-                    // Use Task to wrap the async call
+                    // Update Existing Entry
                     Task {
                         do {
                             _ = try await viewModel.updateEntry(entry: entry, newContent: content)
+                            // Moved inside Task, after await
+                            await MainActor.run { clearDraftAndDismiss() } 
                         } catch {
                             print("Error updating entry: \(error.localizedDescription)")
+                            // Handle error appropriately - maybe show an alert?
                         }
                     }
                 } else {
-                    // Use Task to wrap the async call
+                    // Save New Entry
                     Task {
-                        // Record writing session for insights - REMOVED
-                        // let sessionDuration = Date().timeIntervalSince(sessionStartTime)
-                        // WritingInsightsManager.shared.recordSession(wordCount: wordCount, duration: sessionDuration)
-                        
                         do {
                             _ = try await viewModel.saveEntry(prompt: prompt, content: content)
+                            // Moved inside Task, after await
+                            await MainActor.run { clearDraftAndDismiss() } 
                         } catch {
                             print("Error saving entry: \(error.localizedDescription)")
+                            // Handle error appropriately - maybe show an alert?
                         }
                     }
                 }
-                clearDraftAndDismiss()
+            } message: {
+                saveConfirmationMessage
             }
-        } message: {
-            saveConfirmationMessage
         }
         .alert("Discard Writing?", isPresented: $showingCancelConfirmation) {
             Button("Keep Writing", role: .cancel) { }

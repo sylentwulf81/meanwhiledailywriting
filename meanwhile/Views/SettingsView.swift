@@ -10,6 +10,27 @@ struct SettingsView: View {
     @State private var showModeExplanationSheet = false
     @AppStorage("hasSeenModeExplanation") private var hasSeenModeExplanation = false
     
+    // Add ReminderSectionView state
+    @AppStorage("reminderEnabled") private var reminderEnabled = false
+    @AppStorage("reminderTime") private var reminderTimeString = "19:00"
+    @State private var reminderTimeDate: Date = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm"
+        return formatter.date(from: UserDefaults.standard.string(forKey: "reminderTime") ?? "19:00") ?? Date()
+    }()
+    
+    // Add ICloudSectionView state
+    @State private var showCloudWarning = false
+    @State private var isBackingUp = false
+    @State private var isRestoring = false
+    @State private var showBackupSuccess = false
+    @State private var showRestoreError = false
+    @State private var backupSuccessMessage = ""
+    @State private var restoreErrorMessage = ""
+    
+    // Add reset data alert state
+    @State private var showResetDataAlert = false
+    
     var body: some View {
         List {
             // Writing Mode section
@@ -48,6 +69,13 @@ struct SettingsView: View {
                     .foregroundColor(themeManager.effectiveTheme.title)
             }
             
+            // Reminder section (restored)
+            ReminderSectionView(
+                reminderEnabled: $reminderEnabled,
+                reminderTimeDate: $reminderTimeDate,
+                reminderTimeString: $reminderTimeString
+            )
+            
             // Appearance section
             Section {
                 NavigationLink {
@@ -67,9 +95,26 @@ struct SettingsView: View {
                     .foregroundColor(themeManager.effectiveTheme.title)
             }
             
+            // iCloud Section (restored)
+            ICloudSectionView(
+                useCloudStorage: viewModel.useCloudSyncBinding,
+                showCloudWarning: $showCloudWarning,
+                isBackingUp: $isBackingUp, 
+                isRestoring: $isRestoring,
+                showBackupSuccess: $showBackupSuccess,
+                showRestoreError: $showRestoreError,
+                backupSuccessMessage: $backupSuccessMessage,
+                restoreErrorMessage: $restoreErrorMessage
+            )
+            
             // Information section
             InformationSectionView()
                 .environmentObject(viewModel)
+            
+            // Developer section 
+            #if DEBUG
+            DeveloperSectionView(showResetDataAlert: $showResetDataAlert)
+            #endif
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
@@ -100,9 +145,13 @@ struct SettingsView: View {
                     .font(.title2).fontWeight(.bold)
                 
                 VStack(alignment: .leading, spacing: 15) {
-                    Text("**Daily Habit** mode is for your core practice: capturing thoughts, feelings, and experiences regularly. It helps build consistency.")
+                    Text("**Daily Habit** mode is for your core practice: capturing thoughts, feelings, and experiences regularly.")
+
+                    Text("This mode is designed to help you build a consistent habit of writing, which is key to building a strong writing practice.")
                     
                     Text("**Storyteller** mode is for freeform creative writing, like short stories or scenes, without the daily pressure or word count minimum.")
+
+                    Text("This mode is designed to help you explore your creativity and imagination, without the daily pressure or word count minimum.")
                     
                     Text("Feel free to explore Storyteller mode! Just remember the value of your daily habit for consistent self-reflection and growth.")
                         .italic()
@@ -117,6 +166,24 @@ struct SettingsView: View {
             }
             .padding()
             .presentationDetents([.medium]) // Make the sheet medium height
+        }
+        .alert("Reset App Data", isPresented: $showResetDataAlert) {
+            Button("Cancel", role: .cancel) { }
+            Button("Reset", role: .destructive) {
+                Task {
+                    try? await viewModel.clearEntries()
+                }
+            }
+        } message: {
+            Text("This will permanently delete all your writing entries. This action cannot be undone.")
+        }
+        .onAppear {
+            // Initialize reminder time
+            let formatter = DateFormatter()
+            formatter.dateFormat = "HH:mm"
+            if let date = formatter.date(from: reminderTimeString) {
+                reminderTimeDate = date
+            }
         }
     }
     

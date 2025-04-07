@@ -10,7 +10,7 @@ class WritingViewModel: ObservableObject {
     @Published var selectedGenre: PromptGenre = .basic
     @Published var entries: [WritingEntry] = []
     
-    @WritingModeStorage("writingMode") var writingMode: WritingEntry.WritingMode = .dailyHabit
+    @AppStorage("writingMode") var writingMode: WritingEntry.WritingMode = .dailyHabit
     @AppStorage("minimumWordCountValue") var minimumWordCountValue: Int = 100
     @AppStorage("useCloudStorage") private var _useCloudStorage: Bool = true
     // Preview mode removed
@@ -41,14 +41,6 @@ class WritingViewModel: ObservableObject {
     
     // Preview mode accessor removed
     
-    // Add a cache size limit
-    private let maxCacheSize = 100
-    private var entryCache: NSCache<NSString, WritingEntry> = {
-        let cache = NSCache<NSString, WritingEntry>()
-        cache.countLimit = 100
-        return cache
-    }()
-    
     private var entriesLoadTask: Task<Void, Error>?
     
     // Add published properties for UI feedback
@@ -63,14 +55,6 @@ class WritingViewModel: ObservableObject {
     nonisolated init(promptManager: PromptManager = .shared, entryStore: EntryStore = .shared) {
         self.promptManager = promptManager
         self.entryStore = entryStore
-        
-        // Setup background cleanup and notifications from nonisolated context
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(cleanupCache),
-            name: UIApplication.didEnterBackgroundNotification,
-            object: nil
-        )
         
         NotificationCenter.default.addObserver(
             self,
@@ -102,41 +86,14 @@ class WritingViewModel: ObservableObject {
         NotificationCenter.default.removeObserver(self)
     }
     
-    @objc private func cleanupCache() {
-        entryCache.removeAllObjects()
-    }
-    
-    // Optimize entry loading
-    func loadEntries() async throws {
-        // Cancel any existing load task
-        entriesLoadTask?.cancel()
-        
-        // Create new load task
-        entriesLoadTask = Task<Void, Error> {
-            // Load entries in batches of 20
-            let batchSize = 20
-            var loadedEntries: [WritingEntry] = []
-            
-            for batch in stride(from: 0, to: entryStore.entries.count, by: batchSize) {
-                let end = min(batch + batchSize, entryStore.entries.count)
-                let batchEntries = Array(entryStore.entries[batch..<end])
-                loadedEntries.append(contentsOf: batchEntries)
-                
-                // Update UI with each batch
-                await MainActor.run {
-                    entries = loadedEntries
-                }
-                
-                // Check for cancellation
-                if Task.isCancelled { return }
-                
-                // Brief pause between batches to allow UI updates
-                try await Task.sleep(nanoseconds: 10_000_000) // 10ms
+    @objc private func handleAppDataReset() {
+        Task { @MainActor in
+            do {
+                try await clearEntries()
+            } catch {
+                print("Error in reset: \(error)")
             }
         }
-        
-        // Wait for the task to complete
-        try await entriesLoadTask?.value
     }
     
     // MARK: - Writing Status
@@ -192,16 +149,6 @@ class WritingViewModel: ObservableObject {
         currentPrompt = try await promptManager.getPrompt(for: selectedGenre)
     }
     
-    @objc private func handleAppDataReset() {
-        Task { @MainActor in
-            do {
-                try await clearEntries()
-            } catch {
-                print("Error in reset: \(error)")
-            }
-        }
-    }
-    
     // MARK: - Cloud Sync
     
     func syncWithCloud() async throws {
@@ -232,7 +179,7 @@ class WritingViewModel: ObservableObject {
             for cloudEntry in cloudEntries {
                 if let existingEntry = entryDict[cloudEntry.id] {
                     // Preserve local favorite status if different
-                    var entryToUpdate = cloudEntry // Create mutable copy
+                    let entryToUpdate = cloudEntry // Create mutable copy
                     if existingEntry.isFavorite != entryToUpdate.isFavorite {
                         entryToUpdate.isFavorite = existingEntry.isFavorite // Update the copy
 
@@ -296,20 +243,33 @@ class WritingViewModel: ObservableObject {
         editingEntry = entry
     }
     
+    @MainActor
     func addEntry(_ entry: WritingEntry) async throws {
+        // 1. Save to the persistent store first
         entryStore.saveEntry(entry)
-        entries = entryStore.entries
 
-        // Double-check preview mode status before any cloud operations
+        // 2. Directly update the @Published entries array
+        // Check if entry already exists (e.g., from a rapid double-save attempt)
+        if !entries.contains(where: { $0.id == entry.id }) {
+            // Insert at the beginning assuming descending sort
+            entries.insert(entry, at: 0)
+            // Ensure the list remains sorted (optional, if insertion logic guarantees order)
+            // entries.sort { $0.date > $1.date }
+        } else {
+            // Optionally update the existing entry in the array if needed
+            if let index = entries.firstIndex(where: { $0.id == entry.id }) {
+                entries[index] = entry
+            }
+        }
+
+        // 3. Sync to CloudKit (background)
         if useCloudSync {
-            // Wrap the async CloudKit call in a Task and handle errors
-            Task {
+            Task { // CloudKit sync in background
                 do {
                     try await cloudKitManager.saveEntry(entry)
-                    print("✅ Successfully saved entry to CloudKit from ViewModel: \\(entry.id)")
+                    print("✅ Successfully saved entry to CloudKit from ViewModel: \(entry.id)")
                 } catch {
-                    // Log error if CloudKit save fails
-                    print("❌ Error saving entry to CloudKit from ViewModel: \\(error.localizedDescription)")
+                    print("❌ Error saving entry to CloudKit from ViewModel: \(error.localizedDescription)")
                 }
             }
         }
@@ -454,16 +414,21 @@ class WritingViewModel: ObservableObject {
         }
     }
     
-    // Optimize entry saving
-    func saveEntry(_ entry: WritingEntry) async throws {
-        entryStore.saveEntry(entry)
-        entryCache.setObject(entry, forKey: entry.id.uuidString as NSString)
+    // Rename this entry saving method and remove cache logic
+    func cacheAndSyncEntry(_ entry: WritingEntry) async throws {
+        entryStore.saveEntry(entry) // Save to persistent store
+        // entryCache.setObject(entry, forKey: entry.id.uuidString as NSString) // Remove cache set
         
-        await MainActor.run {
+        await MainActor.run { // Ensure UI updates happen on main thread
             if let index = entries.firstIndex(where: { $0.id == entry.id }) {
                 entries[index] = entry
             } else {
-                entries.append(entry)
+                // Only append if not already present to avoid duplicates if called unexpectedly
+                if !entries.contains(where: { $0.id == entry.id }) {
+                     entries.append(entry)
+                     // Sort entries after appending a new one if needed
+                     entries.sort { $0.date > $1.date }
+                }
             }
         }
         
@@ -489,17 +454,17 @@ class WritingViewModel: ObservableObject {
         for entry in entriesToBackup {
             do {
                 try await CloudKitManager.shared.updateEntry(entry)
-                print("Backed up entry: \\(entry.id) - Favorite status: \\(entry.isFavorite)")
+                print("Backed up entry: \(entry.id) - Favorite status: \(entry.isFavorite)")
                 backupCount += 1
             } catch {
-                print("Error backing up entry \\(entry.id): \\(error.localizedDescription)")
+                print("Error backing up entry \(entry.id): \(error.localizedDescription)")
                 // Optionally handle individual entry backup errors
             }
         }
 
         let finalCount = backupCount
         await MainActor.run {
-            backupSuccessMessage = "Successfully backed up \\(finalCount) entries to iCloud."
+            backupSuccessMessage = "Successfully backed up \(finalCount) entries to iCloud."
             showBackupSuccess = true
             isBackingUp = false
         }
@@ -515,7 +480,7 @@ class WritingViewModel: ObservableObject {
 
             // Process entries to ensure all properties are preserved
             for entry in restoredEntries {
-                print("Restored entry: \\(entry.id) - Favorite status: \\(entry.isFavorite)")
+                print("Restored entry: \(entry.id) - Favorite status: \(entry.isFavorite)")
             }
 
             await MainActor.run {
@@ -547,13 +512,5 @@ class WritingViewModel: ObservableObject {
                  try? await syncWithCloud()
             }
         }
-    }
-
-    // MARK: - Cache Management
-    
-    // Public method to clear the entry cache
-    func resetEntryCache() {
-        entryCache.removeAllObjects()
-        print("🗑️ Cleared entry cache")
     }
 }

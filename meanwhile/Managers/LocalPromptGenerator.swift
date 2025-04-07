@@ -86,6 +86,8 @@ actor LocalPromptGenerator {
     public let templates: [String: [String]] = [
         "personal": [
             "Describe a time you felt completely out of your comfort zone. What did you learn from it?",
+            "Write about the happiest you've ever been. Describe every detail of the feeling. Leave nothing out.",
+            "Have you ever had to deliver bad news to someone? How did you do it? How did they take it?",
             "Write about a time when [emotion] led you to [action]",
             "Describe [place] and why it fills you with [emotion]",
             "Share a memory of [object] that changed your perspective",
@@ -97,7 +99,16 @@ actor LocalPromptGenerator {
             "Share how [place] became significant in your journey",
             "Reflect on how [person] challenged your perspective about [concept]",
             "Describe a time you collaborated with someone effectively on a task or project.",
-            
+            "Describe your perfect date, or your perfect outing with a friend.",
+            "What place on Earth makes you the most content? Why?",
+            "Without mentoning the name of the band, the lyrics, or the song title, describe your favorite song to someone who has never heard it.",
+            "Without mentioning the title of the film, describe a scene that deeply moved you.",
+            "What is the most interesting fact you know? How would you describe it to someone else?",
+            "What is the most spontaneous thing you have ever done?",
+            "What is the most interesting thing you have ever learned about yourself?",
+            "What is the most interesting thing you have ever learned about someone else?",
+            "Have you ever gotten away with telling a lie?",
+            "What is the most interesting thing you have ever done to help someone else?",
         ],
         "mystery": [
             "A [character] discovers [object] in [place], revealing a hidden truth about their past",

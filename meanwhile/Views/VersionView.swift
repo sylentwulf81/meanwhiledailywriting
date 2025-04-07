@@ -128,7 +128,7 @@ struct VersionView: View {
     // displays historical versions 
     private var versionsListView: some View {
         VStack(alignment: .leading, spacing: 24) {
-            ForEach(AppVersionHistory.versionGroups) { group in
+            ForEach(AppVersionHistory.versionGroups.dropFirst()) { group in
                 VStack(alignment: .leading, spacing: 16) {
                     // Group header
                     Text(group.title)

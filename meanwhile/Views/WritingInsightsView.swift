@@ -42,7 +42,7 @@ struct CalculatedInsights {
 
 struct WritingInsightsView: View {
     @EnvironmentObject var themeManager: ThemeManager
-    @StateObject private var viewModel = WritingViewModel() // Inject ViewModel
+    private let habitsManager = HabitsManager.shared // Use HabitsManager directly
     @State private var insights: CalculatedInsights = CalculatedInsights() // Use new struct
     @State private var isRefreshing = false
     @State private var selectedTimeframe: TimeframeFilter = .week // Add state for timeframe
@@ -211,13 +211,7 @@ struct WritingInsightsView: View {
     private func refreshInsights() async {
         isRefreshing = true
         
-        // Fetch ALL data directly
-        let allEntries = viewModel.entries
-        let habitsManager = HabitsManager.shared
-        let currentStreak = habitsManager.currentStreak
-        let longestStreak = habitsManager.longestStreak
-        
-        // Filter entries based on selected timeframe
+        // Determine start date based on timeframe
         let calendar = Calendar.current
         let now = Date()
         var startDate: Date?
@@ -226,38 +220,25 @@ struct WritingInsightsView: View {
         case .week:
             startDate = calendar.date(byAdding: .day, value: -7, to: now)
         case .month:
-            // Get start of current month
             let components = calendar.dateComponents([.year, .month], from: now)
             startDate = calendar.date(from: components)
         case .year:
-            // Get start of current year
             let components = calendar.dateComponents([.year], from: now)
             startDate = calendar.date(from: components)
         case .total:
-            startDate = nil // No start date means include all
+            startDate = nil
         }
         
-        // Apply the date filter if startDate is not nil
-        let filteredEntries = allEntries.filter { entry in
-            if let start = startDate {
-                return entry.date >= start
-            } else {
-                return true // Include all if startDate is nil (Total)
-            }
-        }
+        // Fetch data from HabitsManager using await
+        let totalWordCount = await habitsManager.getTotalWordCount(since: startDate)
+        let totalSessions = await habitsManager.getTotalSessions(since: startDate)
+        let averageWordCount = await habitsManager.getAverageWordCount(since: startDate)
+        let mostProductiveDay = await habitsManager.getMostProductiveDay(since: startDate)
+        let mostProductiveHour = await habitsManager.getMostProductiveHour(since: startDate)
         
-        // --- Calculations now use filteredEntries ---
-        let totalSessions = filteredEntries.count
-        let totalWordCount = filteredEntries.reduce(0) { $0 + $1.wordCount }
-        let averageWordCount = totalSessions > 0 ? totalWordCount / totalSessions : 0
-        
-        // Calculate most productive day (weekday 1-7)
-        let sessionsByDay = Dictionary(grouping: filteredEntries, by: { calendar.component(.weekday, from: $0.date) })
-        let mostProductiveDay = sessionsByDay.max { a, b in a.value.count < b.value.count }?.key ?? calendar.component(.weekday, from: Date())
-        
-        // Calculate most productive hour (0-23)
-        let sessionsByHour = Dictionary(grouping: filteredEntries, by: { calendar.component(.hour, from: $0.date) })
-        let mostProductiveHour = sessionsByHour.max { a, b in a.value.count < b.value.count }?.key ?? 9 // Default 9 AM
+        // Streaks are not timeframe-specific in HabitsManager currently
+        let currentStreak = await habitsManager.currentStreak // Get latest streak info
+        let longestStreak = await habitsManager.longestStreak
         
         // Create the new insights struct
         insights = CalculatedInsights(
@@ -266,8 +247,8 @@ struct WritingInsightsView: View {
             totalSessions: totalSessions,
             mostProductiveDay: mostProductiveDay,
             mostProductiveHour: mostProductiveHour,
-            longestStreak: longestStreak, // Note: Streaks are not timeframe-specific here
-            currentStreak: currentStreak  // Note: Streaks are not timeframe-specific here
+            longestStreak: longestStreak,
+            currentStreak: currentStreak
         )
         
         isRefreshing = false
@@ -295,6 +276,5 @@ struct WritingInsightsView: View {
     NavigationStack {
         WritingInsightsView()
             .environmentObject(ThemeManager.shared)
-            .environmentObject(WritingViewModel())
     }
 } 
