@@ -20,14 +20,6 @@ class AchievementsManager: ObservableObject {
     
     static let specialAchievements: [WritingMilestone] = [
         WritingMilestone(
-            id: "beta_tester",
-            name: "Early Supporter",
-            description: "One of the first to believe in Meanwhile",
-            category: .special,
-            requirement: 1,
-            iconName: "star.bubble.fill"
-        ),
-        WritingMilestone(
             id: "early_bird",
             name: "Early Bird",
             description: "Write before 9 AM",
@@ -181,18 +173,6 @@ class AchievementsManager: ObservableObject {
     /// Call this after app launch and iCloud sync to ensure milestones are properly granted
     func checkAllMilestones() async {
         print("🏆 Checking all milestones...")
-        
-        // --- Check for Early Supporter Badge --- 
-        if !unlockedAchievements.contains("beta_tester") { // Only check if not already unlocked
-            if let currentUserRecordName = await cloudKitManager.getUserRecordName() {
-                // Check against Supabase instead of hardcoded list
-                if await SupabaseManager.shared.isEarlySupporter(cloudKitRecordName: currentUserRecordName) {
-                    print("🌟 Found Early Supporter: \(currentUserRecordName)")
-                    await unlockAchievement("beta_tester")
-                }
-            }
-        }
-        // -------------------------------------
         
         // Get habits data once to avoid multiple async calls
         let habits = await HabitsManager.shared

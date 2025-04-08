@@ -80,9 +80,6 @@ struct ContentView: View {
             syncTask?.cancel()
             syncTask = nil
         }
-        .sheet(isPresented: $showingWritingView) {
-            WritingView()
-        }
         .withAlerts(
             showingAlreadyWrittenAlert: $showingAlreadyWrittenAlert,
             showingCloudError: $showingCloudError,
@@ -121,10 +118,13 @@ struct ContentView: View {
     }
     
     private func setupTabBarThemeObservers() {
-        // Find the top-level tab bar controller
-        for window in UIApplication.shared.windows {
-            findAndUpdateTabBarControllers(in: window.rootViewController)
+        // Find the active window scene and its windows
+        guard let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+              let window = windowScene.windows.first else {
+            return
         }
+        
+        findAndUpdateTabBarControllers(in: window.rootViewController)
     }
     
     private func findAndUpdateTabBarControllers(in viewController: UIViewController?) {
@@ -172,7 +172,8 @@ private extension ContentView {
             }
             
             // 4. Floating button
-            if selectedTab == 0 && !isViewingEntry {
+            // Show only on tab 0 AND when navigation path for tab 0 is empty
+            if selectedTab == 0 && (navigationManager.paths[0]?.isEmpty ?? true) && !isViewingEntry {
                 floatingWriteButton
                     .offset(x: 100, y: -70)
                     .zIndex(1)
@@ -183,13 +184,13 @@ private extension ContentView {
     
     func iPadLayout() -> some View {
         HStack(spacing: 0) {
-     
             ipadSidebar
             
             ZStack(alignment: .bottomTrailing) {
                 tabContent
                 
-                if selectedTab == 0 && !isViewingEntry {
+                // Show only on tab 0 AND when navigation path for tab 0 is empty
+                if selectedTab == 0 && (navigationManager.paths[0]?.isEmpty ?? true) && !isViewingEntry {
                     iPadWriteButton
                         .padding(.trailing, 0)
                         .padding(.bottom, 0)
@@ -197,50 +198,6 @@ private extension ContentView {
             }
             .background(themeManager.effectiveTheme.background.ignoresSafeArea())
         }
-    }
-    
-    var floatingWriteButton: some View {
-        Button(action: {
-            if viewModel.hasWrittenToday {
-                showingAlreadyWrittenAlert = true
-            } else {
-                showingWritingView = true
-            }
-        }) {
-            ZStack {
-                Circle()
-                    .fill(themeManager.effectiveTheme.button)
-                    .frame(width: 75, height: 75)
-                    .shadow(color: Color.black.opacity(0.2), radius: 4, x: 0, y: 2)
-                
-                Image(systemName: "pencil.line")
-                    .font(.system(size: 30, weight: .semibold))
-                    .foregroundColor(themeManager.effectiveTheme.buttonelement)
-            }
-        }
-        .zIndex(1)
-    }
-    
-    var iPadWriteButton: some View {
-        Button(action: {
-            if viewModel.hasWrittenToday {
-                showingAlreadyWrittenAlert = true
-            } else {
-                showingWritingView = true
-            }
-        }) {
-            ZStack {
-                Circle()
-                    .fill(themeManager.effectiveTheme.button)
-                    .frame(width: 60, height: 60)
-                    .shadow(color: Color.black.opacity(0.25), radius: 4, x: 0, y: 2)
-                
-                Image(systemName: "pencil.line")
-                    .font(.system(size: 25, weight: .semibold))
-                    .foregroundColor(themeManager.effectiveTheme.buttonelement)
-            }
-        }
-        .animation(.easeInOut(duration: 0.1), value: selectedTab)
     }
     
     var ipadSidebar: some View {
@@ -263,6 +220,57 @@ private extension ContentView {
         .padding(.vertical, 30)
         .frame(minWidth: 80, maxWidth: 100)
         .background(themeManager.effectiveTheme.background.ignoresSafeArea())
+    }
+    
+    // Restore floatingWriteButton computed property
+    var floatingWriteButton: some View {
+        Button(action: handleWriteButtonTap) { // Use shared action
+            ZStack {
+                Circle()
+                    .fill(themeManager.effectiveTheme.button)
+                    .frame(width: 75, height: 75)
+                    .shadow(color: Color.black.opacity(0.2), radius: 4, x: 0, y: 2)
+                
+                Image(systemName: "pencil.line")
+                    .font(.system(size: 30, weight: .semibold))
+                    .foregroundColor(themeManager.effectiveTheme.buttonelement)
+            }
+        }
+        .zIndex(1)
+    }
+    
+    // Restore iPadWriteButton computed property
+    var iPadWriteButton: some View {
+        Button(action: handleWriteButtonTap) { // Use shared action
+            ZStack {
+                Circle()
+                    .fill(themeManager.effectiveTheme.button)
+                    .frame(width: 60, height: 60)
+                    .shadow(color: Color.black.opacity(0.25), radius: 4, x: 0, y: 2)
+                
+                Image(systemName: "pencil.line")
+                    .font(.system(size: 25, weight: .semibold))
+                    .foregroundColor(themeManager.effectiveTheme.buttonelement)
+            }
+        }
+        .animation(.easeInOut(duration: 0.1), value: selectedTab)
+    }
+    
+    // Shared action for both buttons
+    private func handleWriteButtonTap() {
+        if viewModel.hasWrittenToday {
+            showingAlreadyWrittenAlert = true
+        } else {
+            // Programmatically navigate by appending to the path of the first tab (index 0)
+            // Ensure path exists for the tab
+            if navigationManager.paths[0] != nil {
+                navigationManager.paths[0]?.append(WritingDestination()) // Append destination marker
+            } else {
+                print("Error: Navigation path for tab 0 not found.")
+                // Fallback or error handling needed?
+            }
+            // showingWritingView = true // Old sheet logic removed
+        }
     }
 }
 

@@ -47,8 +47,10 @@ class DeepSeekLimitManager: ObservableObject {
     }
     
     func incrementPromptUsage() {
-        aiPromptsUsedToday += 1
-        remainingPrompts = maxDailyResets - aiPromptsUsedToday
+        Task { @MainActor in
+            aiPromptsUsedToday += 1
+            remainingPrompts = maxDailyResets - aiPromptsUsedToday
+        }
     }
     
     func getRemainingResets() -> Int {

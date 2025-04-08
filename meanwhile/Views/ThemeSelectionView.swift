@@ -19,12 +19,10 @@ struct ThemeSelectionView: View {
                 if themeManager.isPreviewMode {
                     Button {
                         Task {
-                            do {
-                                try themeManager.applyPreviewedTheme()
-                                // No dismissal needed here anymore
-                            } catch {
-                                print("Error applying theme: \(error)")
-                            }
+                            // `applyPreviewedTheme` might not actually throw anymore
+                            // Remove `try` if it doesn't throw
+                            themeManager.applyPreviewedTheme()
+                            // No dismissal needed here anymore
                         }
                     } label: {
                         Text("Apply Theme")

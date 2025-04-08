@@ -172,6 +172,52 @@ class HabitsManager {
         return habitsData.lastWritingDate
     }
     
+    // MARK: - Insight Calculations
+
+    func getTotalWordCount(since startDate: Date? = nil) async -> Int {
+        let filteredEntries = await getFilteredEntries(since: startDate)
+        return filteredEntries.reduce(0) { $0 + $1.wordCount }
+    }
+
+    func getTotalSessions(since startDate: Date? = nil) async -> Int {
+        let filteredEntries = await getFilteredEntries(since: startDate)
+        return filteredEntries.count
+    }
+
+    func getAverageWordCount(since startDate: Date? = nil) async -> Int {
+        let filteredEntries = await getFilteredEntries(since: startDate)
+        let totalSessions = filteredEntries.count
+        guard totalSessions > 0 else { return 0 }
+        let totalWordCount = filteredEntries.reduce(0) { $0 + $1.wordCount }
+        return totalWordCount / totalSessions
+    }
+
+    func getMostProductiveDay(since startDate: Date? = nil) async -> Int {
+        let filteredEntries = await getFilteredEntries(since: startDate)
+        guard !filteredEntries.isEmpty else { return Calendar.current.component(.weekday, from: Date()) } // Return current day if no entries
+
+        let sessionsByDay = Dictionary(grouping: filteredEntries, by: { Calendar.current.component(.weekday, from: $0.date) })
+        return sessionsByDay.max { a, b in a.value.count < b.value.count }?.key ?? Calendar.current.component(.weekday, from: Date())
+    }
+
+    func getMostProductiveHour(since startDate: Date? = nil) async -> Int {
+        let filteredEntries = await getFilteredEntries(since: startDate)
+        guard !filteredEntries.isEmpty else { return 9 } // Default to 9 AM if no entries
+
+        let sessionsByHour = Dictionary(grouping: filteredEntries, by: { Calendar.current.component(.hour, from: $0.date) })
+        return sessionsByHour.max { a, b in a.value.count < b.value.count }?.key ?? 9
+    }
+
+    // Helper to get filtered entries based on date
+    private func getFilteredEntries(since startDate: Date?) async -> [WritingEntry] {
+        let allEntries = entryStore.entries // Access entries directly from the store
+        guard let startDate = startDate else {
+            return allEntries // No filter, return all
+        }
+        
+        return allEntries.filter { $0.date >= startDate }
+    }
+    
     // MARK: - Private Helpers
     
     private func ensureDataLoaded() async throws {

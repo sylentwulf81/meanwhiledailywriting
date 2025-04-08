@@ -27,6 +27,26 @@ enum PromptGenre: String, CaseIterable, Hashable, Codable {
             return "Dreamy writing explores surreal, dreamlike scenarios that blur the line between reality and imagination. It often includes mundane elements that become uncanny, psychological undertones, and inexplicable events. Mood is key."
         }
     }
+    
+    // Returns true if this genre can use AI-generated prompts
+    var canUseAI: Bool {
+        // Currently only Dreamy genre uses AI generation
+        return self == .dreamy
+    }
+    
+    // Returns a symbol to display for this genre in the UI
+    func getGenreSymbol(isConnected: Bool) -> (symbol: String, description: String)? {
+        // Only show special indicators for genres that can use AI
+        guard self.canUseAI else { return nil }
+        
+        if isConnected {
+            // Online and AI-capable genre - show sparkle
+            return ("✨", "AI-generated prompts available")
+        } else {
+            // Offline but AI-capable - show cloud slash
+            return ("☁️ ✕", "Offline - using local prompts")
+        }
+    }
 }
 
 struct DailyPrompt: Identifiable, Codable, Hashable {

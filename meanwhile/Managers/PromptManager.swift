@@ -50,7 +50,10 @@ class PromptManager: ObservableObject {
         
         // Share the generated prompt in background
         Task {
-            try? await cloudKitManager.saveSharedPrompt(generatedPrompt.text, genre: genre)
+            // Only share AI-generated prompts to reduce database clutter
+            if generatedPrompt.source == .ai {
+                try? await cloudKitManager.saveSharedPrompt(generatedPrompt.text, genre: genre)
+            }
         }
         
         return generatedPrompt.text
@@ -88,11 +91,6 @@ class PromptManager: ObservableObject {
                     currentPrompts[genre] = dailyPrompt
                     savePrompts()
                     
-                    // Share the generated prompt in background
-                    Task {
-                        try? await cloudKitManager.saveSharedPrompt(fallbackPrompt.text, genre: genre)
-                    }
-                    
                     return (fallbackPrompt.text, false)
                 }
             }
@@ -114,7 +112,10 @@ class PromptManager: ObservableObject {
         
         // Share the generated prompt in background
         Task {
-            try? await cloudKitManager.saveSharedPrompt(generatedPrompt.text, genre: genre)
+            // Only share AI-generated prompts to reduce database clutter
+            if generatedPrompt.source == .ai {
+                try? await cloudKitManager.saveSharedPrompt(generatedPrompt.text, genre: genre)
+            }
         }
         
         return (generatedPrompt.text, generatedPrompt.source == .ai)

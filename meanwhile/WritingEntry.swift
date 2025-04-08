@@ -9,32 +9,15 @@ private let dateFormatter: DateFormatter = {
     return formatter
 }()
 
-// Property wrapper for AppStorage that supports WritingMode
-@propertyWrapper
-struct WritingModeStorage {
-    @AppStorage private var backingStorage: String
-    
-    init(wrappedValue: WritingEntry.WritingMode, _ key: String) {
-        self._backingStorage = AppStorage(wrappedValue: wrappedValue.rawValue, key)
-        // No need to set backingStorage again as it's now set properly through wrappedValue
-    }
-    
-    var wrappedValue: WritingEntry.WritingMode {
-        get {
-            WritingEntry.WritingMode(rawValue: backingStorage) ?? .dailyHabit
-        }
-        set {
-            backingStorage = newValue.rawValue
-        }
-    }
-}
+// Removed WritingModeStorage property wrapper
 
-// Make the type indexable for CloudKit
-final class WritingEntry: NSObject, Identifiable, Codable {
-    static let modeDailyHabit = "dailyHabit"
-    static let modeStoryteller = "storyteller"
+// Make the type indexable for CloudKit and conform to standard protocols
+final class WritingEntry: Identifiable, Codable, Equatable, Hashable {
+    // Removed static string constants
+    // static let modeDailyHabit = "dailyHabit"
+    // static let modeStoryteller = "storyteller"
     
-    enum WritingMode: String, Codable, Equatable, Hashable {
+    enum WritingMode: String, Codable, Equatable, Hashable, CaseIterable {
         case dailyHabit
         case storyteller
         
@@ -45,25 +28,7 @@ final class WritingEntry: NSObject, Identifiable, Codable {
             }
         }
         
-        // Convert String to WritingMode
-        init(_ stringValue: String) {
-            self = WritingMode(rawValue: stringValue) ?? .dailyHabit
-        }
-        
-        // Convert WritingMode to String
-        var stringValue: String {
-            return self.rawValue
-        }
-        
-        // Static function to convert between String and WritingMode
-        static func from(_ string: String) -> WritingMode {
-            return WritingMode(rawValue: string) ?? .dailyHabit
-        }
-        
-        // Check if a string matches this mode
-        func matches(_ string: String) -> Bool {
-            return self.rawValue == string
-        }
+        // Removed redundant helpers, rely on rawValue and standard initializer
     }
     
     let id: UUID
@@ -71,7 +36,6 @@ final class WritingEntry: NSObject, Identifiable, Codable {
     var prompt: String
     var content: String {
         didSet {
-            // Optimize word count calculation for better performance
             let components = content.components(separatedBy: .whitespacesAndNewlines)
             self.wordCount = components.filter { !$0.isEmpty }.count
         }
@@ -91,15 +55,18 @@ final class WritingEntry: NSObject, Identifiable, Codable {
         self.date = date
         self.prompt = prompt
         self.content = content
-        self.wordCount = content.split(separator: " ").count
+        // Simplified initial word count, didSet will calculate correctly
+        self.wordCount = 0
         self.isFavorite = isFavorite
         self.writingMode = writingMode
-        super.init()
+        // Call didSet manually after initialization
+        self.content = content 
     }
     
     // Initialize from CloudKit record
     init?(from record: CKRecord) {
-        self.id = UUID(uuidString: record.recordID.recordName) ?? UUID()
+        guard let recordIDUUID = UUID(uuidString: record.recordID.recordName) else { return nil }
+        self.id = recordIDUUID
         guard let date = record["date"] as? Date,
               let prompt = record["prompt"] as? String,
               let content = record["content"] as? String,
@@ -115,7 +82,7 @@ final class WritingEntry: NSObject, Identifiable, Codable {
         self.wordCount = wordCount
         self.isFavorite = isFavorite
         self.writingMode = WritingMode(rawValue: writingModeString) ?? .dailyHabit
-        super.init()
+        // No super.init() needed as we don't inherit from NSObject anymore
     }
     
     // Function to determine if entry can be edited (only storyteller entries)
@@ -133,32 +100,20 @@ final class WritingEntry: NSObject, Identifiable, Codable {
         return writingMode.displayName
     }
     
-    // Required for Equatable
-    override func isEqual(_ object: Any?) -> Bool {
-        guard let other = object as? WritingEntry else { return false }
-        return id == other.id
+    // Equatable conformance (synthesized by Swift)
+    static func == (lhs: WritingEntry, rhs: WritingEntry) -> Bool {
+        return lhs.id == rhs.id
     }
     
-    // Required for Hashable
-    override var hash: Int {
-        var hasher = Hasher()
+    // Hashable conformance (synthesized by Swift)
+    func hash(into hasher: inout Hasher) {
         hasher.combine(id)
-        return hasher.finalize()
     }
 }
 
 // Extension for array of entries
 extension Array where Element == WritingEntry {
-    // Function to check if there's an entry for today in Daily Habit mode
-    func hasDailyHabitEntryForToday() -> Bool {
-        let calendar = Calendar.current
-        let today = Date()
-        
-        return self.contains { entry in
-            let entryDate = entry.date
-            return calendar.isDate(entryDate, inSameDayAs: today) && entry.writingMode == .dailyHabit
-        }
-    }
+    // Removed hasDailyHabitEntryForToday() - use ViewModel version
     
     // Get entries sorted by date (newest first)
     func sortedByDateDescending() -> [WritingEntry] {

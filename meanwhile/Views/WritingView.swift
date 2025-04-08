@@ -5,6 +5,7 @@ struct WritingView: View {
     @EnvironmentObject var viewModel: WritingViewModel
     @EnvironmentObject var themeManager: ThemeManager
     @Environment(\.dismiss) var dismiss
+    @EnvironmentObject var networkMonitor: NetworkMonitor
 
     @State private var content: String = ""
     @State private var prompt: String = ""
@@ -39,132 +40,96 @@ struct WritingView: View {
     }
 
     var body: some View {
-        NavigationView {
-            ZStack {
-                // Background
-                themeManager.currentTheme.background
-                    .ignoresSafeArea()
-
-                // Main content
+        ZStack {
+            themeManager.currentTheme.background
+                .ignoresSafeArea()
+            
+            VStack(alignment: .leading, spacing: 0) {
+                // --- Fixed Header --- 
+                WritingHeaderView(
+                    prompt: prompt, // Pass non-binding prompt state
+                    isAIGenerated: viewModel.isCurrentPromptAIGenerated
+                )
+                
+                // --- Scrolling Content --- 
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 16) {
-                        PromptSectionView(
-                            prompt: prompt,
-                            backgroundColor: promptBackground,
-                            textColor: themeManager.currentTheme.text,
-                            subtitleColor: themeManager.currentTheme.subtitle,
-                            isLoading: isLoadingPrompt,
-                            isAIGenerated: viewModel.isCurrentPromptAIGenerated
-                        )
-                        
-                        // Genre selector
-                        GenreSelectorView(
-                            onGenreSelected: { newGenre in
-                                // Show loading indicator
-                                isLoadingPrompt = true
-                                
-                                // Then wait for the prompt to load asynchronously
-                                Task {
-                                    // Use the new method that waits for prompt loading
-                                    do {
-                                        let newPrompt = try await viewModel.changeGenreAndWait(newGenre)
-                                    
-                                    // Update the UI
-                                    await MainActor.run {
-                                        prompt = newPrompt
-                                        // Save this prompt to UserDefaults to persist it
-                                        UserDefaults.standard.set(prompt, forKey: draftPromptKey)
-                                        isLoadingPrompt = false
-                                    }
-                                    } catch {
-                                        await MainActor.run {
-                                            print("Error changing genre: \(error.localizedDescription)")
-                                            isLoadingPrompt = false
-                                        }
-                                    }
-                                }
-                            },
-                            hasStartedWriting: editingEntry != nil || !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                            isEditing: editingEntry != nil
-                        )
-                        
-                        WritingTextEditorView(
-                            content: $content,
-                            backgroundColor: textEditorBackground,
-                            textColor: themeManager.currentTheme.text,
-                            subtitleColor: themeManager.currentTheme.subtitle,
-                            isStorytellerMode: writingMode == .storyteller
-                        )
-                        
-                        DateAndModeTagView(
-                            isEditing: editingEntry != nil,
-                            writingMode: writingMode,
-                            tagBackgroundColor: tagBackgroundColor,
-                            tagTextColor: tagTextColor,
-                            subtitleColor: themeManager.currentTheme.subtitle
-                        )
-                        
-                        WordCountView(
-                            wordCount: wordCount,
-                            writingMode: writingMode,
-                            minimumWordCount: minimumWordCountValue,
-                            isBelowMinimum: isBelowMinimumWordCount,
-                            isAboveMaximum: isAboveMaximumWordCount,
-                            textColor: themeManager.currentTheme.text,
-                            subtitleColor: themeManager.currentTheme.subtitle
-                        )
-                    }
-                    .padding()
+                    WritingScrollContentView(
+                        content: $content,
+                        prompt: $prompt, // Pass Binding for prompt
+                        isLoadingPrompt: $isLoadingPrompt,
+                        writingMode: writingMode,
+                        editingEntry: editingEntry,
+                        minimumWordCountValue: minimumWordCountValue,
+                        isBelowMinimumWordCount: isBelowMinimumWordCount,
+                        isAboveMaximumWordCount: isAboveMaximumWordCount,
+                        wordCount: wordCount,
+                        textEditorBackground: textEditorBackground,
+                        tagBackgroundColor: tagBackgroundColor,
+                        tagTextColor: tagTextColor,
+                        draftPromptKey: draftPromptKey
+                    )
                 }
-            }
-            .navigationTitle(navigationTitle)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    saveButton
-                }
-                ToolbarItem(placement: .navigationBarLeading) {
-                    cancelButton
-                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity) 
             }
         }
+        // Modifiers attached to the ZStack (outermost container)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarLeading) {
+                // Custom Back/Cancel Button
+                Button { 
+                    if content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        clearDraftAndDismiss() // Dismiss immediately if no content
+                    } else {
+                        showingCancelConfirmation = true // Show confirmation alert
+                    }
+                } label: {
+                    // Mimic standard back button appearance (or use Text("Cancel"))
+                    HStack {
+                        Image(systemName: "chevron.backward") 
+                        Text("Journal") // Or get dynamically if possible/needed
+                    }
+                    .foregroundColor(themeManager.currentTheme.accent) // Use theme color
+                }
+            }
+            ToolbarItem(placement: .navigationBarTrailing) {
+                saveButton // Keep the save button
+            }
+        }
+        .navigationBarBackButtonHidden(true) // Hide the default back button
         .alert(editingEntry != nil ? "Confirm Update" : "Confirm Save", isPresented: $showingConfirmation) {
+            // Save/Update Alert Buttons
             Button("Cancel", role: .cancel) { }
             Button(editingEntry != nil ? "Update" : "Save", role: .none) {
-                if let entry = editingEntry {
-                    // Use Task to wrap the async call
-                    Task {
-                        do {
-                            _ = try await viewModel.updateEntry(entry: entry, newContent: content)
-                        } catch {
-                            print("Error updating entry: \(error.localizedDescription)")
-                        }
-                    }
-                } else {
-                    // Use Task to wrap the async call
-                    Task {
-                        // Record writing session for insights - REMOVED
-                        // let sessionDuration = Date().timeIntervalSince(sessionStartTime)
-                        // WritingInsightsManager.shared.recordSession(wordCount: wordCount, duration: sessionDuration)
-                        
-                        do {
-                            _ = try await viewModel.saveEntry(prompt: prompt, content: content)
-                        } catch {
-                            print("Error saving entry: \(error.localizedDescription)")
-                        }
-                    }
-                }
-                clearDraftAndDismiss()
+                 if let entry = editingEntry {
+                     Task {
+                         do {
+                             _ = try await viewModel.updateEntry(entry: entry, newContent: content)
+                             await MainActor.run { clearDraftAndDismiss() }
+                         } catch {
+                             print("Error updating entry: \(error.localizedDescription)")
+                         }
+                     }
+                 } else {
+                     Task {
+                         do {
+                             _ = try await viewModel.saveEntry(prompt: prompt, content: content)
+                             await MainActor.run { clearDraftAndDismiss() }
+                         } catch {
+                             print("Error saving entry: \(error.localizedDescription)")
+                         }
+                     }
+                 }
             }
-        } message: {
-            saveConfirmationMessage
+        } message: { // Ensure message is correctly placed for the *first* alert
+            saveConfirmationMessage 
         }
         .alert("Discard Writing?", isPresented: $showingCancelConfirmation) {
+            // Discard Alert Buttons
             Button("Keep Writing", role: .cancel) { }
             Button("Discard", role: .destructive) {
                 clearDraftAndDismiss()
             }
-        } message: {
+        } message: { // Ensure message is correctly placed for the *second* alert
             Text("Are you sure you want to discard your writing? Your progress will be lost.")
         }
         .preferredColorScheme(themeManager.currentTheme.preferredColorScheme)
@@ -172,6 +137,7 @@ struct WritingView: View {
             updateThemeColors()
             loadInitialData()
             sessionStartTime = Date()
+            configureNavigationBar()
         }
         .onChange(of: content) { oldContent, newContent in
             // Cancel any pending save task
@@ -199,6 +165,7 @@ struct WritingView: View {
             draftSaveTask?.cancel()
             draftSaveTask = nil
         }
+        // NOTE: .navigationTitle etc. are NOT set here
     }
     
     // MARK: - Extracted Views
@@ -208,17 +175,6 @@ struct WritingView: View {
             showingConfirmation = true
         }
         .disabled(isSaveDisabled)
-        .foregroundColor(themeManager.currentTheme.accent)
-    }
-    
-    private var cancelButton: some View {
-        Button("Cancel") {
-            if content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                clearDraftAndDismiss()
-            } else {
-                showingCancelConfirmation = true
-            }
-        }
         .foregroundColor(themeManager.currentTheme.accent)
     }
     
@@ -303,6 +259,13 @@ struct WritingView: View {
         UserDefaults.standard.removeObject(forKey: draftPromptKey)
         dismiss()
     }
+
+    // Add a new private function to configure navigation bar elements if needed
+    private func configureNavigationBar() {
+        // Example: Customize back button or title appearance if necessary
+        // Since .toolbar is removed, actions like Save/Cancel need to be added
+        // to the parent view or handled differently (e.g., a floating save button)
+    }
 }
 
 // MARK: - Component Views
@@ -374,26 +337,22 @@ struct WritingTextEditorView: View {
     let backgroundColor: Color
     let textColor: Color
     let subtitleColor: Color
-    let isStorytellerMode: Bool
+    // let isStorytellerMode: Bool // No longer needed here
     @EnvironmentObject var themeManager: ThemeManager
     
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(isStorytellerMode ? "Your Story" : "Your Writing")
-                .font(.headline)
-                .foregroundColor(subtitleColor)
-
-            OptimizedTextEditor(text: $content)
-                .foregroundColor(textColor)
-                .frame(minHeight: 200)
-                .padding(8)
-                .background(backgroundColor)
-                .cornerRadius(8)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8)
-                        .stroke(themeManager.currentTheme.accent.opacity(0.3), lineWidth: 1)
-                )
-        }
+        // The label was removed from here as it's now above this view
+        // VStack(alignment: .leading, spacing: 8) { ... }
+        OptimizedTextEditor(text: $content)
+            .foregroundColor(textColor)
+            .frame(minHeight: 200)
+            .padding(8)
+            .background(backgroundColor)
+            .cornerRadius(8)
+            .overlay(
+                RoundedRectangle(cornerRadius: 8)
+                    .stroke(themeManager.currentTheme.accent.opacity(0.3), lineWidth: 1)
+            )
     }
 }
 
@@ -495,6 +454,7 @@ struct OptimizedTextEditor: UIViewRepresentable {
 struct GenreSelectorView: View {
     @EnvironmentObject var viewModel: WritingViewModel
     @EnvironmentObject var themeManager: ThemeManager
+    @EnvironmentObject var networkMonitor: NetworkMonitor
     let onGenreSelected: (PromptGenre) -> Void
     @State private var isExpanded = false
     var hasStartedWriting: Bool = false
@@ -536,6 +496,14 @@ struct GenreSelectorView: View {
                                             .font(.body)
                                             .foregroundColor(themeManager.currentTheme.text)
                                         
+                                        // Add indicator for AI-generated genres
+                                        if let (symbol, description) = genre.getGenreSymbol(isConnected: networkMonitor.isConnected) {
+                                            Text(symbol)
+                                                .font(.caption)
+                                                .padding(.leading, 4)
+                                                .help(description)
+                                        }
+                                        
                                         Spacer()
                                         
                                         if viewModel.selectedGenre == genre {
@@ -562,6 +530,14 @@ struct GenreSelectorView: View {
                             .font(.body)
                             .foregroundColor(themeManager.currentTheme.text)
                         
+                        // Add indicator in selected genre display
+                        if let (symbol, description) = viewModel.selectedGenre.getGenreSymbol(isConnected: networkMonitor.isConnected) {
+                            Text(symbol)
+                                .font(.caption)
+                                .padding(.leading, 2)
+                                .help(description)
+                        }
+                        
                         Spacer()
                     }
                 }
@@ -578,10 +554,190 @@ struct GenreSelectorView: View {
     }
 }
 
+// MARK: - Expandable Prompt Card View
+
+struct ExpandablePromptCardView: View {
+    @EnvironmentObject var themeManager: ThemeManager
+    let prompt: String
+    let isAIGenerated: Bool
+    @State private var isExpanded: Bool = false // Internal state for expansion
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(isExpanded ? "Prompt" : "Show Prompt")
+                    .font(.headline)
+                    .foregroundColor(themeManager.currentTheme.subtitle)
+                
+                if !isExpanded && isAIGenerated {
+                     Image(systemName: "sparkles")
+                        .foregroundColor(themeManager.currentTheme.accent)
+                        .font(.caption)
+                }
+                
+                Spacer()
+                
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(themeManager.currentTheme.subtitle)
+                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
+            }
+            .padding(.vertical, 12)
+            .contentShape(Rectangle()) // Make the whole HStack tappable
+            .onTapGesture {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    isExpanded.toggle()
+                }
+            }
+            
+            if isExpanded {
+                VStack(alignment: .leading, spacing: 8) {
+                    Divider()
+                    HStack {
+                         Text(prompt)
+                            .font(.body)
+                            .foregroundColor(themeManager.currentTheme.text)
+                            .fixedSize(horizontal: false, vertical: true) // Allow text wrap
+                        Spacer() // Push text to leading edge
+                    }
+                    if isAIGenerated {
+                        HStack {
+                            Spacer()
+                             Image(systemName: "sparkles")
+                                .foregroundColor(themeManager.currentTheme.accent)
+                                .font(.caption)
+                            Text("AI Generated")
+                                .font(.caption)
+                                .foregroundColor(themeManager.currentTheme.subtitle)
+                         }
+                     }
+                 }
+                .padding(.bottom, 12)
+                .transition(.opacity.combined(with: .move(edge: .top))) // Smooth transition
+            }
+        }
+        .padding(.horizontal)
+        .background(themeManager.currentTheme.callout.opacity(0.3))
+        .cornerRadius(10)
+        .overlay(
+            RoundedRectangle(cornerRadius: 10)
+                .stroke(themeManager.currentTheme.accent.opacity(0.3), lineWidth: 1)
+        )
+    }
+}
+
+// MARK: - Writing Header (Fixed)
+
+struct WritingHeaderView: View {
+    // Use let for prompt as the card doesn't modify it directly
+    let prompt: String 
+    let isAIGenerated: Bool
+
+    var body: some View {
+        ExpandablePromptCardView(
+            prompt: prompt, // Pass the String value
+            isAIGenerated: isAIGenerated
+        )
+        .padding(.horizontal) 
+        .padding(.top) 
+        .padding(.bottom, 8) 
+    }
+}
+
+// MARK: - Scrollable Content
+
+struct WritingScrollContentView: View {
+    @EnvironmentObject var viewModel: WritingViewModel
+    @EnvironmentObject var themeManager: ThemeManager
+    
+    // Bindings and State needed for the scrollable content
+    @Binding var content: String
+    @Binding var prompt: String // Needed for genre change -> prompt update
+    @Binding var isLoadingPrompt: Bool // Needed for genre change
+    let writingMode: WritingEntry.WritingMode
+    let editingEntry: WritingEntry? // Pass optional editing entry
+    let minimumWordCountValue: Int
+    let isBelowMinimumWordCount: Bool
+    let isAboveMaximumWordCount: Bool // Keep for consistency, even if always false
+    let wordCount: Int
+    let textEditorBackground: Color
+    let tagBackgroundColor: Color
+    let tagTextColor: Color
+    let draftPromptKey: String // Pass key if needed for genre change logic
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            // Genre Selector moved inside ScrollView
+            GenreSelectorView(
+                onGenreSelected: { newGenre in
+                    isLoadingPrompt = true
+                    Task {
+                        do {
+                            let newPrompt = try await viewModel.changeGenreAndWait(newGenre)
+                            await MainActor.run {
+                                prompt = newPrompt // Update the bound prompt
+                                UserDefaults.standard.set(prompt, forKey: draftPromptKey)
+                                isLoadingPrompt = false
+                            }
+                        } catch {
+                            await MainActor.run {
+                                print("Error changing genre: \(error.localizedDescription)")
+                                isLoadingPrompt = false
+                            }
+                        }
+                    }
+                },
+                hasStartedWriting: editingEntry != nil || !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                isEditing: editingEntry != nil
+            )
+            
+            // Combine "Your Writing" label and Word Count
+            HStack {
+                Text(writingMode == .storyteller ? "Your Story" : "Your Writing")
+                    .font(.headline)
+                    .foregroundColor(themeManager.currentTheme.subtitle)
+                Spacer()
+                WordCountView(
+                    wordCount: wordCount,
+                    writingMode: writingMode,
+                    minimumWordCount: minimumWordCountValue,
+                    isBelowMinimum: isBelowMinimumWordCount,
+                    isAboveMaximum: isAboveMaximumWordCount,
+                    textColor: themeManager.currentTheme.text,
+                    subtitleColor: themeManager.currentTheme.subtitle
+                )
+            }
+            
+            WritingTextEditorView(
+                content: $content,
+                backgroundColor: textEditorBackground,
+                textColor: themeManager.currentTheme.text,
+                subtitleColor: themeManager.currentTheme.subtitle // Passed but unused now
+            )
+        }
+        .padding(.horizontal) // Add horizontal padding to scroll content
+        .padding(.vertical) // Add vertical padding to scroll content
+    }
+}
+
 // MARK: - Preview
 
 #Preview {
-    WritingView(editingEntry: nil)
-        .environmentObject(ThemeManager.shared)
-        .environmentObject(WritingViewModel())
+    // Wrap in NavigationView for preview context
+    NavigationView {
+        WritingView(editingEntry: nil)
+            .environmentObject(ThemeManager.shared)
+            .environmentObject(WritingViewModel())
+            // Add navigation bar items for preview if needed
+            .navigationTitle("New Entry")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Save") { /* Preview action */ }
+                }
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("Cancel") { /* Preview action */ }
+                }
+            }
+    }
 }

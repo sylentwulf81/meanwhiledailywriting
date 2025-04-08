@@ -1,5 +1,8 @@
 import SwiftUI
 
+// Define destination type
+struct WritingDestination: Hashable {}
+
 struct EntriesTab: View {
     @EnvironmentObject var themeManager: ThemeManager
     @EnvironmentObject var viewModel: WritingViewModel
@@ -8,19 +11,38 @@ struct EntriesTab: View {
     @Binding var selectedFilter: EntryFilter
     @Binding var isLoading: Bool
     @Binding var isViewingEntry: Bool
+    @State private var isRefreshing = false
     
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 0) {
-                // Title in same position/style as Collection view
-                Text("Journal")
-                    .font(.largeTitle)
-                    .fontWeight(.bold)
-                    .foregroundColor(themeManager.currentTheme.title)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal)
-                    .padding(.top)
-                    .background(themeManager.currentTheme.background)
+                // Title with refresh button
+                HStack {
+                    Text("Journal")
+                        .font(.largeTitle)
+                        .fontWeight(.bold)
+                        .foregroundColor(themeManager.currentTheme.title)
+                    
+                    Spacer()
+                    
+                    Button(action: {
+                        Task {
+                            await refreshEntries()
+                        }
+                    }) {
+                        Image(systemName: isRefreshing ? "arrow.triangle.2.circlepath.circle.fill" : "arrow.triangle.2.circlepath.circle")
+                            .font(.system(size: 22))
+                            .foregroundColor(themeManager.currentTheme.accent)
+                            .opacity(isRefreshing ? 0.7 : 1.0)
+                    }
+                    .disabled(isRefreshing)
+                    .buttonStyle(BorderlessButtonStyle())
+                    .padding(.trailing, 8)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal)
+                .padding(.top)
+                .background(themeManager.currentTheme.background)
                 
                 // Content area
                 if viewModel.entries.isEmpty && !isLoading {
@@ -44,6 +66,22 @@ struct EntriesTab: View {
             }
             .background(themeManager.currentTheme.background)
             .navigationBarHidden(true)
+            .navigationTitle("Journal")
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    if isRefreshing {
+                        SwiftUI.ProgressView()
+                    } else {
+                        Button(action: { Task { await refreshEntries() } }) {
+                            Image(systemName: "arrow.clockwise")
+                                .foregroundColor(themeManager.effectiveTheme.accent)
+                        }
+                    }
+                }
+            }
+            .navigationDestination(for: WritingDestination.self) { _ in
+                WritingView()
+            }
             .onAppear {
                 // Ensure loading state is eventually reset
                 if isLoading {
@@ -51,8 +89,39 @@ struct EntriesTab: View {
                         isLoading = false
                     }
                 }
+                
+                // Refresh entries when view appears
+                Task {
+                    await refreshEntries()
+                }
+                
+                isViewingEntry = false
             }
         }
+    }
+    
+    private func refreshEntries() async {
+        // Don't refresh if we're already refreshing or if we're viewing an entry
+        guard !isRefreshing && !isViewingEntry else { return }
+        
+        isRefreshing = true
+        
+        do {
+            // First try to sync with cloud if enabled
+            if viewModel.useCloudSync {
+                try await viewModel.syncWithCloud()
+            }
+            
+            // Then refresh entries from local storage
+            try await viewModel.refreshEntries()
+            
+            // Small delay to make the refresh animation visible
+            try await Task.sleep(nanoseconds: 500_000_000) // 0.5 second
+        } catch {
+            print("Error refreshing entries: \(error.localizedDescription)")
+        }
+        
+        isRefreshing = false
     }
 }
 

@@ -1,7 +1,7 @@
 import SwiftUI
 
 // Define a struct to hold version information
-struct VersionInfo: Identifiable {
+struct VersionInfo: Identifiable, Equatable {
     let id = UUID()
     let version: String      // Version number (e.g., "1.0.2")
     let buildNumber: String  // Build number (e.g., "104")
@@ -12,6 +12,11 @@ struct VersionInfo: Identifiable {
     let generalFeatures: [String]  // General features not in any specific category
     let userFeatures: [String]     // Features for end-users
     let developerFeatures: [String] // Features for developers
+    
+    // Add Equatable conformance
+    static func == (lhs: VersionInfo, rhs: VersionInfo) -> Bool {
+        return lhs.version == rhs.version && lhs.buildNumber == rhs.buildNumber
+    }
     
     // Legacy support for existing code
     var description: AttributedString {
@@ -78,12 +83,35 @@ struct AppVersionHistory {
     
     // Array of all versions, newest first
     static let versions: [VersionInfo] = [
-        // Version 1.0.3
+        // Version 1.0.7 - Current Release
+        VersionInfo(
+            version: "1.0.7",
+            buildNumber: "14",
+            name: "Mulholland",
+            releaseDate: createDate(year: 2025, month: 4, day: 5),
+            generalFeatures: [
+                "UI improvements and restored functionality"
+            ],
+            userFeatures: [
+                "Restored daily reminder functionality for writing sessions",
+                "Improved Settings organization with dedicated sections",
+                "Fixed version history display to show proper categorization",
+                "Enhanced iCloud backup and restore in settings"
+            ],
+            developerFeatures: [
+                "Fixed issue with duplicate version displays in version history",
+                "Restored developer tools in settings for debugging",
+                "Improved settings architecture with better state management",
+                "Enhanced code organization in settings components"
+            ]
+        ),
+        
+        // Version 1.0.6 - Mulholland Release
         VersionInfo(
             version: "1.0.6",
-            buildNumber: "13", // Update as needed
+            buildNumber: "13",
             name: "Mulholland",
-            releaseDate: createDate(year: 2025, month: 4, day: 4), // Update as needed
+            releaseDate: createDate(year: 2025, month: 4, day: 4),
             generalFeatures: [
                 "UI refinements and bug fixes related to settings and entry display."
             ],
@@ -103,7 +131,7 @@ struct AppVersionHistory {
             ]
         ),
         
-        // Version 1.0.1 - Mulholland Release
+        // Version 1.0.2 - Mulholland Release
         VersionInfo(
             version: "1.0.2",
             buildNumber: "12",
@@ -155,7 +183,7 @@ struct AppVersionHistory {
             ]
         ),
         
-        // Current version - Beta Release 0.5.5
+        // Beta Release 0.5.5
         VersionInfo(
             version: "0.5.5", 
             buildNumber: "27", 
@@ -179,7 +207,7 @@ struct AppVersionHistory {
             ]
         ),
         
-        // Current version - Beta Release 0.5.1
+        // Beta Release 0.5.1
         VersionInfo(
             version: "0.5.1", 
             buildNumber: "26", 
@@ -359,21 +387,22 @@ struct AppVersionHistory {
     static let versionGroups: [VersionGroup] = [
         VersionGroup(
             title: "Current Release",
-            versions: [versions.first!]  // Version 1.0
+            versions: [versions.first!]  // Current version (1.0.7)
         ),
         VersionGroup(
             title: "Beta Releases",
             versions: versions.filter { 
-                $0.version.starts(with: "0.5") 
+                $0.version.starts(with: "0.5") && $0.version != versions.first?.version
             }
         ),
         VersionGroup(
             title: "Alpha Releases",
             versions: versions.filter { 
-                $0.version.starts(with: "0.4") || 
+                ($0.version.starts(with: "0.4") || 
                 $0.version.starts(with: "0.3") || 
                 $0.version.starts(with: "0.2") || 
-                $0.version.starts(with: "0.1")
+                $0.version.starts(with: "0.1")) && 
+                $0.version != versions.first?.version
             }
         )
     ]

@@ -417,17 +417,6 @@ class CloudKitManager: ObservableObject {
         return try await database.records(matching: query)
     }
     
-    // Function to get the current user's CloudKit record name
-    func getUserRecordName() async -> String? {
-        do {
-            let userRecordID = try await container.userRecordID()
-            return userRecordID.recordName
-        } catch {
-            print("❌ Failed to fetch user record ID: \(error.localizedDescription)")
-            return nil
-        }
-    }
-    
     // MARK: - Zone Management
     private func createPrivateZoneIfNeeded() async throws {
         // Implementation of createPrivateZoneIfNeeded method

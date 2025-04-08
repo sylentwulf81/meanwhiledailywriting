@@ -38,6 +38,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
 struct meanwhileApp: App {
     @StateObject private var themeManager = ThemeManager.shared
     @StateObject private var viewModel = WritingViewModel()
+    @StateObject private var networkMonitor = NetworkMonitor.shared
     @AppStorage("reminderEnabled") private var reminderEnabled = false
     @AppStorage("reminderTime") private var reminderTimeString = "19:00"
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
@@ -55,6 +56,7 @@ struct meanwhileApp: App {
                 // .id(uiRefreshID) // Remove ID modifier
                 .environmentObject(themeManager)
                 .environmentObject(viewModel)
+                .environmentObject(networkMonitor) // Make network status available to all views
                 .preferredColorScheme(themeManager.colorScheme)
                 .onAppear {
                     setupApp()
@@ -66,11 +68,6 @@ struct meanwhileApp: App {
                         setupNotifications()
                     }
                 }
-                /* Remove .onReceive listener
-                .onReceive(NotificationCenter.default.publisher(for: Notification.Name("AppNeedsFullRefresh")).receive(on: RunLoop.main)) { _ in // Ensure execution on main thread
-                    // Force full UI refresh by changing the ID
-                    uiRefreshID = UUID()
-                }*/
         }
     }
     
@@ -113,7 +110,9 @@ struct meanwhileApp: App {
         }
         
         // Setup notifications if enabled (non-async work)
-        setupNotifications()
+        Task {
+            setupNotifications()
+        }
     }
     
     private func setupPrompts() async {
