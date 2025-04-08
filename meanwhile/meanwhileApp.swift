@@ -68,11 +68,6 @@ struct meanwhileApp: App {
                         setupNotifications()
                     }
                 }
-                /* Remove .onReceive listener
-                .onReceive(NotificationCenter.default.publisher(for: Notification.Name("AppNeedsFullRefresh")).receive(on: RunLoop.main)) { _ in // Ensure execution on main thread
-                    // Force full UI refresh by changing the ID
-                    uiRefreshID = UUID()
-                }*/
         }
     }
     
@@ -115,7 +110,9 @@ struct meanwhileApp: App {
         }
         
         // Setup notifications if enabled (non-async work)
-        setupNotifications()
+        Task {
+            setupNotifications()
+        }
     }
     
     private func setupPrompts() async {

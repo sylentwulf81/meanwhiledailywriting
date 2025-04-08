@@ -1,5 +1,8 @@
 import SwiftUI
 
+// Define destination type
+struct WritingDestination: Hashable {}
+
 struct EntriesTab: View {
     @EnvironmentObject var themeManager: ThemeManager
     @EnvironmentObject var viewModel: WritingViewModel
@@ -63,6 +66,22 @@ struct EntriesTab: View {
             }
             .background(themeManager.currentTheme.background)
             .navigationBarHidden(true)
+            .navigationTitle("Journal")
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    if isRefreshing {
+                        SwiftUI.ProgressView()
+                    } else {
+                        Button(action: { Task { await refreshEntries() } }) {
+                            Image(systemName: "arrow.clockwise")
+                                .foregroundColor(themeManager.effectiveTheme.accent)
+                        }
+                    }
+                }
+            }
+            .navigationDestination(for: WritingDestination.self) { _ in
+                WritingView()
+            }
             .onAppear {
                 // Ensure loading state is eventually reset
                 if isLoading {
@@ -75,6 +94,8 @@ struct EntriesTab: View {
                 Task {
                     await refreshEntries()
                 }
+                
+                isViewingEntry = false
             }
         }
     }

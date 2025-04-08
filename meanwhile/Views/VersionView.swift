@@ -251,6 +251,11 @@ struct VersionView: View {
     }
     
     private func getAppIcon() -> UIImage {
+        // Try loading the icon by the name used in the project settings
+        if let icon = UIImage(named: "DisplayAppIcon") {
+            return icon
+        }
+        
         if let icons = Bundle.main.infoDictionary?["CFBundleIcons"] as? [String: Any],
            let primaryIcon = icons["CFBundlePrimaryIcon"] as? [String: Any],
            let iconFiles = primaryIcon["CFBundleIconFiles"] as? [String],
@@ -263,6 +268,11 @@ struct VersionView: View {
            let primaryIconDictionary = iconsDictionary["CFBundlePrimaryIcon"] as? [String: Any],
            let iconName = primaryIconDictionary["CFBundleIconName"] as? String {
             return UIImage(named: iconName) ?? UIImage()
+        }
+        
+        // Try loading directly from the asset catalog
+        if let icon = UIImage(named: "meanwhile_logo_2") {
+            return icon
         }
         
         return UIImage(systemName: "pencil.line") ?? UIImage()

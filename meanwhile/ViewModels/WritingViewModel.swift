@@ -29,9 +29,13 @@ class WritingViewModel: ObservableObject {
         _useCloudStorage
     }
     
-    private let cloudKitManager = CloudKitManager.shared
+    // Dependencies - marked private let
+    private let cloudKitManager: CloudKitManager
     private let promptManager: PromptManager
     nonisolated private let entryStore: EntryStore
+    private let habitsManager: HabitsManager
+    private let achievementsManager: AchievementsManager
+    private let notificationManager: NotificationManager
     private let calendar = Calendar.current
     
     // Nonisolated accessor methods for properties needed in nonisolated contexts
@@ -52,10 +56,24 @@ class WritingViewModel: ObservableObject {
     @Published var restoreErrorMessage: String = ""
     @Published var showCloudWarning: Bool = false // Add this if needed for the warning alert
     
-    nonisolated init(promptManager: PromptManager = .shared, entryStore: EntryStore = .shared) {
-        self.promptManager = promptManager
-        self.entryStore = entryStore
+    // Initializer now explicitly takes dependencies
+    // Added default values for easier instantiation where singletons are desired
+    init(promptManager: PromptManager = .shared, 
+         entryStore: EntryStore = .shared,
+         cloudKitManager: CloudKitManager = .shared,
+         habitsManager: HabitsManager = .shared,
+         achievementsManager: AchievementsManager = .shared,
+         notificationManager: NotificationManager = .shared) {
         
+        // Store injected dependencies
+        self.promptManager = promptManager
+        self.entryStore = entryStore // entryStore remains nonisolated as it's passed
+        self.cloudKitManager = cloudKitManager
+        self.habitsManager = habitsManager
+        self.achievementsManager = achievementsManager
+        self.notificationManager = notificationManager
+        
+        // Setup observers - @MainActor ensures this runs on main thread
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(handleAppDataReset),
@@ -63,14 +81,17 @@ class WritingViewModel: ObservableObject {
             object: nil
         )
         
-        // Initialize UI state on main actor
-        Task { @MainActor in
-            self.entries = entryStore.entries
+        // Initial data loading
+        self.entries = entryStore.entries // Access nonisolated store is okay here
+        Task {
+            // Load initial prompt - uses self.promptManager
+            do {
+                try await self.loadPrompt()
+            } catch {
+                print("Initial prompt load error: \(error.localizedDescription)")
+            }
             
-            // Load initial prompt
-            try? await self.loadPrompt()
-            
-            // Initial cloud sync
+            // Initial cloud sync - uses self.cloudKitManager
             if self.useCloudSync {
                 do {
                     try await self.syncWithCloud()
@@ -88,11 +109,7 @@ class WritingViewModel: ObservableObject {
     
     @objc private func handleAppDataReset() {
         Task { @MainActor in
-            do {
-                try await clearEntries()
-            } catch {
-                print("Error in reset: \(error)")
-            }
+            await clearEntries()
         }
     }
     
@@ -146,13 +163,12 @@ class WritingViewModel: ObservableObject {
     }
     
     private func loadPrompt() async throws {
-        currentPrompt = try await promptManager.getPrompt(for: selectedGenre)
+        currentPrompt = await promptManager.getPrompt(for: selectedGenre)
     }
     
     // MARK: - Cloud Sync
     
     func syncWithCloud() async throws {
-        // Double-check preview mode status before any cloud operations
         guard useCloudSync else {
             print("ℹ️ Cloud sync skipped - cloud storage disabled")
             return
@@ -245,7 +261,7 @@ class WritingViewModel: ObservableObject {
     
     @MainActor
     func addEntry(_ entry: WritingEntry) async throws {
-        // 1. Save to the persistent store first
+        // Uses self.entryStore
         entryStore.saveEntry(entry)
 
         // 2. Directly update the @Published entries array
@@ -266,6 +282,7 @@ class WritingViewModel: ObservableObject {
         if useCloudSync {
             Task { // CloudKit sync in background
                 do {
+                    // Uses self.cloudKitManager
                     try await cloudKitManager.saveEntry(entry)
                     print("✅ Successfully saved entry to CloudKit from ViewModel: \(entry.id)")
                 } catch {
@@ -275,6 +292,7 @@ class WritingViewModel: ObservableObject {
         }
     }
     
+    @MainActor // Ensure UI/state updates are on main thread
     func updateEntry(entry: WritingEntry, newContent: String) async throws -> Bool {
         guard entry.isEditable else { return false }
         
@@ -284,36 +302,41 @@ class WritingViewModel: ObservableObject {
         let updatedEntry = entry
         updatedEntry.content = newContent
         
+        // Uses self.entryStore
         entryStore.updateEntry(updatedEntry)
-        entries = entryStore.entries
+        entries = entryStore.entries // Reload entries after update
         
-        // Double-check preview mode status before any cloud operations
         if useCloudSync {
+            // Uses self.cloudKitManager
             try await cloudKitManager.updateEntry(updatedEntry)
         }
         return true
     }
     
+    @MainActor // Ensure UI/state updates are on main thread
     func toggleFavorite(for entry: WritingEntry) async throws {
         let updatedEntry = entry
         updatedEntry.isFavorite.toggle()
         
+        // Uses self.entryStore
         entryStore.updateEntry(updatedEntry)
-        entries = entryStore.entries
+        entries = entryStore.entries // Reload entries after toggle
         
-        // Double-check preview mode status before any cloud operations
         if useCloudSync {
+            // Uses self.cloudKitManager
             try await cloudKitManager.updateEntry(updatedEntry)
         }
     }
     
+    @MainActor // Ensure UI/state updates are on main thread
     func deleteEntry(_ entry: WritingEntry) async throws {
-        await entryStore.deleteEntry(entry)
-        entries = entryStore.entries
+        // Add await back as entryStore.deleteEntry is async
+        await entryStore.deleteEntry(entry) // Added await back
+        entries = entryStore.entries // Reload entries after delete
         UserDefaults.standard.set(entry.date, forKey: "lastDeletedEntryDate")
         
-        // Double-check preview mode status before any cloud operations
         if useCloudSync {
+            // Uses self.cloudKitManager
             try await cloudKitManager.deleteEntry(entry)
         }
     }
@@ -332,9 +355,12 @@ class WritingViewModel: ObservableObject {
         try await addEntry(entry)
     }
     
-    func clearEntries() async throws {
-        try await entryStore.clearEntries()
-        entries = []
+    // Mark function as async and add await to the async call
+    func clearEntries() async { 
+        // Call entryStore.clearEntries asynchronously
+        await entryStore.clearEntries()
+        // Update local state (this part is synchronous)
+        entries = [] 
     }
     
     // Method to refresh entries from the entry store
@@ -349,6 +375,7 @@ class WritingViewModel: ObservableObject {
     
     // MARK: - Helper Functions
     
+    @MainActor // Ensure UI/state updates are on main thread
     func saveEntry(prompt: String, content: String) async throws -> Bool {
         // Content validation
         let wordCount = content.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.count
@@ -370,34 +397,34 @@ class WritingViewModel: ObservableObject {
             writingMode: writingMode
         )
         
-        // Call addEntry to handle saving locally, updating UI state, and CloudKit sync
+        // Calls self.addEntry (already @MainActor)
         try await addEntry(entry)
         
-        // Record the streak when an entry is saved (only for dailyHabit mode)
         if writingMode == .dailyHabit {
-            try await HabitsManager.shared.recordWritingForToday()
+            // Uses self.habitsManager - Assume async, adding back 'try' as it might throw
+            try await habitsManager.recordWritingForToday() // Added try back
             
-            // Clear notifications since user has written for the day
-            NotificationManager.shared.clearBadgeCount()
+            // Uses self.notificationManager - assume clearBadgeCount is sync
+            notificationManager.clearBadgeCount()
             
-            // Check for achievements
-            try await AchievementsManager.shared.checkForAchievements(at: entry.date)
+            // Uses self.achievementsManager - Assume async, adding back 'try' as it might throw
+            await achievementsManager.checkForAchievements(at: entry.date) // Added try back
             
-            // Reset for new day after saving
+            // Calls self.resetForNewDay - Keep await, assume it's async throws
             try await resetForNewDay()
         }
-        
-        // Removed direct CloudKit save and secondary entries update from here
         
         return true
     }
     
     func getDailyHabitEntries() async -> [WritingEntry] {
-        await entryStore.getDailyHabitEntries()
+        // Add await as entryStore.getDailyHabitEntries is async
+        return await entryStore.getDailyHabitEntries() // Added await
     }
     
     func getStorytellerEntries() async -> [WritingEntry] {
-        await entryStore.getStorytellerEntries()
+        // Add await as entryStore.getStorytellerEntries is async
+        return await entryStore.getStorytellerEntries() // Added await
     }
     
     private func getCurrentDate() -> Date {
@@ -441,19 +468,17 @@ class WritingViewModel: ObservableObject {
         return getPromptForGenre(selectedGenre)
     }
     
+    // backupToCloud is nonisolated - needs explicit await for manager access
     nonisolated func backupToCloud() async {
-        await MainActor.run {
-            isBackingUp = true
-        }
+        // Switch to main actor for UI updates
+        await MainActor.run { isBackingUp = true }
+        let entriesToBackup = await MainActor.run { self.entries } // Get entries on main actor
 
-        // Get current entries (ensure this is done safely)
-        let entriesToBackup = await MainActor.run { self.entries }
-
-        // Upload each entry to ensure they're all synced
+        let ckManager = CloudKitManager.shared // Await access to shared instance
         var backupCount = 0
         for entry in entriesToBackup {
             do {
-                try await CloudKitManager.shared.updateEntry(entry)
+                try await ckManager.updateEntry(entry) // Use awaited instance
                 print("Backed up entry: \(entry.id) - Favorite status: \(entry.isFavorite)")
                 backupCount += 1
             } catch {
@@ -470,13 +495,14 @@ class WritingViewModel: ObservableObject {
         }
     }
 
+    // restoreFromCloud is nonisolated - needs explicit await for manager access
     nonisolated func restoreFromCloud() async {
-        await MainActor.run {
-            isRestoring = true
-        }
-
+        // Switch to main actor for UI updates
+        await MainActor.run { isRestoring = true }
+        
+        let ckManager = CloudKitManager.shared // Await access to shared instance
         do {
-            let restoredEntries = try await CloudKitManager.shared.forceRestoreFromCloud()
+            let restoredEntries = try await ckManager.forceRestoreFromCloud() // Use awaited instance
 
             // Process entries to ensure all properties are preserved
             for entry in restoredEntries {

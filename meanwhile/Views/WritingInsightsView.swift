@@ -229,16 +229,16 @@ struct WritingInsightsView: View {
             startDate = nil
         }
         
-        // Fetch data from HabitsManager using await
+        // Fetch data from HabitsManager using await where needed
         let totalWordCount = await habitsManager.getTotalWordCount(since: startDate)
         let totalSessions = await habitsManager.getTotalSessions(since: startDate)
         let averageWordCount = await habitsManager.getAverageWordCount(since: startDate)
         let mostProductiveDay = await habitsManager.getMostProductiveDay(since: startDate)
         let mostProductiveHour = await habitsManager.getMostProductiveHour(since: startDate)
         
-        // Streaks are not timeframe-specific in HabitsManager currently
-        let currentStreak = await habitsManager.currentStreak // Get latest streak info
-        let longestStreak = await habitsManager.longestStreak
+        // Streaks are synchronous properties on the manager
+        let currentStreak = habitsManager.currentStreak // Remove await
+        let longestStreak = habitsManager.longestStreak // Remove await
         
         // Create the new insights struct
         insights = CalculatedInsights(

@@ -214,205 +214,143 @@ struct PromptTesterView: View {
             prompt = ""
         }
         
-        do {
-            // Special handling for Dreamy genre - prioritize AI generation for testing
-            if selectedGenre == .dreamy {
-                // Check AI availability outside of view update cycle
-                let localCanUseAI = limitManager.canGenerateAIPrompt()
-                
-                // Cache the result for UI display
-                await MainActor.run {
-                    canUseAI = localCanUseAI
-                }
-                
-                if localCanUseAI {
-                    // Try to generate a new AI prompt directly
-                    let generatedPrompt = await localGenerator.generatePrompt(for: selectedGenre)
-                    
-                    await MainActor.run {
-                        if !generatedPrompt.text.isEmpty {
-                            prompt = generatedPrompt.text
-                            promptSource = generatedPrompt.source
-                            promptHistory.insert((text: generatedPrompt.text, source: generatedPrompt.source), at: 0)
-                            if promptHistory.count > 10 {
-                                promptHistory.removeLast()
-                            }
-                            lastGenerationTime = Date()
-                        }
-                        isGenerating = false
-                    }
-                    
-                    // Update AI state after generation
-                    updateAIState()
-                    
-                    // Share AI-generated prompt to help build the database
-                    if generatedPrompt.source == .ai {
-                        do {
-                            try await cloudKitManager.saveSharedPrompt(generatedPrompt.text, genre: selectedGenre)
-                        } catch {
-                            print("Failed to share AI prompt: \(error.localizedDescription)")
-                        }
-                    }
-                    
-                    return
-                } else {
-                    // If AI limit reached, use local fallback
-                    await generateLocalFallbackPrompt()
-                    return
-                }
-            }
+        // Special handling for Dreamy genre
+        if selectedGenre == .dreamy {
+            let localCanUseAI = limitManager.canGenerateAIPrompt()
+            await MainActor.run { canUseAI = localCanUseAI }
             
-            // For non-Dreamy genres, try to get a shared prompt first 
-            let sharedPrompt: String?
-            do {
-                sharedPrompt = try await cloudKitManager.fetchSharedPrompts(for: selectedGenre, limit: 1).first
-            } catch {
-                sharedPrompt = nil
-            }
-            
-            if let sharedPrompt = sharedPrompt {
+            if localCanUseAI {
+                let generatedPrompt = await localGenerator.generatePrompt(for: selectedGenre)
                 await MainActor.run {
-                    prompt = sharedPrompt
-                    promptSource = .local
-                    promptHistory.insert((text: sharedPrompt, source: .local), at: 0)
-                    if promptHistory.count > 10 {
-                        promptHistory.removeLast()
+                    if !generatedPrompt.text.isEmpty {
+                        prompt = generatedPrompt.text
+                        promptSource = generatedPrompt.source
+                        promptHistory.insert((text: generatedPrompt.text, source: generatedPrompt.source), at: 0)
+                        if promptHistory.count > 10 {
+                            promptHistory.removeLast()
+                        }
+                        lastGenerationTime = Date()
                     }
                     isGenerating = false
                 }
+                updateAIState()
                 
-                // Increment usage count
-                do {
-                    try await cloudKitManager.incrementPromptUsage(sharedPrompt)
-                } catch {
-                    // Log error but continue - this is a non-critical operation
-                    print("Failed to increment prompt usage: \(error.localizedDescription)")
-                    // Don't show error to user as getting the prompt still succeeded
+                // Share AI-generated prompt
+                if generatedPrompt.source == .ai {
+                    Task.detached {
+                        do {
+                            // Keep try await
+                            try await self.cloudKitManager.saveSharedPrompt(generatedPrompt.text, genre: self.selectedGenre)
+                            print("✅ Shared AI prompt successfully")
+                        } catch {
+                            print("❌ Failed to share AI prompt: \(error.localizedDescription)")
+                        }
+                    }
                 }
                 return
+            } else {
+                await generateLocalFallbackPrompt(reason: "AI limit reached")
+                return
             }
-            
-            // If no shared prompt available, generate new one
-            let generatedPrompt = await localGenerator.generatePrompt(for: selectedGenre)
-            
+        }
+        
+        // For non-Dreamy genres
+        // Expect String? and use try await
+        let sharedPromptText: String? 
+        do {
+            // Use try await, expect [String], get .first
+            sharedPromptText = try await cloudKitManager.fetchSharedPrompts(for: selectedGenre, limit: 1).first 
+        } catch {
+            print("❌ Error fetching shared prompts: \(error.localizedDescription)")
+            sharedPromptText = nil
+        }
+
+        // Use the fetched String?
+        if let spText = sharedPromptText {
             await MainActor.run {
-                if !generatedPrompt.text.isEmpty {
-                    prompt = generatedPrompt.text
-                    promptSource = generatedPrompt.source
-                    promptHistory.insert((text: generatedPrompt.text, source: generatedPrompt.source), at: 0)
-                    if promptHistory.count > 10 {
-                        promptHistory.removeLast()
-                    }
-                    lastGenerationTime = Date()
-                }
+                prompt = spText 
+                promptSource = .local
+                promptHistory.insert((text: spText, source: .local), at: 0)
+                if promptHistory.count > 10 { promptHistory.removeLast() }
+                lastGenerationTime = Date()
                 isGenerating = false
             }
-            
-            // Update AI state after generation
-            updateAIState()
-            
-            // Only share AI-generated prompts
-            if generatedPrompt.source == .ai {
+            // Increment usage count using the String
+            Task.detached {
                 do {
-                    try await cloudKitManager.saveSharedPrompt(generatedPrompt.text, genre: selectedGenre)
+                    // Keep try await, pass the String
+                    try await cloudKitManager.incrementPromptUsage(spText)
+                    print("✅ Incremented usage for shared prompt: \(spText.prefix(30))...")
                 } catch {
-                    print("Failed to share AI prompt: \(error.localizedDescription)")
-                    // This is non-critical - the prompt was still generated
-                    // Optionally show a non-intrusive message that sharing failed
+                    print("❌ Failed to increment shared prompt usage: \(error.localizedDescription)")
                 }
             }
-            
-        } catch {
-            await MainActor.run {
-                let errorStr = error.localizedDescription
-                
-                // Special handling for AI limit reached
-                if errorStr.contains("Daily API limit reached") {
-                    // Try again with local prompt
-                    Task {
-                        await generateLocalFallbackPrompt()
-                    }
-                } else {
-                    errorMessage = "Failed to generate prompt: \(errorStr)"
-                    isGenerating = false
-                }
-            }
-            
-            // Update AI state after error
-            updateAIState()
+        } else {
+            // No shared prompt available, generate locally
+            await generateLocalFallbackPrompt(reason: "No shared prompt available or fetch failed")
         }
     }
     
-    private func generateLocalFallbackPrompt() async {
-        // This is called when the AI limit is reached to fallback to local prompts
-        if let localPrompt = await localGenerator.generateLocalPromptFallback(for: selectedGenre) {
+    private func generateLocalFallbackPrompt(reason: String) async {
+        print("Using local fallback prompt. Reason: \(reason)")
+        // Show alert only if the reason is AI limit reached
+        if reason.contains("AI limit reached") {
             await MainActor.run {
-                prompt = localPrompt.text
-                promptSource = .local
-                promptHistory.insert((text: localPrompt.text, source: .local), at: 0)
-                if promptHistory.count > 10 {
-                    promptHistory.removeLast()
-                }
-                lastGenerationTime = Date()
-                
-                // Always show the limit alert when using local fallback for Dreamy
-                if selectedGenre == .dreamy {
-                    showLimitAlert = true
-                }
-                
-                isGenerating = false
-                // Ensure UI state reflects AI limit reached
-                canUseAI = false
-            }
-            
-            // Update AI state to ensure it's current
-            updateAIState()
-            
-            // Don't share local fallback prompts
-        } else {
-            await MainActor.run {
-                errorMessage = "Failed to generate a fallback prompt"
-                isGenerating = false
+                showLimitAlert = true
             }
         }
+        
+        let generatedPrompt = await localGenerator.generatePrompt(for: selectedGenre)
+        await MainActor.run {
+            if !generatedPrompt.text.isEmpty {
+                prompt = generatedPrompt.text
+                promptSource = .local // Fallback is always local
+                promptHistory.insert((text: generatedPrompt.text, source: .local), at: 0)
+                if promptHistory.count > 10 { promptHistory.removeLast() }
+                lastGenerationTime = Date() // Apply cooldown even for fallback
+            }
+            isGenerating = false
+        }
+        // Update AI state after fallback generation
+        updateAIState()
     }
     
     private func loadSharedPrompts() async {
-        await MainActor.run {
-            isLoadingShared = true
-            errorMessage = nil
-        }
-        
+        await MainActor.run { isLoadingShared = true }
+        var prompts: [String] = [] // Expect [String]
         do {
-            let prompts = try await cloudKitManager.fetchSharedPrompts(for: selectedGenre, limit: 5)
-            await MainActor.run {
-                sharedPrompts = prompts
-                isLoadingShared = false
-            }
+            // Use try await
+            prompts = try await cloudKitManager.fetchSharedPrompts(for: selectedGenre, limit: 5)
         } catch {
             await MainActor.run {
-                errorMessage = "Failed to load shared prompts: \(error.localizedDescription)"
+                errorMessage = "Error loading shared prompts: \(error.localizedDescription)"
                 isLoadingShared = false
             }
+            return // Exit if fetch fails
+        }
+        await MainActor.run {
+            sharedPrompts = prompts // Assign the fetched [String]
+            isLoadingShared = false
         }
     }
     
-    private func useSharedPrompt(_ sharedPrompt: String) async {
+    private func useSharedPrompt(_ sharedPromptText: String) async {
         await MainActor.run {
-            prompt = sharedPrompt
-            promptSource = .local
-            promptHistory.insert((text: sharedPrompt, source: .local), at: 0)
-            if promptHistory.count > 10 {
-                promptHistory.removeLast()
-            }
+            prompt = sharedPromptText
+            promptSource = .local // Shared prompts treated as local for history
+            promptHistory.insert((text: sharedPromptText, source: .local), at: 0)
+            if promptHistory.count > 10 { promptHistory.removeLast() }
         }
         
-        // Increment usage count
-        do {
-            try await cloudKitManager.incrementPromptUsage(sharedPrompt)
-        } catch {
-            // Log error but continue - this is non-critical
-            print("Failed to increment prompt usage: \(error.localizedDescription)")
+        // Increment usage directly using the text
+        Task.detached {
+            do {
+                // Keep try await, pass the String
+                try await cloudKitManager.incrementPromptUsage(sharedPromptText)
+                print("✅ Incremented usage for used shared prompt: \(sharedPromptText.prefix(30))...")
+            } catch {
+                print("❌ Failed to increment used shared prompt usage: \(error.localizedDescription)")
+            }
         }
     }
 }
