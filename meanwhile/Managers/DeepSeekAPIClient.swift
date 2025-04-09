@@ -76,6 +76,54 @@ actor DeepSeekAPIClient {
     private let limitManager = DeepSeekLimitManager.shared
     private let model = "deepseek-chat"
     
+    // Array of system prompts to enhance variety
+    private let systemPrompts = [
+        "You are a creative writing assistant specializing in generating surreal, dreamy writing prompts for creative fiction. Your prompts should be concise, atmospheric, and focus on making the ordinary feel strange and dreamlike.",
+        "You are a writing prompt generator specializing in the unusual and surreal. Your prompts should evoke the feeling of a dream that's just on the edge of becoming a nightmare, without ever tipping over.",
+        "You are a dream interpreter who creates writing prompts based on the strange logic of the unconscious mind. Your prompts should blend reality with the impossible in subtle, unsettling ways.",
+        "You are an expert in surrealist fiction who creates writing prompts that blend everyday experiences with the uncanny and strange. Your prompts should leave the reader questioning what is real."
+    ]
+    
+    // Array of user prompt templates to enhance variety
+    private let promptTemplates = [
+        """
+        Please generate a surreal, dreamlike writing prompt in the style of David Lynch's films and writing. 
+        The prompt should be 50-70 words long and should:
+        - Focus on mundane elements becoming uncanny
+        - Create a sense of unease from everyday situations
+        - Avoid explicit horror, violence, gore, or explicit content
+        - Be written as a single paragraph without any formatting or labels
+        - Not include "Prompt:" or any other labels
+        - Not include any optional challenges or additional sections
+        - Be written in a way that encourages the user to write a creative story or continuation of the prompt
+        - DO NOT use the names Linda, Laura, or Diane in your prompt
+        - Include unusual locations like abandoned industrial areas, strange small towns, or liminal spaces
+        """,
+        
+        """
+        Create a surreal, dreamlike writing prompt that could inspire a Twin Peaks episode.
+        The prompt should be 50-70 words long and must:
+        - Transform ordinary objects or settings into something uncanny or mysterious
+        - Create an atmosphere of underlying dread without explicit horror
+        - Avoid using common character names (especially Linda, Laura, or Diane)
+        - Include unusual imagery like strange animals, unexplained phenomena, or distorted perceptions
+        - Be written as a single paragraph with no labels or formatting
+        - Never include diners, cafes, or restaurants as the main setting
+        """,
+        
+        """
+        Write a surreal, dreamlike writing prompt that feels like it could be from a forgotten episode of The Twilight Zone.
+        Requirements:
+        - 50-70 words in a single paragraph
+        - Focus on a seemingly normal situation that gradually reveals itself to be impossible or unsettling
+        - Include strange temporal effects, déjà vu, or perception shifts
+        - Avoid using the names Linda, Laura, or Diane
+        - No explicit violence or horror
+        - Do not use diners or cafes as settings
+        - Include no labels, formatting, or additional instructions
+        """
+    ]
+    
     private init() {}
     
     func generateDreamyPrompt() async throws -> GeneratedPrompt {
@@ -87,26 +135,17 @@ actor DeepSeekAPIClient {
         
         logger.info("Starting DeepSeek API call for Dreamy prompt generation")
         
-        let prompt = """
-        Please generate a surreal, dreamlike writing prompt in the style of David Lynch's films and writing. 
-        The prompt should be 50-70 words long and should:
-        - Focus on mundane elements becoming uncanny
-        - Create a sense of unease from everyday situations
-        - Avoid explicit horror, violence, gore, or explicit content
-        - Be written as a single paragraph without any formatting or labels
-        - Not include "Prompt:" or any other labels
-        - Not include any optional challenges or additional sections
-        - Be written in a way that encourages the user to write a creative story or continuation of the prompt
-        - sometimes include dialogue
-        """
+        // Select random system prompt and user prompt for variety
+        let systemPrompt = systemPrompts.randomElement() ?? systemPrompts[0]
+        let userPrompt = promptTemplates.randomElement() ?? promptTemplates[0]
         
         let requestBody: [String: Any] = [
             "model": "deepseek-chat",
             "messages": [
-                ["role": "system", "content": "You are a creative writing assistant specializing in generating surreal, dreamy writing prompts for creative fiction. Your prompts should be concise, atmospheric, and focus on making the ordinary feel strange and dreamlike."],
-                ["role": "user", "content": prompt]
+                ["role": "system", "content": systemPrompt],
+                ["role": "user", "content": userPrompt]
             ],
-            "temperature": 0.8,
+            "temperature": 0.9, // Increased for more variety
             "max_tokens": 150
         ]
         
@@ -150,7 +189,15 @@ actor DeepSeekAPIClient {
             throw NSError(domain: "DeepSeekAPI", code: -1, userInfo: [NSLocalizedDescriptionKey: "No prompt generated"])
         }
         
-        let trimmedPrompt = promptText.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Process the prompt to ensure it's clean and meets requirements
+        var trimmedPrompt = promptText.trimmingCharacters(in: .whitespacesAndNewlines)
+        
+        // Remove any prompt: prefix or labels that might have been added
+        if trimmedPrompt.lowercased().hasPrefix("prompt:") {
+            let index = trimmedPrompt.index(trimmedPrompt.startIndex, offsetBy: 7)
+            trimmedPrompt = String(trimmedPrompt[index...]).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        
         logger.info("Successfully generated Dreamy prompt via DeepSeek API")
         
         // Increment usage count for today after successful generation
