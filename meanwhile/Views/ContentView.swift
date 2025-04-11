@@ -21,18 +21,48 @@ struct ContentView: View {
     @State private var isLoading = false
     @State private var syncTask: Task<Void, Never>?
     @State private var lastThemeUpdate = Date()
+    @State private var showingWritingSheet = false
     
     private let isIPad = UIDevice.current.userInterfaceIdiom == .pad
     private let syncTimer = Timer.publish(every: 900, on: .main, in: .common).autoconnect()
+
+    init() {
+        // Configure tab bar appearance
+        let tabBarAppearance = UITabBarAppearance()
+        tabBarAppearance.configureWithTransparentBackground()
+        tabBarAppearance.stackedLayoutAppearance.normal.titlePositionAdjustment = UIOffset(horizontal: 0, vertical: -3)
+        tabBarAppearance.stackedLayoutAppearance.selected.titlePositionAdjustment = UIOffset(horizontal: 0, vertical: -3)
+        
+        // Adjust icon size
+        tabBarAppearance.stackedLayoutAppearance.normal.iconColor = .gray
+        tabBarAppearance.stackedLayoutAppearance.selected.iconColor = .systemBlue
+        
+        // Make tab bar more compact
+        if let font = UIFont.systemFont(ofSize: 10) as? UIFont {
+            tabBarAppearance.stackedLayoutAppearance.normal.titleTextAttributes = [.font: font]
+            tabBarAppearance.stackedLayoutAppearance.selected.titleTextAttributes = [.font: font]
+        }
+        
+        UITabBar.appearance().standardAppearance = tabBarAppearance
+        UITabBar.appearance().scrollEdgeAppearance = tabBarAppearance
+        UITabBar.appearance().itemSpacing = 2
+        UITabBar.appearance().itemWidth = 52
+    }
 
     var body: some View {
         Group {
             if isIPad {
                 iPadLayout()
                     .environmentObject(navigationManager)
+                    .sheet(isPresented: $showingWritingSheet) {
+                        WritingView()
+                    }
             } else {
                 iPhoneLayout()
                     .environmentObject(navigationManager)
+                    .sheet(isPresented: $showingWritingSheet) {
+                        WritingView()
+                    }
             }
         }
         .onAppear {
@@ -167,12 +197,14 @@ private extension ContentView {
             VStack(spacing: 0) {
                 tabContent
                 
-                // 3. Tab bar
-                TabBar(selectedTab: $selectedTab)
+                // 3. Custom tab bar background
+                Rectangle()
+                    .fill(themeManager.effectiveTheme.background)
+                    .frame(height: 49) // Standard tab bar height
+                    .overlay(TabBar(selectedTab: $selectedTab))
             }
             
             // 4. Floating button
-            // Show only on tab 0 AND when navigation path for tab 0 is empty
             if selectedTab == 0 && (navigationManager.paths[0]?.isEmpty ?? true) && !isViewingEntry {
                 floatingWriteButton
                     .offset(x: 100, y: -70)
@@ -183,46 +215,52 @@ private extension ContentView {
     }
     
     func iPadLayout() -> some View {
-        HStack(spacing: 0) {
-            ipadSidebar
+        ZStack(alignment: .bottom) {
+            // Full screen background
+            themeManager.effectiveTheme.background
+                .ignoresSafeArea()
             
-            ZStack(alignment: .bottomTrailing) {
+            // Main content with full width
+            VStack(spacing: 0) {
                 tabContent
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 
-                // Show only on tab 0 AND when navigation path for tab 0 is empty
-                if selectedTab == 0 && (navigationManager.paths[0]?.isEmpty ?? true) && !isViewingEntry {
-                    iPadWriteButton
-                        .padding(.trailing, 0)
-                        .padding(.bottom, 0)
-                }
-            }
-            .background(themeManager.effectiveTheme.background.ignoresSafeArea())
-        }
-    }
-    
-    var ipadSidebar: some View {
-        VStack(spacing: 30) {
-            ForEach(0..<5) { index in
-                Button(action: {
-                    selectedTab = index
-                }) {
-                    VStack(spacing: 8) {
-                        Image(systemName: getIconForTab(index))
-                            .font(.system(size: 24))
-                        
-                        Text(getTitleForTab(index))
-                            .font(.caption2)
+                // Bottom tab bar
+                HStack(spacing: 0) {
+                    ForEach(0..<5) { index in
+                        Button(action: {
+                            selectedTab = index
+                        }) {
+                            VStack(spacing: 6) {
+                                Image(systemName: getIconForTab(index))
+                                    .font(.system(size: 22))
+                                
+                                Text(getTitleForTab(index))
+                                    .font(.caption)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .foregroundColor(selectedTab == index ? themeManager.effectiveTheme.accent : themeManager.effectiveTheme.subtitle)
+                        }
                     }
-                    .foregroundColor(selectedTab == index ? themeManager.effectiveTheme.accent : themeManager.effectiveTheme.subtitle)
                 }
+                .background(
+                    Rectangle()
+                        .fill(themeManager.effectiveTheme.background)
+                        .shadow(color: Color.black.opacity(0.05), radius: 3, x: 0, y: -1)
+                )
+                .frame(height: 60)
+            }
+            
+            // Floating write button
+            if selectedTab == 0 && (navigationManager.paths[0]?.isEmpty ?? true) && !isViewingEntry {
+                iPadWriteButton
+                    .padding([.trailing, .bottom], 20)
+                    .offset(y: -70)
             }
         }
-        .padding(.vertical, 30)
-        .frame(minWidth: 80, maxWidth: 100)
-        .background(themeManager.effectiveTheme.background.ignoresSafeArea())
     }
     
-    // Restore floatingWriteButton computed property
     var floatingWriteButton: some View {
         Button(action: handleWriteButtonTap) { // Use shared action
             ZStack {
@@ -239,7 +277,6 @@ private extension ContentView {
         .zIndex(1)
     }
     
-    // Restore iPadWriteButton computed property
     var iPadWriteButton: some View {
         Button(action: handleWriteButtonTap) { // Use shared action
             ZStack {
@@ -256,20 +293,17 @@ private extension ContentView {
         .animation(.easeInOut(duration: 0.1), value: selectedTab)
     }
     
-    // Shared action for both buttons
     private func handleWriteButtonTap() {
+        navigateToWritingView()
+    }
+    
+    private func navigateToWritingView() {
+        // Check for entry limit
         if viewModel.hasWrittenToday {
             showingAlreadyWrittenAlert = true
         } else {
-            // Programmatically navigate by appending to the path of the first tab (index 0)
-            // Ensure path exists for the tab
-            if navigationManager.paths[0] != nil {
-                navigationManager.paths[0]?.append(WritingDestination()) // Append destination marker
-            } else {
-                print("Error: Navigation path for tab 0 not found.")
-                // Fallback or error handling needed?
-            }
-            // showingWritingView = true // Old sheet logic removed
+            // Use a sheet instead of navigation path
+            showingWritingSheet = true
         }
     }
 }
@@ -287,6 +321,9 @@ private extension ContentView {
                         isLoading: $isLoading,
                         isViewingEntry: $isViewingEntry
                     )
+                    .navigationDestination(for: WritingDestination.self) { _ in
+                        WritingView()
+                    }
                 }
             case 1:
                 NavigationStack(path: pathBinding(for: 1)) {

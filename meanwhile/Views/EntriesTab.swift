@@ -1,11 +1,14 @@
 import SwiftUI
 
 // Define destination type
-struct WritingDestination: Hashable {}
+struct WritingDestination: Hashable, Identifiable {
+    var id = UUID()
+}
 
 struct EntriesTab: View {
     @EnvironmentObject var themeManager: ThemeManager
     @EnvironmentObject var viewModel: WritingViewModel
+    @EnvironmentObject var navigationManager: NavigationManager
     
     @Binding var searchText: String
     @Binding var selectedFilter: EntryFilter
@@ -14,114 +17,58 @@ struct EntriesTab: View {
     @State private var isRefreshing = false
     
     var body: some View {
-        NavigationStack {
-            VStack(alignment: .leading, spacing: 0) {
-                // Title with refresh button
-                HStack {
-                    Text("Journal")
-                        .font(.largeTitle)
-                        .fontWeight(.bold)
-                        .foregroundColor(themeManager.currentTheme.title)
-                    
-                    Spacer()
-                    
-                    Button(action: {
-                        Task {
-                            await refreshEntries()
-                        }
-                    }) {
-                        Image(systemName: isRefreshing ? "arrow.triangle.2.circlepath.circle.fill" : "arrow.triangle.2.circlepath.circle")
-                            .font(.system(size: 22))
-                            .foregroundColor(themeManager.currentTheme.accent)
-                            .opacity(isRefreshing ? 0.7 : 1.0)
-                    }
-                    .disabled(isRefreshing)
-                    .buttonStyle(BorderlessButtonStyle())
-                    .padding(.trailing, 8)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal)
-                .padding(.top)
-                .background(themeManager.currentTheme.background)
+        NavigationStack(path: Binding(
+            get: { navigationManager.paths[0] ?? NavigationPath() },
+            set: { navigationManager.paths[0] = $0 }
+        )) {
+            ZStack {
+                themeManager.effectiveTheme.background
+                    .ignoresSafeArea()
                 
-                // Content area
-                if viewModel.entries.isEmpty && !isLoading {
-                    WelcomeView()
-                } else {
-                    SearchFilterBar(
-                        searchText: $searchText,
-                        selectedFilter: $selectedFilter,
-                        isVisible: !viewModel.entries.isEmpty
-                    )
-                    
-                    EntriesList(
-                        viewModel: viewModel,
-                        searchText: searchText,
-                        selectedFilter: selectedFilter,
-                        isLoading: isLoading,
-                        isViewingEntry: $isViewingEntry
-                    )
-                    .padding(.bottom, 16)
-                }
-            }
-            .background(themeManager.currentTheme.background)
-            .navigationBarHidden(true)
-            .navigationTitle("Journal")
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    if isRefreshing {
-                        SwiftUI.ProgressView()
+                Group {
+                    if viewModel.entries.isEmpty {
+                        WelcomeView()
                     } else {
-                        Button(action: { Task { await refreshEntries() } }) {
-                            Image(systemName: "arrow.clockwise")
-                                .foregroundColor(themeManager.effectiveTheme.accent)
+                        VStack(spacing: 0) {
+                            SearchFilterBar(
+                                searchText: $searchText,
+                                selectedFilter: $selectedFilter,
+                                isVisible: !viewModel.entries.isEmpty
+                            )
+                            
+                            EntriesList(
+                                viewModel: viewModel,
+                                searchText: searchText,
+                                selectedFilter: selectedFilter,
+                                isLoading: isLoading,
+                                isViewingEntry: $isViewingEntry
+                            )
+                            .padding(.top, 8)
                         }
                     }
                 }
+                .navigationTitle("Journal")
+                .navigationBarTitleDisplayMode(.large)
             }
-            .navigationDestination(for: WritingDestination.self) { _ in
-                WritingView()
-            }
-            .onAppear {
-                // Ensure loading state is eventually reset
-                if isLoading {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
-                        isLoading = false
-                    }
-                }
-                
-                // Refresh entries when view appears
-                Task {
-                    await refreshEntries()
-                }
-                
-                isViewingEntry = false
+        }
+        .onAppear {
+            Task {
+                await refreshEntries()
             }
         }
     }
     
     private func refreshEntries() async {
-        // Don't refresh if we're already refreshing or if we're viewing an entry
-        guard !isRefreshing && !isViewingEntry else { return }
-        
-        isRefreshing = true
-        
+        isLoading = true
         do {
-            // First try to sync with cloud if enabled
             if viewModel.useCloudSync {
                 try await viewModel.syncWithCloud()
             }
-            
-            // Then refresh entries from local storage
             try await viewModel.refreshEntries()
-            
-            // Small delay to make the refresh animation visible
-            try await Task.sleep(nanoseconds: 500_000_000) // 0.5 second
         } catch {
-            print("Error refreshing entries: \(error.localizedDescription)")
+            print("Error refreshing entries: \(error)")
         }
-        
-        isRefreshing = false
+        isLoading = false
     }
 }
 

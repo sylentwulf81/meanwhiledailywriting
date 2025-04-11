@@ -35,6 +35,12 @@ struct WritingView: View {
     // Add this property at the top of WritingView struct
     @State private var draftSaveTask: Task<Void, Never>?
 
+    // Default initializer with no parameters for SwiftUI navigation
+    init() {
+        self.editingEntry = nil
+    }
+    
+    // Optional initializer for when editing an entry
     init(editingEntry: WritingEntry? = nil) {
         self.editingEntry = editingEntry
     }
