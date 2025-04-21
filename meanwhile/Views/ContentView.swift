@@ -55,13 +55,17 @@ struct ContentView: View {
                 iPadLayout()
                     .environmentObject(navigationManager)
                     .sheet(isPresented: $showingWritingSheet) {
-                        WritingView()
+                        NavigationView {
+                            WritingView()
+                        }
                     }
             } else {
                 iPhoneLayout()
                     .environmentObject(navigationManager)
                     .sheet(isPresented: $showingWritingSheet) {
-                        WritingView()
+                        NavigationView {
+                            WritingView()
+                        }
                     }
             }
         }
@@ -298,7 +302,7 @@ private extension ContentView {
     }
     
     private func navigateToWritingView() {
-        // Check for entry limit
+        // Check for entry limit (once per day in Daily Habit)
         if viewModel.hasWrittenToday {
             showingAlreadyWrittenAlert = true
         } else {

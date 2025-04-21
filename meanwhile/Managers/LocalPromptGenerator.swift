@@ -18,8 +18,11 @@ actor LocalPromptGenerator {
     private let logger = Logger(subsystem: "com.meanwhile.app", category: "LocalPromptGenerator")
     private let limitManager = DeepSeekLimitManager.shared
     
-    // Track which Dreamy prompts have been used
+    // Track which Dreamy prompts have been used (for local fallback)
     private var unusedDreamyPrompts: [String] = []
+
+    // Cache the last fetched AI prompt to potentially reuse if requested again quickly
+    // Note: This cache is NOT genre-specific currently. Could be enhanced later.
     private var cachedAIPrompt: GeneratedPrompt?
     private var lastAIPromptDate: Date?
     
@@ -216,17 +219,21 @@ actor LocalPromptGenerator {
     ]
     
     private init() {
-        resetUnusedDreamyPrompts()
+        _resetUnusedDreamyPrompts() // Initialize Dreamy prompts on creation
     }
     
+    // Public function to reset the list of unused local Dreamy prompts
     nonisolated func resetUnusedDreamyPrompts() {
         Task { await _resetUnusedDreamyPrompts() }
     }
     
+    // Internal actor-isolated function to reset Dreamy prompts
     private func _resetUnusedDreamyPrompts() {
         unusedDreamyPrompts = dreamyPrompts.shuffled()
+        logger.info("Reset and shuffled local Dreamy prompts.")
     }
     
+    // Fills placeholders in a template string
     public func fillTemplate(_ template: String) -> String {
         var filledTemplate = template
         
@@ -252,144 +259,90 @@ actor LocalPromptGenerator {
         return filledTemplate
     }
     
+    // Main function to generate a prompt for a given genre
     func generatePrompt(for genre: PromptGenre) async -> GeneratedPrompt {
-        // Special handling for Dreamy prompts
-        if genre == .dreamy {
-            logger.info("Generating prompt for Dreamy genre")
-            
-            // Check if we have a valid cached AI prompt
-            if let cachedPrompt = cachedAIPrompt,
-               let lastDate = lastAIPromptDate,
-               Calendar.current.isDate(lastDate, inSameDayAs: Date()) {
-                logger.info("Using cached AI-generated Dreamy prompt from \(lastDate)")
-                return cachedPrompt
-            }
-            
-            // Check network connectivity first
-            let isOnline = await MainActor.run { NetworkMonitor.shared.isConnected }
-            
-            if !isOnline {
-                logger.info("Device is offline, using local Dreamy prompts")
-                // If offline, use local prompts directly
-                if unusedDreamyPrompts.isEmpty {
-                    logger.info("Resetting unused Dreamy prompts")
-                    _resetUnusedDreamyPrompts()
-                }
-                
-                guard !unusedDreamyPrompts.isEmpty else {
-                    logger.error("No unused Dreamy prompts available")
-                    return GeneratedPrompt(text: "Error: No local Dreamy prompts available.", source: .local)
-                }
-                
-                let localPrompt = unusedDreamyPrompts.removeLast()
-                logger.info("Using local Dreamy prompt while offline")
-                return GeneratedPrompt(text: localPrompt, source: .local)
-            }
-            
-            // First check if we can generate an AI prompt - use isolated check to avoid UI updates during view rendering
-            let canGenerate = await limitManager.canGenerateAIPrompt()
-            
-            // Try to generate a new AI prompt if allowed
-            if canGenerate {
-                do {
-                    let aiGeneratedPrompt = try await deepSeekClient.generateDreamyPrompt()
-                    cachedAIPrompt = aiGeneratedPrompt
-                    lastAIPromptDate = Date()
-                    logger.info("Successfully cached new AI-generated Dreamy prompt")
-                    return aiGeneratedPrompt
-                } catch {
-                    logger.error("Error generating AI prompt: \(error.localizedDescription)")
-                }
-            } else {
-                logger.info("Falling back to local Dreamy prompts")
-            }
-            
-            if unusedDreamyPrompts.isEmpty {
-                logger.info("Resetting unused Dreamy prompts")
-                _resetUnusedDreamyPrompts()
-            }
-            guard !unusedDreamyPrompts.isEmpty else {
-                logger.error("No unused Dreamy prompts available")
-                return GeneratedPrompt(text: "Error: No local Dreamy prompts available.", source: .local)
-            }
-            let localPrompt = unusedDreamyPrompts.removeLast()
-            logger.info("Using local Dreamy prompt as fallback")
-            return GeneratedPrompt(text: localPrompt, source: .local)
+        logger.info("Generating prompt for genre: \(genre.rawValue)")
+
+        // 1. Check for cached AI prompt (valid for same day)
+        if let cached = cachedAIPrompt,
+           let lastDate = lastAIPromptDate,
+           Calendar.current.isDate(lastDate, inSameDayAs: Date()) {
+            logger.info("Using cached AI-generated prompt from today for genre \(genre.rawValue)")
+            // Note: This currently returns the SAME cached prompt regardless of the requested genre.
+            // Enhancement: Cache could be made genre-specific: [PromptGenre: GeneratedPrompt]
+            return cached
         }
-        
-        // Regular template-based generation for other genres
-        let key = genre.rawValue.lowercased()
-        guard let genreTemplates = templates[key],
-              let template = genreTemplates.randomElement() else {
-            logger.warning("No template found for genre: \(key), using default prompt")
-            return GeneratedPrompt(text: "Write about your day", source: .local)
+
+        // 2. Check Network and AI Limits
+        let isOnline = await MainActor.run { NetworkMonitor.shared.isConnected }
+        let canGenerateAI = await limitManager.canGenerateAIPrompt()
+
+        if isOnline && canGenerateAI {
+            logger.info("Attempting AI prompt generation for \(genre.rawValue). Online: \(isOnline), Limit OK: \(canGenerateAI)")
+            // 3. Attempt AI Generation
+            do {
+                let aiGeneratedPrompt = try await deepSeekClient.generateAIPrompt(for: genre)
+                // Cache the successful AI prompt
+                cachedAIPrompt = aiGeneratedPrompt
+                lastAIPromptDate = Date()
+                logger.info("Successfully generated and cached AI prompt for \(genre.rawValue)")
+                return aiGeneratedPrompt
+            } catch {
+                logger.error("AI prompt generation failed for genre \(genre.rawValue): \(error.localizedDescription). Falling back to local.")
+                // Fallthrough to local generation if AI fails
+            }
+        } else {
+            logger.info("Skipping AI prompt generation for \(genre.rawValue). Online: \(isOnline), Limit OK: \(canGenerateAI). Using local fallback.")
         }
-        
-        let prompt = fillTemplate(template)
-        logger.info("Generated template-based prompt for genre: \(key)")
-        return GeneratedPrompt(text: prompt, source: .local)
+
+        // 4. Local Fallback Generation
+        logger.info("Generating local fallback prompt for \(genre.rawValue)")
+        return await generateLocalPromptFallback(for: genre)
     }
-    
-    // Explicit method to generate a local prompt when needed as fallback
-    func generateLocalPromptFallback(for genre: PromptGenre) async -> GeneratedPrompt? {
-        logger.info("Generating local fallback prompt for genre: \(genre.rawValue)")
-        
+
+    // Generates a prompt using only local resources (templates or lists)
+    func generateLocalPromptFallback(for genre: PromptGenre) async -> GeneratedPrompt {
         if genre == .dreamy {
+            // Use the specific list for Dreamy
             if unusedDreamyPrompts.isEmpty {
-                logger.info("Resetting unused Dreamy prompts for fallback")
+                logger.info("Resetting unused Dreamy prompts for fallback.")
                 _resetUnusedDreamyPrompts()
             }
-            
+
             guard !unusedDreamyPrompts.isEmpty else {
-                logger.error("No unused Dreamy prompts available for fallback")
-                return nil
+                logger.error("No unused local Dreamy prompts available for fallback.")
+                // Provide a very basic fallback if the list is somehow empty
+                return GeneratedPrompt(text: "Describe a strange dream.", source: .local)
             }
-            
+
             let localPrompt = unusedDreamyPrompts.removeLast()
-            logger.info("Using local Dreamy prompt for API limit fallback")
+            logger.info("Using local Dreamy prompt list for fallback.")
             return GeneratedPrompt(text: localPrompt, source: .local)
         } else {
-            // For other genres, generate from templates
+            // Use templates for all other genres
             let key = genre.rawValue.lowercased()
             guard let genreTemplates = templates[key],
                   let template = genreTemplates.randomElement() else {
-                logger.error("No templates found for genre: \(genre.rawValue)")
-                return GeneratedPrompt(text: "Write about your day", source: .local)
+                logger.warning("No local template found for genre: \(key). Using default local prompt.")
+                return GeneratedPrompt(text: "Write about your day.", source: .local)
             }
-            
+
             let prompt = fillTemplate(template)
-            logger.info("Generated template-based fallback prompt for genre: \(key)")
+            logger.info("Generated template-based local fallback prompt for genre: \(key)")
             return GeneratedPrompt(text: prompt, source: .local)
         }
     }
-    
-    // Method for testing grammar checking (now just returns the raw prompt twice)
+
+    // Method for testing grammar checking (kept for potential future use)
+    // Currently returns the raw prompt twice as grammar check is not implemented.
     func generatePromptWithGrammarCheck(for genre: PromptGenre) async -> (raw: String, corrected: String) {
-        // Special handling for Dreamy prompts
-        if genre == .dreamy {
-            if unusedDreamyPrompts.isEmpty {
-                _resetUnusedDreamyPrompts()
-            }
-            let rawPrompt = unusedDreamyPrompts.removeLast()
-            // Return the same raw prompt for both values
-            return (rawPrompt, rawPrompt)
-        }
-        
-        // Regular template-based generation for other genres
-        let key = genre.rawValue.lowercased()
-        guard let genreTemplates = templates[key],
-              let template = genreTemplates.randomElement() else {
-            let defaultPrompt = "Write about your day"
-            return (defaultPrompt, defaultPrompt)
-        }
-        
-        let rawPrompt = fillTemplate(template)
-        // Return the same raw prompt for both values
-        return (rawPrompt, rawPrompt)
+        logger.warning("generatePromptWithGrammarCheck called, but grammar check is not implemented. Returning raw prompt.")
+        let generated = await generatePrompt(for: genre) // Generate normally
+        return (generated.text, generated.text) // Return raw text for both
     }
 }
 
-// Extension to add base prompts for each genre
+// Extension to add base prompts for each genre (used elsewhere, likely UI hints)
 extension PromptGenre {
     var basePrompt: String {
         switch self {

@@ -70,24 +70,6 @@ struct GuidesView: View {
         .background(themeManager.currentTheme.elementBackground)
         .cornerRadius(12)
         .shadow(color: Color.black.opacity(0.1), radius: 3, x: 0, y: 2)
-        .overlay(
-            Group {
-                if guide.isPremium {
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(
-                            LinearGradient(
-                                gradient: Gradient(colors: [
-                                    themeManager.currentTheme.accent,
-                                    themeManager.currentTheme.accent.opacity(0.5)
-                                ]),
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 2
-                        )
-                }
-            }
-        )
         .padding(.horizontal)
     }
     
@@ -177,24 +159,7 @@ struct GuideDetailView: View {
         .background(themeManager.currentTheme.elementBackground)
         .cornerRadius(10)
         .shadow(color: Color.black.opacity(0.1), radius: 2, x: 0, y: 1)
-        .overlay(
-            Group {
-                if subsection.isPremium {
-                    RoundedRectangle(cornerRadius: 10)
-                        .stroke(
-                            LinearGradient(
-                                gradient: Gradient(colors: [
-                                    themeManager.currentTheme.accent,
-                                    themeManager.currentTheme.accent.opacity(0.5)
-                                ]),
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 2
-                        )
-                }
-            }
-        )
+        .padding(.horizontal)
     }
     
     // Generate different colors for each card
