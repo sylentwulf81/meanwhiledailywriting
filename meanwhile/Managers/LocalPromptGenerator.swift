@@ -268,36 +268,38 @@ actor LocalPromptGenerator {
            let lastDate = lastAIPromptDate,
            Calendar.current.isDate(lastDate, inSameDayAs: Date()) {
             logger.info("Using cached AI-generated prompt from today for genre \(genre.rawValue)")
-            // Note: This currently returns the SAME cached prompt regardless of the requested genre.
-            // Enhancement: Cache could be made genre-specific: [PromptGenre: GeneratedPrompt]
+            // Note: Cache is not genre-specific yet.
             return cached
         }
 
-        // 2. Check Network and AI Limits
+        // 2. Check Network Status FIRST
         let isOnline = await MainActor.run { NetworkMonitor.shared.isConnected }
-        let canGenerateAI = await limitManager.canGenerateAIPrompt()
-
-        if isOnline && canGenerateAI {
-            logger.info("Attempting AI prompt generation for \(genre.rawValue). Online: \(isOnline), Limit OK: \(canGenerateAI)")
-            // 3. Attempt AI Generation
-            do {
-                let aiGeneratedPrompt = try await deepSeekClient.generateAIPrompt(for: genre)
-                // Cache the successful AI prompt
-                cachedAIPrompt = aiGeneratedPrompt
-                lastAIPromptDate = Date()
-                logger.info("Successfully generated and cached AI prompt for \(genre.rawValue)")
-                return aiGeneratedPrompt
-            } catch {
-                logger.error("AI prompt generation failed for genre \(genre.rawValue): \(error.localizedDescription). Falling back to local.")
-                // Fallthrough to local generation if AI fails
-            }
-        } else {
-            logger.info("Skipping AI prompt generation for \(genre.rawValue). Online: \(isOnline), Limit OK: \(canGenerateAI). Using local fallback.")
+        if !isOnline {
+            logger.info("Device is offline. Using local fallback prompt for \(genre.rawValue).")
+            return await generateLocalPromptFallback(for: genre)
         }
 
-        // 4. Local Fallback Generation
-        logger.info("Generating local fallback prompt for \(genre.rawValue)")
-        return await generateLocalPromptFallback(for: genre)
+        // 3. Check AI Limit (only proceed if online)
+        let canGenerateAI = await limitManager.canGenerateAIPrompt()
+        if !canGenerateAI {
+            logger.info("Daily AI prompt limit reached. Using local fallback prompt for \(genre.rawValue).")
+            return await generateLocalPromptFallback(for: genre)
+        }
+
+        // 4. Attempt AI Generation (Network is Online and AI Limit is OK)
+        logger.info("Attempting AI prompt generation for \(genre.rawValue). Online: true, Limit OK: true")
+        do {
+            let aiGeneratedPrompt = try await deepSeekClient.generateAIPrompt(for: genre)
+            // Cache the successful AI prompt
+            cachedAIPrompt = aiGeneratedPrompt
+            lastAIPromptDate = Date()
+            logger.info("Successfully generated and cached AI prompt for \(genre.rawValue)")
+            return aiGeneratedPrompt
+        } catch {
+            logger.error("AI prompt generation failed for genre \(genre.rawValue): \(error.localizedDescription). Falling back to local.")
+            // Fallback to local generation if AI fails
+            return await generateLocalPromptFallback(for: genre)
+        }
     }
 
     // Generates a prompt using only local resources (templates or lists)
