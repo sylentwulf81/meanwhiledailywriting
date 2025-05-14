@@ -35,19 +35,17 @@ struct PromptTesterView: View {
                 .pickerStyle(.menu)
                 
                 // AI Prompt Usage Counter
-                if selectedGenre == .dreamy {
-                    HStack {
-                        Image(systemName: "bolt.fill")
-                            .foregroundColor(canUseAI ? .blue : .red)
-                        Text("AI Prompts: \(aiUsageString)")
-                            .foregroundColor(.secondary)
-                        Spacer()
-                        Text(canUseAI ? "Available" : "Limit Reached")
-                            .font(.caption)
-                            .foregroundColor(canUseAI ? .green : .red)
-                    }
-                    .padding(.vertical, 4)
+                HStack {
+                    Image(systemName: "bolt.fill")
+                        .foregroundColor(canUseAI ? .blue : .red)
+                    Text("AI Prompts: \(aiUsageString)")
+                        .foregroundColor(.secondary)
+                    Spacer()
+                    Text(canUseAI ? "Available" : "Limit Reached")
+                        .font(.caption)
+                        .foregroundColor(canUseAI ? .green : .red)
                 }
+                .padding(.vertical, 4)
                 
                 // Simplified condition: Check if lastGenerationTime is non-nil and cooldown > 0
                 if lastGenerationTime != nil && remainingCooldown > 0 {

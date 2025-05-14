@@ -30,8 +30,8 @@ enum PromptGenre: String, CaseIterable, Hashable, Codable {
     
     // Returns true if this genre can use AI-generated prompts
     var canUseAI: Bool {
-        // Currently only Dreamy genre uses AI generation
-        return self == .dreamy
+        // All genres can now use AI generation
+        return true
     }
     
     // Returns a symbol to display for this genre in the UI

@@ -76,24 +76,21 @@ class PromptManager: ObservableObject {
             return (prompt, false)
         }
         
-        // Check AI limits for Dreamy prompts
-        if genre == .dreamy {
-            let canGenerateAI = limitManager.canGenerateAIPrompt()
-            if !canGenerateAI {
-                // If limit reached, use local fallback prompt
-                if let fallbackPrompt = await localGenerator.generateLocalPromptFallback(for: genre) {
-                    // Save the prompt
-                    let dailyPrompt = DailyPrompt(
-                        text: fallbackPrompt.text,
-                        genre: genre,
-                        isAIGenerated: false
-                    )
-                    currentPrompts[genre] = dailyPrompt
-                    savePrompts()
-                    
-                    return (fallbackPrompt.text, false)
-                }
-            }
+        // Check AI limits for all genres
+        let canGenerateAI = limitManager.canGenerateAIPrompt()
+        if !canGenerateAI {
+            // If limit reached, use local fallback prompt
+            let fallbackPrompt = await localGenerator.generateLocalPromptFallback(for: genre)
+            // Save the prompt
+            let dailyPrompt = DailyPrompt(
+                text: fallbackPrompt.text,
+                genre: genre,
+                isAIGenerated: false
+            )
+            currentPrompts[genre] = dailyPrompt
+            savePrompts()
+            
+            return (fallbackPrompt.text, false)
         }
         
         // Generate new prompt using local generator
