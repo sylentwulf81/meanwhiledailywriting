@@ -10,6 +10,7 @@ import SwiftUI
 // Main guide list view
 struct GuidesView: View {
     @EnvironmentObject var themeManager: ThemeManager
+    @StateObject private var completionManager = GuideCompletionManager.shared
     let guides = GuideData.guides
     
     var body: some View {
@@ -19,7 +20,13 @@ struct GuidesView: View {
                     ForEach(0..<guides.count, id: \.self) { index in
                         let guide = guides[index]
                         NavigationLink(destination: 
-                            GuideDetailView(guide: guide)
+                            GuideDetailView(
+                                guide: guide,
+                                completionManager: completionManager,
+                                onComplete: {
+                                    completionManager.markGuideAsCompleted(guide.id)
+                                }
+                            )
                         ) {
                             guideCard(guide: guide, index: index)
                         }
@@ -47,6 +54,12 @@ struct GuidesView: View {
                     Text(guide.title)
                         .font(.headline)
                         .foregroundColor(themeManager.currentTheme.title)
+                    
+                    if completionManager.isGuideCompleted(guide.id) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundColor(themeManager.currentTheme.accent)
+                            .font(.system(size: 16))
+                    }
                 }
                 
                 Text(guide.introduction)
@@ -98,6 +111,8 @@ struct GuidesView: View {
 struct GuideDetailView: View {
     @EnvironmentObject var themeManager: ThemeManager
     let guide: GuideSection
+    let completionManager: GuideCompletionManager
+    let onComplete: () -> Void
     
     var body: some View {
         ScrollView {
@@ -110,7 +125,11 @@ struct GuideDetailView: View {
                 // List of subsections
                 ForEach(0..<guide.subsections.count, id: \.self) { index in
                     let subsection = guide.subsections[index]
-                    NavigationLink(destination: SubsectionDetailView(subsection: subsection)) {
+                    NavigationLink(destination: SubsectionDetailView(
+                        subsection: subsection,
+                        completionManager: completionManager,
+                        onComplete: onComplete
+                    )) {
                         subsectionCard(subsection: subsection, index: index)
                     }
                     .buttonStyle(PlainButtonStyle())
@@ -137,6 +156,12 @@ struct GuideDetailView: View {
                     Text(subsection.title)
                         .font(.headline)
                         .foregroundColor(themeManager.currentTheme.title)
+                    
+                    if completionManager.isSubsectionCompleted(subsection.id) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundColor(themeManager.currentTheme.accent)
+                            .font(.system(size: 16))
+                    }
                 }
                 
                 // Check if paragraphs exist first
@@ -180,16 +205,26 @@ struct GuideDetailView: View {
 struct SubsectionDetailView: View {
     @EnvironmentObject var themeManager: ThemeManager
     let subsection: GuideSubsection
+    let completionManager: GuideCompletionManager
+    let onComplete: () -> Void
     
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 // Heading
-                Text(subsection.heading)
-                    .font(.title2)
-                    .fontWeight(.bold)
-                    .foregroundColor(themeManager.currentTheme.title)
-                    .padding(.bottom, 8)
+                HStack {
+                    Text(subsection.heading)
+                        .font(.title2)
+                        .fontWeight(.bold)
+                        .foregroundColor(themeManager.currentTheme.title)
+                    
+                    if completionManager.isSubsectionCompleted(subsection.id) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundColor(themeManager.currentTheme.accent)
+                            .font(.system(size: 20))
+                    }
+                }
+                .padding(.bottom, 8)
                 
                 // Paragraphs with callout cards
                 ForEach(subsection.paragraphs) { paragraph in
@@ -220,6 +255,25 @@ struct SubsectionDetailView: View {
                     Text(subsection.conclusion)
                         .foregroundColor(themeManager.currentTheme.text)
                         .padding(.bottom, 8)
+                }
+                
+                // Mark as complete button
+                if !completionManager.isSubsectionCompleted(subsection.id) {
+                    Button(action: {
+                        completionManager.markSubsectionAsCompleted(subsection.id)
+                        onComplete()
+                    }) {
+                        HStack {
+                            Image(systemName: "checkmark.circle.fill")
+                            Text("Mark as Complete")
+                        }
+                        .foregroundColor(themeManager.currentTheme.accent)
+                        .padding()
+                        .frame(maxWidth: .infinity)
+                        .background(themeManager.currentTheme.elementBackground)
+                        .cornerRadius(10)
+                    }
+                    .padding(.top, 20)
                 }
             }
             .padding()

@@ -48,8 +48,8 @@ public class ThemeManager: ObservableObject {
         themes[mulhollandTheme.id] = mulhollandTheme
         themes[pacificTheme.id] = pacificTheme
         
-        // **Fix:** Initialize currentTheme *before* accessing self.selectedThemeId
-        self.currentTheme = systemTheme // Start with a default
+        // Initialize currentTheme with a default
+        self.currentTheme = systemTheme
         
         // Now that all stored properties are initialized, read the stored preference
         if let storedTheme = themes[selectedThemeId] {
@@ -61,8 +61,6 @@ public class ThemeManager: ObservableObject {
             self.currentTheme = systemTheme
             self.selectedThemeId = systemTheme.id
         }
-        
-        // No initial complex applyTheme call needed
     }
     
     // Get all available themes
@@ -70,73 +68,23 @@ public class ThemeManager: ObservableObject {
         return Array(themes.values).sorted { $0.displayName < $1.displayName }
     }
     
-    // Get the effective theme (preview or current)
+    // Get the effective theme (now just returns current theme)
     public var effectiveTheme: ThemeProtocol {
-        if isPreviewMode, let preview = previewTheme {
-            return preview
-        }
         return currentTheme
     }
     
-    // Start previewing a theme by ID
-    public func previewTheme(id: String) {
-        guard let theme = themes[id] else { return }
-        previewTheme(theme) // Call the other preview function
-    }
-    
-    // Start previewing a theme by reference (Simplified)
-    public func previewTheme(_ theme: ThemeProtocol) {
-        // Don't do anything if this is already the previewed theme or the current theme
-        if (isPreviewMode && previewTheme?.id == theme.id) || (!isPreviewMode && currentTheme.id == theme.id) {
-            return
-        }
-        
-        // Update preview state
-        self.isPreviewMode = true
-        self.previewTheme = theme
-        
-        // No explicit objectWillChange, UIKit updates, or notifications
-    }
-    
-    // Cancel preview mode (Simplified)
-    public func cancelPreview() {
-        // Just reset the preview state
-        self.isPreviewMode = false
-        self.previewTheme = nil
-        
-        // No need to reapply current theme or force updates
-    }
-    
-    // Apply the previewed theme permanently (Simplified)
-    public func applyPreviewedTheme() {
-        guard isPreviewMode, let themeToApply = previewTheme else { return }
-        
-        // Apply the theme
-        applyTheme(themeToApply)
-        
-        // Exit preview mode
-        self.isPreviewMode = false
-        self.previewTheme = nil
-        
-        // No async/await needed, no complex setters, no notifications
-    }
-    
-    // Set theme directly (Simplified internal method)
-    private func applyTheme(_ theme: ThemeProtocol) {
+    // Apply theme directly (now public)
+    public func applyTheme(_ theme: ThemeProtocol) {
         // Update the current theme
         self.currentTheme = theme
         
         // Persist the selection
         self.selectedThemeId = theme.id
-        
-        // No animations or complex setters needed here;
-        // rely on @Published to update SwiftUI views.
     }
 
     // Helper property for views that need to set ColorScheme
     public var colorScheme: ColorScheme? {
-        // Return the scheme of the *effective* theme (could be preview or current)
-        return effectiveTheme.preferredColorScheme
+        return currentTheme.preferredColorScheme
     }
     
     // Remove all complex UIKit appearance methods
