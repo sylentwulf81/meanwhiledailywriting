@@ -43,6 +43,7 @@ final class WritingEntry: Identifiable, Codable, Equatable, Hashable {
     private(set) var wordCount: Int
     var isFavorite: Bool
     var writingMode: WritingMode
+    var genre: String?
     var isEditable: Bool { writingMode == .storyteller }
     
     init(id: UUID = UUID(),
@@ -50,7 +51,8 @@ final class WritingEntry: Identifiable, Codable, Equatable, Hashable {
          prompt: String,
          content: String,
          isFavorite: Bool = false,
-         writingMode: WritingMode = .dailyHabit) {
+         writingMode: WritingMode = .dailyHabit,
+         genre: String? = nil) {
         self.id = id
         self.date = date
         self.prompt = prompt
@@ -59,6 +61,7 @@ final class WritingEntry: Identifiable, Codable, Equatable, Hashable {
         self.wordCount = 0
         self.isFavorite = isFavorite
         self.writingMode = writingMode
+        self.genre = genre
         // Call didSet manually after initialization
         self.content = content 
     }
@@ -82,6 +85,7 @@ final class WritingEntry: Identifiable, Codable, Equatable, Hashable {
         self.wordCount = wordCount
         self.isFavorite = isFavorite
         self.writingMode = WritingMode(rawValue: writingModeString) ?? .dailyHabit
+        self.genre = record["genre"] as? String
         // No super.init() needed as we don't inherit from NSObject anymore
     }
     

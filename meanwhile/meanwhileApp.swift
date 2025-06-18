@@ -8,12 +8,22 @@
 import SwiftUI
 import UserNotifications
 import CloudKit
+import UIKit
 
-/*
- Apple "strongly recommends" (read: requires) Apps to explicitly prompt the user for notification
- permissions before allowing notifications. Apple guidelines also suggest allowing the user to toggle
- notifications at the app level along with the built-in, system-level toggles.
- */
+// A hidden view to pre-warm the keyboard system
+struct KeyboardWarmupView: UIViewRepresentable {
+    func makeUIView(context: Context) -> UITextField {
+        let field = UITextField(frame: .zero)
+        field.isHidden = true
+        field.isUserInteractionEnabled = false
+        DispatchQueue.main.async {
+            field.becomeFirstResponder()
+            field.resignFirstResponder()
+        }
+        return field
+    }
+    func updateUIView(_ uiView: UITextField, context: Context) {}
+}
 
 class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil) -> Bool {
@@ -53,7 +63,6 @@ struct meanwhileApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
-                // .id(uiRefreshID) // Remove ID modifier
                 .environmentObject(themeManager)
                 .environmentObject(viewModel)
                 .environmentObject(networkMonitor) // Make network status available to all views
@@ -115,19 +124,6 @@ struct meanwhileApp: App {
         }
     }
     
-    private func setupPrompts() async {
-        // Preload prompts for all genres to avoid delays when writing view opens
-        print("🔄 Preloading prompts...")
-        for genre in PromptGenre.allCases {
-            do {
-                _ = try await PromptManager.shared.getPromptWithSource(for: genre)
-                print("✅ Preloaded prompt for genre: \(genre.rawValue)")
-            } catch {
-                print("⚠️ Failed to preload prompt for genre: \(genre.rawValue)")
-            }
-        }
-        print("✅ Prompt preloading completed")
-    }
     
     // Function to determine if reminders need to be re-registered
     private func remindersNeedUpdate() -> Bool {
@@ -187,6 +183,12 @@ struct meanwhileApp: App {
             }
         }
     }
+    
+    // Placeholder for setupPrompts async function
+    private func setupPrompts() async {
+        if #available(iOS 26.0, *) {
+            await PromptManager.shared.generateDailyPromptsIfNeeded()
+        }
+    }
 }
-
 

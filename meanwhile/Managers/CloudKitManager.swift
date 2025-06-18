@@ -307,9 +307,53 @@ class CloudKitManager: ObservableObject {
     
     // MARK: - Shared Prompts
     
+    // Check if a prompt already exists in the shared database
+    func checkIfPromptExists(_ prompt: String, genre: PromptGenre) async throws -> Bool {
+        guard useCloudStorage && !isInPreviewMode() else { return false }
+        
+        // Check for exact matches
+        let exactPredicate = NSPredicate(format: "text == %@ AND genre == %@", prompt, genre.rawValue)
+        let exactQuery = CKQuery(recordType: "SharedPrompt", predicate: exactPredicate)
+        
+        do {
+            let (results, _) = try await publicDatabase.records(matching: exactQuery)
+            if !results.isEmpty {
+                print("📌 Found exact match for prompt in database")
+                return true
+            }
+            
+            // Also check for similar prompts (containing similar phrases)
+            // Split the prompt and search for substantial fragments
+            let words = prompt.components(separatedBy: .whitespacesAndNewlines)
+            if words.count > 5 {
+                // Create a phrase from first 5 words
+                let searchPhrase = words[0..<5].joined(separator: " ")
+                let similarPredicate = NSPredicate(format: "text CONTAINS %@ AND genre == %@", searchPhrase, genre.rawValue)
+                let similarQuery = CKQuery(recordType: "SharedPrompt", predicate: similarPredicate)
+                
+                let (similarResults, _) = try await publicDatabase.records(matching: similarQuery)
+                if !similarResults.isEmpty {
+                    print("📌 Found similar prompt in database")
+                    return true
+                }
+            }
+            
+            return false
+        } catch let error as CKError {
+            print("❌ CloudKit check error: \(error.localizedDescription)")
+            throw error
+        }
+    }
+    
     // Save a prompt to the public database for sharing
     func saveSharedPrompt(_ prompt: String, genre: PromptGenre) async throws {
         guard useCloudStorage && !isInPreviewMode() else { return }
+        
+        // First check if the prompt already exists
+        if try await checkIfPromptExists(prompt, genre: genre) {
+            print("⚠️ Skipping save - prompt already exists in the database")
+            return
+        }
         
         let record = CKRecord(recordType: "SharedPrompt")
         record["text"] = prompt as CKRecordValue

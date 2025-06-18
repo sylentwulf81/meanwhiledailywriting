@@ -1,6 +1,7 @@
 import Foundation
 import Network
 
+// check to ensure the user is connected to an internet source
 class NetworkMonitor: ObservableObject {
     private let monitor = NWPathMonitor()
     private let queue = DispatchQueue(label: "NetworkMonitor")

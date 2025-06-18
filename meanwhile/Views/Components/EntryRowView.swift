@@ -1,15 +1,34 @@
 import SwiftUI
 
+private struct WritingModeIndicator: View {
+    let entry: WritingEntry
+    @EnvironmentObject var themeManager: ThemeManager
+    var body: some View {
+        Text(entry.writingModeDisplayName())
+            .font(.caption2.weight(.semibold))
+            .foregroundColor(.white)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 2)
+            .background(
+                Capsule()
+                    .fill(entry.writingMode == .dailyHabit ? themeManager.currentTheme.accent : .orange)
+            )
+    }
+}
+
 struct EntryRowView: View {
     @EnvironmentObject var themeManager: ThemeManager
     let entry: WritingEntry
     
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            // Date row
-            Text(entry.date.formatted(date: .abbreviated, time: .omitted))
-                .font(.subheadline)
-                .foregroundColor(themeManager.currentTheme.subtitle)
+            HStack {
+                Text(entry.date.formatted(date: .abbreviated, time: .omitted))
+                    .font(.subheadline)
+                    .foregroundColor(themeManager.currentTheme.subtitle)
+                Spacer()
+                WritingModeIndicator(entry: entry)
+            }
             
             Divider()
                 .background(themeManager.currentTheme.subtitle.opacity(0.2))
@@ -43,5 +62,5 @@ struct EntryRowView: View {
 }
 
 #Preview {
-    EntryRowView(entry: WritingEntry(date: Date(), prompt: "Sample Prompt", content: "This is a sample entry content. It's quite long, so we'll limit it to 100 characters. This is a sample entry content. It's quite long, so we'll limit it to 100 characters."))
+    EntryRowView(entry: WritingEntry(date: Date(), prompt: "Sample Prompt", content: "This is a sample entry content. This is what a prompt might look like when viewed in the live app"))
 }

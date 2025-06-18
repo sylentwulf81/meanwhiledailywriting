@@ -12,7 +12,7 @@ struct MilestonesView: View {
     
     var body: some View {
         ZStack {
-            themeManager.currentTheme.background.ignoresSafeArea()
+            themeManager.currentTheme.background
 
             VStack(spacing: 0) {
                 // Category Picker
@@ -221,7 +221,7 @@ struct MilestoneDetailView: View {
                 }
                 .padding(.vertical)
             }
-            .background(themeManager.currentTheme.background.ignoresSafeArea())
+            .background(themeManager.currentTheme.background)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {

@@ -5,11 +5,24 @@ class EntryStore {
     static let shared = EntryStore()
     private let userDefaults = UserDefaults.standard
     private let entriesKey = "writingEntries"
-    
+
     @Published private(set) var entries: [WritingEntry] = []
     
     private init() {
-        loadEntries()
+        // Do not load entries synchronously here; call loadEntriesAsync() after initialization
+    }
+
+    /// Loads entries from persistent storage asynchronously and updates the published array.
+    /// This must be called explicitly by the caller after EntryStore is initialized.
+    func loadEntriesAsync() async {
+        await MainActor.run {
+            if let data = userDefaults.data(forKey: entriesKey),
+               let decoded = try? JSONDecoder().decode([WritingEntry].self, from: data) {
+                entries = decoded.sorted { $0.date > $1.date }
+            } else {
+                entries = []
+            }
+        }
     }
     
     nonisolated func saveEntry(_ entry: WritingEntry) {
@@ -72,13 +85,6 @@ class EntryStore {
                 entry.writingMode == .dailyHabit && calendar.isDateInToday(entry.date)
             }
             userDefaults.set(hasTodayEntry, forKey: "hasDailyHabitEntryForToday")
-        }
-    }
-    
-    private func loadEntries() {
-        if let data = userDefaults.data(forKey: entriesKey),
-           let decoded = try? JSONDecoder().decode([WritingEntry].self, from: data) {
-            entries = decoded.sorted { $0.date > $1.date }
         }
     }
     

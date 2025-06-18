@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct ThemeSelectionView: View {
     @EnvironmentObject var themeManager: ThemeManager
@@ -8,33 +9,10 @@ struct ThemeSelectionView: View {
         ZStack {
             // Use theme manager's effective theme
             themeManager.effectiveTheme.background
-                .ignoresSafeArea()
             
             VStack {
                 ScrollView {
                     scrollViewContent
-                }
-                
-                // Add Apply button if in preview mode
-                if themeManager.isPreviewMode {
-                    Button {
-                        Task {
-                            // `applyPreviewedTheme` might not actually throw anymore
-                            // Remove `try` if it doesn't throw
-                            themeManager.applyPreviewedTheme()
-                            // No dismissal needed here anymore
-                        }
-                    } label: {
-                        Text("Apply Theme")
-                            .frame(maxWidth: .infinity)
-                            .padding()
-                            .background(themeManager.effectiveTheme.accent)
-                            .foregroundColor(themeManager.effectiveTheme.buttonelement)
-                            .cornerRadius(10)
-                    }
-                    .padding()
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
-                    .animation(.easeInOut, value: themeManager.isPreviewMode)
                 }
             }
             // Add animation for theme changes to the container VStack
@@ -45,16 +23,6 @@ struct ThemeSelectionView: View {
         .onAppear {
             // Store initial theme selection
             selectedThemeId = themeManager.currentTheme.id
-            // Ensure preview is off when first appearing
-            if themeManager.isPreviewMode {
-                themeManager.cancelPreview()
-            }
-        }
-        // Add onDisappear to cancel preview if user navigates back
-        .onDisappear {
-            if themeManager.isPreviewMode {
-                themeManager.cancelPreview()
-            }
         }
     }
     
@@ -84,10 +52,11 @@ struct ThemeSelectionView: View {
     }
     
     private func handleThemeSelection(_ theme: ThemeProtocol) {
-        // Use the ThemeManager's preview functionality
-        themeManager.previewTheme(theme)
+        // Apply theme immediately with haptic feedback
+        let impactFeedback = UIImpactFeedbackGenerator(style: .light)
+        impactFeedback.impactOccurred()
         
-        // Update selected theme ID for UI (Remove animation)
+        themeManager.applyTheme(theme)
         selectedThemeId = theme.id
     }
 }

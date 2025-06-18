@@ -12,18 +12,26 @@ let davidLynchImageName = "DavidLynch_2016"
 
 struct AboutInspirationView: View {
     @EnvironmentObject var themeManager: ThemeManager
+    @Environment(\.horizontalSizeClass) var horizontalSizeClass // Use size class for more robust check
+
+    // Determine if it's an iPad-like layout (Regular width)
+    private var isIPadLayout: Bool {
+        horizontalSizeClass == .regular
+    }
     
     var body: some View {
         ZStack {
-            themeManager.currentTheme.background.ignoresSafeArea()
+            themeManager.currentTheme.background
             
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     Image(davidLynchImageName)
                         .resizable()
                         .scaledToFit()
+                        .frame(maxWidth: isIPadLayout ? 500 : .infinity) // Limit width on wider layouts
                         .cornerRadius(20)
                         .shadow(radius: 15)
+                        .frame(maxWidth: .infinity, alignment: .center) // Center the potentially smaller image within the VStack
                     
                     Text("David Lynch")
                         .font(.largeTitle)
