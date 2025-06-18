@@ -13,6 +13,8 @@ struct EntriesView: View {
     
     var body: some View {
         ZStack {
+            themeManager.effectiveTheme.background.ignoresSafeArea()
+            
             VStack(spacing: 0) {
                 SearchFilterBar(
                     searchText: $searchText,
@@ -29,7 +31,6 @@ struct EntriesView: View {
                 .padding(.top, 8)
             }
             
-            // Floating Action Button
             VStack {
                 Spacer()
                 HStack {
@@ -37,16 +38,16 @@ struct EntriesView: View {
                     Button(action: {
                         showNewWritingView = true
                     }) {
-                        Image(systemName: "pencil.and.scribble")
-                            .font(.title2)
-                            .foregroundColor(.white)
-                            .frame(width: 56, height: 56)
-                            .background(themeManager.currentTheme.accent)
+                        Image(systemName: "plus")
+                            .font(.system(.title, design: .rounded, weight: .semibold))
+                            .foregroundColor(themeManager.effectiveTheme.background)
+                            .padding()
+                            .background(themeManager.effectiveTheme.accent)
                             .clipShape(Circle())
-                            .shadow(color: .black.opacity(0.3), radius: 4, x: 0, y: 2)
+                            .shadow(color: themeManager.effectiveTheme.shadow, radius: 5, x: 0, y: 2)
                     }
                     .padding(.trailing, 20)
-                    .padding(.bottom, 60) // Account for tab bar
+                    .padding(.bottom, 10)
                 }
             }
         }

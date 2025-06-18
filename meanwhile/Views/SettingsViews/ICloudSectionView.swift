@@ -17,6 +17,7 @@ struct ICloudSectionView: View {
     @State private var showBackupSuccess = false
     @State private var restoreErrorMessage = ""
     @State private var showRestoreError = false
+    @State private var showingResetConfirmation = false
     
     var body: some View {
         Section {
@@ -54,18 +55,43 @@ struct ICloudSectionView: View {
                         }
                     }
                     .disabled(isBackingUp || isRestoring)
+                    
+                    Divider()
+                    
+                    Button(role: .destructive) {
+                        showingResetConfirmation = true
+                    } label: {
+                        Text("Reset Guide Progress")
+                    }
                 }
             }
             .padding()
             .background(themeManager.effectiveTheme.elementBackground)
             .cornerRadius(10)
             .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
+            .alert("Are you sure?", isPresented: $showingResetConfirmation) {
+                Button("Reset", role: .destructive) {
+                    GuideCompletionManager.shared.clearCompletedGuides()
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(
+                    "This will reset all your progress in the Writing Guides. This action cannot be undone."
+                )
+            }
         } header: {
-            Text("iCloud")
-                .foregroundColor(themeManager.effectiveTheme.title)
-                .font(.headline)
-                .padding(.leading, 20)
-                .padding(.bottom, 8)
+            HStack {
+                Spacer()
+                Text("Data & iCloud")
+                    .font(.headline)
+                    .padding(.vertical, 4)
+                    .padding(.horizontal, 12)
+                    .background(themeManager.effectiveTheme.elementBackground)
+                    .clipShape(Capsule())
+                    .foregroundColor(themeManager.effectiveTheme.title)
+                Spacer()
+            }
+            .padding(.bottom, 8)
         }
         .foregroundColor(themeManager.effectiveTheme.text)
     }

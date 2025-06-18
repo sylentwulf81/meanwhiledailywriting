@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-struct FavoritesView: View {
+struct CollectionView: View {
     @EnvironmentObject var themeManager: ThemeManager
     @EnvironmentObject var viewModel: WritingViewModel
     @State private var searchText = ""
@@ -70,7 +70,7 @@ struct FavoritesView: View {
     }
     
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(spacing: 0) {
             if !filteredFavorites.isEmpty {
                 searchBar
             }
@@ -96,12 +96,12 @@ struct FavoritesView: View {
             // Search field
             HStack {
                 Image(systemName: "magnifyingglass")
-                    .foregroundColor(themeManager.currentTheme.subtitle)
+                    .foregroundColor(themeManager.effectiveTheme.subtitle)
                     .font(.system(size: 14))
                     .padding(.leading, 4)
                 
                 TextField("Search collection...", text: $searchText)
-                    .foregroundColor(themeManager.currentTheme.text)
+                    .foregroundColor(themeManager.effectiveTheme.text)
                     .font(.system(size: 14))
                     .disableAutocorrection(true)
                 
@@ -110,7 +110,7 @@ struct FavoritesView: View {
                         searchText = ""
                     }) {
                         Image(systemName: "xmark.circle.fill")
-                            .foregroundColor(themeManager.currentTheme.subtitle)
+                            .foregroundColor(themeManager.effectiveTheme.subtitle)
                             .font(.system(size: 14))
                     }
                     .padding(.trailing, 4)
@@ -121,7 +121,7 @@ struct FavoritesView: View {
             .cornerRadius(10)
             .overlay(
                 RoundedRectangle(cornerRadius: 10)
-                    .stroke(themeManager.currentTheme.subtitle.opacity(0.15), lineWidth: 0.5)
+                    .stroke(themeManager.effectiveTheme.subtitle.opacity(0.15), lineWidth: 0.5)
             )
             
             // Filter menu
@@ -141,11 +141,11 @@ struct FavoritesView: View {
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "line.3.horizontal.decrease.circle")
-                        .foregroundColor(themeManager.currentTheme.accent)
+                        .foregroundColor(themeManager.effectiveTheme.accent)
                         .font(.system(size: 14))
                     
                     Text(selectedFilter.rawValue)
-                        .foregroundColor(themeManager.currentTheme.text)
+                        .foregroundColor(themeManager.effectiveTheme.text)
                         .font(.system(size: 13))
                 }
                 .padding(.vertical, 8)
@@ -154,7 +154,7 @@ struct FavoritesView: View {
                 .cornerRadius(10)
                 .overlay(
                     RoundedRectangle(cornerRadius: 10)
-                        .stroke(themeManager.currentTheme.subtitle.opacity(0.15), lineWidth: 0.5)
+                        .stroke(themeManager.effectiveTheme.subtitle.opacity(0.15), lineWidth: 0.5)
                 )
             }
         }
@@ -166,17 +166,17 @@ struct FavoritesView: View {
     private var glassBackground: some View {
         ZStack {
             // Base color with transparency
-            themeManager.currentTheme.elementBackground.opacity(0.4)
+            themeManager.effectiveTheme.elementBackground.opacity(0.4)
             
             if #available(iOS 15.0, *) {
                 // Modern glass effect
                 Rectangle()
-                    .fill(themeManager.currentTheme.background.opacity(0.3))
+                    .fill(themeManager.effectiveTheme.background.opacity(0.3))
                     .blur(radius: 2)
                     .background(.ultraThinMaterial)
             } else {
                 // Fallback for earlier iOS versions
-                themeManager.currentTheme.elementBackground.opacity(0.7)
+                themeManager.effectiveTheme.elementBackground.opacity(0.7)
             }
         }
     }
@@ -202,7 +202,6 @@ struct FavoritesView: View {
                 .textCase(nil) // Prevent automatic uppercasing
             }
         }
-        .padding(.bottom, 70) // Increased padding to avoid content being hidden by TabView
         .background(themeManager.effectiveTheme.background)
         .scrollContentBackground(.hidden)
         .listStyle(.plain)
@@ -226,28 +225,28 @@ struct FavoritesView: View {
         VStack(spacing: 20) {
             Image(systemName: "star.slash")
                 .font(.system(size: 50))
-                .foregroundColor(themeManager.currentTheme.subtitle)
+                .foregroundColor(themeManager.effectiveTheme.subtitle)
                 .padding(.bottom, 10)
             
             Text("Nothing In Your Collection Yet")
                 .font(.title3)
                 .fontWeight(.semibold)
-                .foregroundColor(themeManager.currentTheme.title)
+                .foregroundColor(themeManager.effectiveTheme.title)
             
             Text("To add to your collection, open any entry and tap the star icon in the top right corner.")
                 .multilineTextAlignment(.center)
-                .foregroundColor(themeManager.currentTheme.subtitle)
+                .foregroundColor(themeManager.effectiveTheme.subtitle)
                 .padding(.horizontal, 30)
         }
         .padding(.top, 60)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(themeManager.currentTheme.background)
+        .background(themeManager.effectiveTheme.background)
     }
 }
 
 #Preview {
     NavigationStack {
-        FavoritesView()
+        CollectionView()
             .environmentObject(ThemeManager.shared)
             .environmentObject(WritingViewModel())
     }

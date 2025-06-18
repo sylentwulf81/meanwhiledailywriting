@@ -38,11 +38,6 @@ struct SettingsView: View {
         .environmentObject(themeManager)
     }
     
-    var generalSection: some View {
-        GeneralSectionView()
-            .environmentObject(themeManager)
-    }
-    
     var reminderSection: some View {
         ReminderSectionView(
             reminderEnabled: $reminderEnabled,
@@ -97,7 +92,6 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 writingSection
-                generalSection
                 reminderSection
                 appearanceSection
                 iCloudSettingsSection
@@ -107,7 +101,7 @@ struct SettingsView: View {
                 informationSection
             }
             .scrollContentBackground(.hidden)
-            .listStyle(.plain)
+            .listStyle(.grouped)
             .background(themeManager.effectiveTheme.background)
             .navigationTitle("Settings")
         }
@@ -116,6 +110,7 @@ struct SettingsView: View {
         }
         .sheet(isPresented: $showModeExplanationSheet, onDismiss: {
             hasSeenModeExplanation = true
+            showToast(message: "Writing mode changed to \(writingMode.displayName)")
         }) {
             ModeExplanationView()
         }
@@ -166,34 +161,6 @@ struct SettingsView: View {
 
 // MARK: - Section Views
 
-private struct GeneralSectionView: View {
-    @EnvironmentObject var themeManager: ThemeManager
-    
-    var body: some View {
-        Section {
-            NavigationLink(destination: GeneralSettingsView()) {
-                Text("General")
-            }
-            .padding()
-            .background(themeManager.effectiveTheme.elementBackground)
-            .cornerRadius(10)
-            .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
-        } header: {
-            Text("Data")
-                .foregroundColor(themeManager.effectiveTheme.title)
-                .font(.headline)
-                .padding(.leading, 20)
-                .padding(.bottom, 8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(themeManager.effectiveTheme.background)
-        }
-        .listRowInsets(EdgeInsets())
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
-        .foregroundColor(themeManager.effectiveTheme.text)
-    }
-}
-
 private struct AppearanceSectionView: View {
     @EnvironmentObject var themeManager: ThemeManager
     
@@ -217,13 +184,18 @@ private struct AppearanceSectionView: View {
             .cornerRadius(10)
             .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
         } header: {
-            Text("Appearance")
-                .foregroundColor(themeManager.effectiveTheme.title)
-                .font(.headline)
-                .padding(.leading, 20)
-                .padding(.bottom, 8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(themeManager.effectiveTheme.background)
+            HStack {
+                Spacer()
+                Text("Appearance")
+                    .font(.headline)
+                    .padding(.vertical, 4)
+                    .padding(.horizontal, 12)
+                    .background(themeManager.effectiveTheme.elementBackground)
+                    .clipShape(Capsule())
+                    .foregroundColor(themeManager.effectiveTheme.title)
+                Spacer()
+            }
+            .padding(.bottom, 8)
         }
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear)
@@ -239,7 +211,6 @@ private struct TestingSectionView: View {
     
     var body: some View {
         Section {
-            // First item in the section
             NavigationLink("Prompt Generation Test") {
                 if #available(iOS 26.0, *) {
                     PromptGenerationTestView()
@@ -247,61 +218,37 @@ private struct TestingSectionView: View {
                     Text("Requires iOS 26 or later.")
                 }
             }
-            .padding()
-            .background(themeManager.effectiveTheme.elementBackground)
-            .cornerRadius(10)
-            .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
             
-            // Second item - View Cached Prompts
             NavigationLink("View Cached Prompts") {
                 CachedPromptsDebugView()
                     .environmentObject(themeManager)
             }
-            .padding()
-            .background(themeManager.effectiveTheme.elementBackground)
-            .cornerRadius(10)
-            .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
             
-            // Safe Area Test View
             NavigationLink("Safe Area Test") {
                 SafeAreaTestView()
                     .environmentObject(themeManager)
             }
-            .padding()
-            .background(themeManager.effectiveTheme.elementBackground)
-            .cornerRadius(10)
-            .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
             
-            // Third item in the section
             Button("Clear All Cached Prompts") {
                 PromptManager.shared.clearAllPrompts()
                 alertMessage = "All cached prompts have been cleared."
                 showingClearCacheAlert = true
             }
             .foregroundColor(.red)
-            .padding()
-            .frame(maxWidth: .infinity) // Make button take full width
-            .background(themeManager.effectiveTheme.elementBackground)
-            .cornerRadius(10)
-            .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
+            
         } header: {
-            Text("Testing")
-                .foregroundColor(themeManager.effectiveTheme.title)
-                .font(.headline)
-                .padding(.leading, 20)
-                .padding(.bottom, 8)
+            HStack {
+                Spacer()
+                Text("Testing")
+                    .font(.headline)
+                    .padding(.vertical, 4)
+                    .padding(.horizontal, 12)
+                    .background(themeManager.effectiveTheme.elementBackground)
+                    .clipShape(Capsule())
+                    .foregroundColor(themeManager.effectiveTheme.title)
+                Spacer()
+            }
+            .padding(.bottom, 8)
         }
         .foregroundColor(themeManager.effectiveTheme.text)
         .alert("Cache Cleared", isPresented: $showingClearCacheAlert) {

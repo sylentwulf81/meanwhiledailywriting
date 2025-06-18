@@ -12,40 +12,52 @@ struct ContentView: View {
     var body: some View {
         TabView {
             
-            EntriesView(
-                searchText: $searchText,
-                selectedFilter: $selectedFilter,
-                isLoading: $isLoading
-            )
-            .environmentObject(themeManager)
-            .environmentObject(viewModel)
+            NavigationStack {
+                EntriesView(
+                    searchText: $searchText,
+                    selectedFilter: $selectedFilter,
+                    isLoading: $isLoading
+                )
+                .environmentObject(themeManager)
+                .environmentObject(viewModel)
+                .navigationTitle("Journal")
+            }
             .tabItem {
                 Image(systemName: "book")
                 Text("Journal")
             }
             
-            FavoritesView()
-                .environmentObject(themeManager)
-                .environmentObject(viewModel)
-                .tabItem {
-                    Image(systemName: "star")
-                    Text("Collection")
-                }
+            NavigationStack {
+                CollectionView()
+                    .environmentObject(themeManager)
+                    .environmentObject(viewModel)
+                    .navigationTitle("Collection")
+            }
+            .tabItem {
+                Image(systemName: "star")
+                Text("Collection")
+            }
 
-            GuidesView()
-                .environmentObject(themeManager)
-                .tabItem {
-                    Image(systemName: "character.book.closed")
-                    Text("Guides")
-                }
+            NavigationStack {
+                GuidesView()
+                    .environmentObject(themeManager)
+                    .navigationTitle("Writing Guides")
+            }
+            .tabItem {
+                Image(systemName: "character.book.closed")
+                Text("Guides")
+            }
 
-            UserProgressView()
-                .environmentObject(themeManager)
-                .environmentObject(viewModel)
-                .tabItem {
-                    Image(systemName: "chart.bar.xaxis")
-                    Text("Insights")
-                }
+            NavigationStack {
+                UserProgressView()
+                    .environmentObject(themeManager)
+                    .environmentObject(viewModel)
+                    .navigationTitle("Writing Insights")
+            }
+            .tabItem {
+                Image(systemName: "chart.bar.xaxis")
+                Text("Insights")
+            }
 
             SettingsView()
                 .environmentObject(themeManager)
@@ -54,7 +66,8 @@ struct ContentView: View {
                     Image(systemName: "gearshape")
                     Text("Settings")
                 }
-        } 
+        }
+        .accentColor(themeManager.effectiveTheme.accent)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea(.all)
     }

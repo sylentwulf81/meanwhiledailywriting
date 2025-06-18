@@ -30,17 +30,25 @@ struct InformationSectionView: View {
                         Spacer()
                     }
                 }
+                .padding(.bottom, 8)
             }
             .padding()
             .background(themeManager.effectiveTheme.elementBackground)
             .cornerRadius(10)
             .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
         } header: {
-            Text("Information")
-                .foregroundColor(themeManager.effectiveTheme.title)
-                .font(.headline)
-                .padding(.leading, 20)
-                .padding(.bottom, 8)
+            HStack {
+                Spacer()
+                Text("Information")
+                    .font(.headline)
+                    .padding(.vertical, 4)
+                    .padding(.horizontal, 12)
+                    .background(themeManager.effectiveTheme.elementBackground)
+                    .clipShape(Capsule())
+                    .foregroundColor(themeManager.effectiveTheme.title)
+                Spacer()
+            }
+            .padding(.bottom, 8)
         }
         .foregroundColor(themeManager.effectiveTheme.text)
         .listRowInsets(EdgeInsets())
@@ -49,8 +57,15 @@ struct InformationSectionView: View {
     }
     
     private func rateApp() {
-        if let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
-            SKStoreReviewController.requestReview(in: scene)
+        let lastPromptDate = UserDefaults.standard.object(forKey: "lastReviewPromptDate") as? Date
+        let now = Date()
+        
+        // Check if a day has passed since the last prompt
+        if lastPromptDate == nil || now.timeIntervalSince(lastPromptDate!) > 24 * 60 * 60 {
+            if let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
+                SKStoreReviewController.requestReview(in: scene)
+                UserDefaults.standard.set(now, forKey: "lastReviewPromptDate")
+            }
         }
     }
 } 
