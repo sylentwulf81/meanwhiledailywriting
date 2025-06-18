@@ -30,17 +30,25 @@ struct InformationSectionView: View {
                         Spacer()
                     }
                 }
+                .padding(.bottom, 8)
             }
             .padding()
             .background(themeManager.effectiveTheme.elementBackground)
             .cornerRadius(10)
             .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
         } header: {
-            Text("Information")
-                .foregroundColor(themeManager.effectiveTheme.title)
-                .font(.headline)
-                .padding(.leading, 20)
-                .padding(.bottom, 8)
+            HStack {
+                Spacer()
+                Text("Information")
+                    .font(.headline)
+                    .padding(.vertical, 4)
+                    .padding(.horizontal, 12)
+                    .background(themeManager.effectiveTheme.elementBackground)
+                    .clipShape(Capsule())
+                    .foregroundColor(themeManager.effectiveTheme.title)
+                Spacer()
+            }
+            .padding(.bottom, 8)
         }
         .foregroundColor(themeManager.effectiveTheme.text)
         .listRowInsets(EdgeInsets())

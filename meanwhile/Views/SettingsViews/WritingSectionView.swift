@@ -27,9 +27,10 @@ struct WritingSectionView: View {
                 }
                 .pickerStyle(.segmented)
                 .onChange(of: writingMode) { oldMode, newMode in
-                    showToast("Writing mode changed to \(newMode.displayName)")
                     if newMode == .storyteller && !hasSeenModeExplanation {
                         showModeExplanationSheet = true
+                    } else {
+                        showToast("Writing mode changed to \(newMode.displayName)")
                     }
                 }
 
@@ -71,13 +72,18 @@ struct WritingSectionView: View {
             .cornerRadius(10)
             .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
         } header: {
-            Text("Writing")
-                .foregroundColor(themeManager.effectiveTheme.title)
-                .font(.headline)
-                .padding(.leading, 20)
-                .padding(.bottom, 8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(themeManager.effectiveTheme.background)
+            HStack {
+                Spacer()
+                Text("Writing")
+                    .font(.headline)
+                    .padding(.vertical, 4)
+                    .padding(.horizontal, 12)
+                    .background(themeManager.effectiveTheme.elementBackground)
+                    .clipShape(Capsule())
+                    .foregroundColor(themeManager.effectiveTheme.title)
+                Spacer()
+            }
+            .padding(.bottom, 8)
         }
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear)
