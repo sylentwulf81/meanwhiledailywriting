@@ -38,17 +38,6 @@ struct UserProgressView: View {
     
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Title
-            Text("Progress") // Changed title
-                .font(.largeTitle)
-                .fontWeight(.bold)
-                .foregroundColor(themeManager.currentTheme.title)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal)
-                .padding(.top)
-                .background(themeManager.currentTheme.background)
-            
-            // Segmented Picker
             Picker("Select View", selection: $selectedSegment) {
                 ForEach(ProgressSegment.allCases) { segment in
                     Text(segment.rawValue).tag(segment)
@@ -78,7 +67,8 @@ struct UserProgressView: View {
                         .padding(.top, 8) // Add some top padding if needed
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity) // Allow content to expand
+            .navigationTitle("Progress")
+            .navigationBarTitleDisplayMode(.automatic)
         }
         .background(themeManager.currentTheme.background.ignoresSafeArea()) // Extend background
         .navigationBarTitleDisplayMode(.inline)
