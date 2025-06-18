@@ -16,17 +16,16 @@ struct GuidesView: View {
     let guides = GuideData.guides
     
     var body: some View {
-        ScrollView {
-            VStack(spacing: 24) {
+        ZStack {
+            themeManager.effectiveTheme.background.ignoresSafeArea()
+            
+            List {
                 ForEach(0..<guides.count, id: \.self) { index in
                     let guide = guides[index]
                     NavigationLink(destination:
                         GuideDetailView(
                             guide: guide,
-                            completionManager: completionManager,
-                            onComplete: {
-                                completionManager.markGuideAsCompleted(guide.id)
-                            }
+                            completionManager: completionManager
                         )
                     ) {
                         GuideCard(
@@ -37,14 +36,15 @@ struct GuidesView: View {
                         .environmentObject(themeManager)
                     }
                     .buttonStyle(PlainButtonStyle())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 12, trailing: 0))
                 }
             }
-            .padding(.vertical)
-            .padding(.bottom, 80)
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
         }
-        .background(themeManager.effectiveTheme.background)
-        .scrollContentBackground(.hidden)
-        .navigationTitle("Guides")
+        .navigationTitle("Writing Guides")
         .navigationBarTitleDisplayMode(.large)
     }
 }
@@ -54,7 +54,6 @@ struct GuideDetailView: View {
     @EnvironmentObject var themeManager: ThemeManager
     let guide: GuideSection
     let completionManager: GuideCompletionManager
-    let onComplete: () -> Void
     
     var body: some View {
         ScrollView {
@@ -69,8 +68,7 @@ struct GuideDetailView: View {
                     let subsection = guide.subsections[index]
                     NavigationLink(destination: SubsectionDetailView(
                         subsection: subsection,
-                        completionManager: completionManager,
-                        onComplete: onComplete
+                        completionManager: completionManager
                     )) {
                         SubsectionCard(
                             subsection: subsection,
@@ -95,7 +93,6 @@ struct SubsectionDetailView: View {
     @EnvironmentObject var themeManager: ThemeManager
     let subsection: GuideSubsection
     let completionManager: GuideCompletionManager
-    let onComplete: () -> Void
     
     var body: some View {
         ScrollView {
@@ -155,7 +152,6 @@ struct SubsectionDetailView: View {
                 if !completionManager.isSubsectionCompleted(subsection.id) {
                     Button(action: {
                         completionManager.markSubsectionAsCompleted(subsection.id)
-                        onComplete()
                     }) {
                         HStack {
                             Image(systemName: "checkmark.circle.fill")
@@ -461,6 +457,6 @@ private extension SubsectionDetailView {
 #Preview {
     NavigationStack {
         GuidesView()
-            .environmentObject(ThemeManager())
+            .environmentObject(ThemeManager.shared)
     }
 }

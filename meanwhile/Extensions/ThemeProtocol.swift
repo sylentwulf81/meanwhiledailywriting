@@ -51,6 +51,7 @@ public protocol ThemeProtocol {
     var button: Color { get }
     var buttonelement: Color { get }
     var callout: Color { get }
+    var shadow: Color { get }
     // system integration
     var preferredColorScheme: ColorScheme? { get }
 }
@@ -74,6 +75,7 @@ public struct SystemTheme: ThemeProtocol {
     public var button: Color = Color.blue
     public var buttonelement: Color = Color.gray
     public var callout: Color = Color.secondary
+    public var shadow: Color = Color.black.opacity(0.2)
     
     // System integration
     public var preferredColorScheme: ColorScheme? = nil
@@ -98,6 +100,7 @@ public struct MeanwhileTheme: ThemeProtocol {
     public var button: Color = Color(hex: "#4A90E2")
     public var buttonelement: Color = Color(hex: "#FFFFFF")
     public var callout: Color = Color(hex: "#2D2D2D")
+    public var shadow: Color = Color.black.opacity(0.4)
     
     // System integration
     public var preferredColorScheme: ColorScheme? = .dark
@@ -122,6 +125,7 @@ public struct LightTheme: ThemeProtocol {
     public var button: Color = Color.blue
     public var buttonelement: Color = Color.gray
     public var callout: Color = Color.gray
+    public var shadow: Color = Color.gray.opacity(0.4)
     
     public var preferredColorScheme: ColorScheme? = .light
 }
@@ -145,6 +149,7 @@ public struct DarkTheme: ThemeProtocol {
     public var button: Color = Color.blue
     public var buttonelement: Color = Color.gray
     public var callout: Color = Color.gray
+    public var shadow: Color = Color.black.opacity(0.5)
     
     public var preferredColorScheme: ColorScheme? = .dark
 }
@@ -168,6 +173,7 @@ public struct GoldenSunshineTheme: ThemeProtocol {
     public var button: Color = Color(hex: "#FFB347")
     public var buttonelement: Color = Color(hex: "#FFFFFF")
     public var callout: Color = Color(hex: "#FFF1D6")
+    public var shadow: Color = Color(hex: "#4A4A4A").opacity(0.3)
     
     public var preferredColorScheme: ColorScheme? = .light
 }
@@ -191,6 +197,7 @@ public struct InlandEmpireTheme: ThemeProtocol {
     public var button: Color = Color(hex: "#E74C3C")
     public var buttonelement: Color = Color(hex: "#FFFFFF")
     public var callout: Color = Color(hex: "#34495E")
+    public var shadow: Color = Color.black.opacity(0.5)
     
     public var preferredColorScheme: ColorScheme? = .dark
 }
@@ -213,6 +220,7 @@ public struct BurbankTheme: ThemeProtocol {
     public var button: Color = Color(hex: "#8a2521")
     public var buttonelement: Color = Color(hex: "#FFFFFF")
     public var callout: Color = Color(hex: "#3D6E70")
+    public var shadow: Color = Color.black.opacity(0.5)
     
     public var preferredColorScheme: ColorScheme? = .dark
 }
@@ -235,6 +243,7 @@ public struct ChampernowneTheme: ThemeProtocol {
     public var button: Color = Color(hex: "#8A2BE2")
     public var buttonelement: Color = Color(hex: "#FFFFFF")
     public var callout: Color = Color(hex: "#DCD0FF")
+    public var shadow: Color = Color.gray.opacity(0.5)
     
     public var preferredColorScheme: ColorScheme? = .light
 }
@@ -255,6 +264,7 @@ struct PopStarTheme: ThemeProtocol {
     var button: Color = Color(hex: "#11c8d6")
     var buttonelement: Color = Color(hex: "#f5f6f8")
     var callout: Color = Color(hex: "#171a1b")
+    var shadow: Color = Color.black.opacity(0.4)
     
     var preferredColorScheme: ColorScheme? = .dark
 }
@@ -275,6 +285,7 @@ struct ThisIsTheGirlTheme: ThemeProtocol {
     var button: Color = Color(hex: "#FF5F85")
     var buttonelement: Color = Color(hex: "#FFFFFF")
     var callout: Color = Color(hex: "#B58E7F")
+    var shadow: Color = Color.black.opacity(0.5)
     
     var preferredColorScheme: ColorScheme? = .light
 }
@@ -295,6 +306,7 @@ struct TwinPeaksTheme: ThemeProtocol {
     var button: Color = Color(hex: "#8B0000")
     var buttonelement: Color = Color(hex: "#FFD700")
     var callout: Color = Color(hex: "#2A1A1A")
+    var shadow: Color = Color.black.opacity(0.5)
     
     var preferredColorScheme: ColorScheme? = .dark
 }
@@ -315,6 +327,7 @@ struct MulhollandTheme: ThemeProtocol {
     var button: Color = Color(hex: "#6184D8")
     var buttonelement: Color = Color(hex: "#F4F1FF")
     var callout: Color = Color(hex: "#383552")
+    var shadow: Color = Color.black.opacity(0.5)
     
     var preferredColorScheme: ColorScheme? = .dark
 }
@@ -335,6 +348,7 @@ struct PacificTheme: ThemeProtocol {
     var button: Color = Color(hex: "#005A6B")
     var buttonelement: Color = Color(hex: "#FFFFFF")
     var callout: Color = Color(hex: "#D5E5EC")
+    var shadow: Color = Color.gray.opacity(0.4)
     
     var preferredColorScheme: ColorScheme? = .light
 }
@@ -345,5 +359,47 @@ extension UITabBarController {
     // ... removed content ...
 }
 */
+
+// Re-add Forest theme
+struct ForestTheme: ThemeProtocol {
+    var id: String = "forest"
+    var displayName: String = "Forest"
+    
+    var background: Color = Color(hex: "#1E2A23")
+    var elementBackground: Color = Color(hex: "#283830")
+    var text: Color = Color(hex: "#E8E8E8")
+    var accent: Color = Color(hex: "#4CAF50")
+    var title: Color = Color(hex: "#FFFFFF")
+    var subtitle: Color = Color(hex: "#A0A0A0")
+    var bullet: Color = Color(hex: "#4CAF50")
+    var bodytext: Color = Color(hex: "#E8E8E8")
+    var button: Color = Color(hex: "#4CAF50")
+    var buttonelement: Color = Color(hex: "#FFFFFF")
+    var callout: Color = Color(hex: "#283830")
+    var shadow: Color = Color.black.opacity(0.5)
+    
+    var preferredColorScheme: ColorScheme? = .dark
+}
+
+// Re-add Ocean theme
+struct OceanTheme: ThemeProtocol {
+    var id: String = "ocean"
+    var displayName: String = "Ocean"
+    
+    var background: Color = Color(hex: "#E0F7FA")
+    var elementBackground: Color = Color(hex: "#B2EBF2")
+    var text: Color = Color(hex: "#006064")
+    var accent: Color = Color(hex: "#00ACC1")
+    var title: Color = Color(hex: "#004D40")
+    var subtitle: Color = Color(hex: "#00796B")
+    var bullet: Color = Color(hex: "#00ACC1")
+    var bodytext: Color = Color(hex: "#006064")
+    var button: Color = Color(hex: "#00ACC1")
+    var buttonelement: Color = Color(hex: "#FFFFFF")
+    var callout: Color = Color(hex: "#B2EBF2")
+    var shadow: Color = Color.gray.opacity(0.4)
+    
+    var preferredColorScheme: ColorScheme? = .light
+}
 
 

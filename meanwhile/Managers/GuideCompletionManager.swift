@@ -50,6 +50,7 @@ class GuideCompletionManager: ObservableObject {
     func markSubsectionAsCompleted(_ subsectionId: UUID) {
         completedSubsections.insert(subsectionId)
         saveCompletedSubsections()
+        checkAndCompleteGuide(for: subsectionId)
     }
     
     func isGuideCompleted(_ guideId: UUID) -> Bool {
@@ -65,5 +66,19 @@ class GuideCompletionManager: ObservableObject {
         completedSubsections.removeAll()
         saveCompletedGuides()
         saveCompletedSubsections()
+    }
+    
+    private func checkAndCompleteGuide(for subsectionId: UUID) {
+        guard let guide = GuideData.guides.first(where: { $0.subsections.contains(where: { $0.id == subsectionId }) }) else {
+            return
+        }
+        
+        let allSubsectionsCompleted = guide.subsections.allSatisfy { subsection in
+            isSubsectionCompleted(subsection.id)
+        }
+        
+        if allSubsectionsCompleted {
+            markGuideAsCompleted(guide.id)
+        }
     }
 } 
