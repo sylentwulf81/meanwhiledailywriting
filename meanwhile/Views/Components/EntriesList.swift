@@ -6,39 +6,34 @@ struct EntriesList: View {
     let searchText: String
     let selectedFilter: EntryFilter
     let isLoading: Bool
-    @Binding var isViewingEntry: Bool
     @State private var isRefreshing = false
+    @State private var selectedEntry: WritingEntry?  // Use sheet presentation for entry details
     
     var body: some View {
         List {
             if isLoading {
                 LoadingSkeletons()
             } else if filteredEntries.isEmpty {
-                EmptyListPlaceholder()
+                SmartEmptyStateView(
+                    hasAnyEntries: !viewModel.entries.isEmpty,
+                    hasActiveSearch: !searchText.isEmpty,
+                    hasActiveFilter: selectedFilter != .all
+                )
             } else {
                 ForEach(groupedEntries.keys.sorted(), id: \.self) { month in
                     Section {
                         ForEach(groupedEntries[month] ?? []) { entry in
-                            // Use ZStack to layer invisible NavigationLink under EntryRowView
-                            ZStack {
-                                NavigationLink(destination: EntryDetailView(entry: entry, viewModel: viewModel)
-                                        .onAppear { isViewingEntry = true }
-                                        .onDisappear { isViewingEntry = false }
-                                ) {
-                                    EmptyView()
+                            EntryRowView(entry: entry)
+                                .listRowBackground(Color.clear)
+                                .listRowSeparator(.hidden)
+                                .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8))
+                                .onTapGesture {
+                                    selectedEntry = entry
                                 }
-                                .opacity(0.0) // Make the link invisible
-
-                                EntryRowView(entry: entry)
-                            }
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                            .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8))
                         }
                     } header: {
                         // Month header styled to match FavoritesView
                         MonthHeaderView(month: month)
-                            .background(themeManager.currentTheme.background)
                             .listRowInsets(EdgeInsets())
                     }
                     .textCase(nil) // Prevent automatic uppercase
@@ -47,20 +42,17 @@ struct EntriesList: View {
                 }
             }
         }
-        .background(themeManager.currentTheme.background)
         .scrollContentBackground(.hidden)
         .scrollIndicators(.hidden)
         .listStyle(.plain)
         .refreshable {
             await refreshEntries()
         }
-        .onAppear {
-            // Set consistent header appearance
-            UITableView.appearance().sectionHeaderTopPadding = 0
-            
-            // Match the FavoritesView styling
-            if #available(iOS 15.0, *) {
-                UITableViewHeaderFooterView.appearance().tintColor = UIColor(themeManager.currentTheme.background)
+        // Use sheet presentation to match WritingView modal style
+        .sheet(item: $selectedEntry) { entry in
+            NavigationView {
+                EntryDetailView(entry: entry, viewModel: viewModel)
+                    .environmentObject(themeManager)
             }
         }
     }
@@ -130,6 +122,68 @@ struct MonthHeaderView: View {
             .padding(.leading)
             .padding(.vertical, 8)
             .listRowInsets(EdgeInsets())
-            .background(themeManager.currentTheme.background)
     }
-} 
+}
+
+// Extracted into a separate view for better styling control
+
+// MARK: - Smart Empty State View
+struct SmartEmptyStateView: View {
+    @EnvironmentObject var themeManager: ThemeManager
+    
+    let hasAnyEntries: Bool
+    let hasActiveSearch: Bool
+    let hasActiveFilter: Bool
+    
+    var body: some View {
+        VStack(spacing: 20) {
+            Image(systemName: iconName)
+                .font(.system(size: 48))
+                .foregroundColor(themeManager.effectiveTheme.subtitle)
+            
+            Text(titleText)
+                .font(.headline)
+                .foregroundColor(themeManager.effectiveTheme.title)
+            
+            Text(subtitleText)
+                .font(.subheadline)
+                .foregroundColor(themeManager.effectiveTheme.subtitle)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 30)
+        }
+        .frame(maxWidth: .infinity, minHeight: 200)
+        .padding()
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+    }
+    
+    private var iconName: String {
+        if !hasAnyEntries {
+            return "book.closed"
+        } else if hasActiveSearch {
+            return "doc.text.magnifyingglass"
+        } else {
+            return "line.3.horizontal.decrease.circle"
+        }
+    }
+    
+    private var titleText: String {
+        if !hasAnyEntries {
+            return "Welcome to Meanwhile!"
+        } else if hasActiveSearch {
+            return "No entries found"
+        } else {
+            return "No entries match your filter"
+        }
+    }
+    
+    private var subtitleText: String {
+        if !hasAnyEntries {
+            return "This is where your journal entries will appear.\nTap the pencil button to start writing your first entry."
+        } else if hasActiveSearch {
+            return "Try changing your search terms to find what you're looking for."
+        } else {
+            return "Try selecting a different filter or view all entries."
+        }
+    }
+}

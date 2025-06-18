@@ -1,3 +1,5 @@
+import Foundation
+import FoundationModels
 import SwiftUI
 
 struct WritingSectionView: View {
@@ -8,11 +10,18 @@ struct WritingSectionView: View {
     @Binding var showModeExplanationSheet: Bool
     var showToast: (String) -> Void
 
+    @AppStorage("selectedPromptGenre") private var selectedGenre: PromptGenre = .personal
+
     var body: some View {
         Section {
             VStack {
                 Picker("Writing Mode", selection: $writingMode) {
-                    ForEach([WritingEntry.WritingMode.dailyHabit, WritingEntry.WritingMode.storyteller], id: \.self) { mode in
+                    ForEach(
+                        [
+                            WritingEntry.WritingMode.dailyHabit,
+                            WritingEntry.WritingMode.storyteller,
+                        ], id: \.self
+                    ) { mode in
                         Text(mode.displayName).tag(mode)
                     }
                 }
@@ -23,17 +32,32 @@ struct WritingSectionView: View {
                         showModeExplanationSheet = true
                     }
                 }
-                
+
+                // The prompt genre selector is only available on iOS 26+
+                if #available(iOS 26.0, *) {
+                    Divider()
+                    Picker("Prompt Genre", selection: $selectedGenre) {
+                        ForEach(PromptGenre.allCases, id: \.self) { genre in
+                            Text(genre.rawValue).tag(genre)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .padding(.vertical, 8)
+                }
+
                 if writingMode == .dailyHabit {
                     Divider()
-                    Toggle("Disable Word Count Minimum", isOn: Binding(
-                        get: { maxWordCount == 0 },
-                        set: { isDisabled in
-                            maxWordCount = isDisabled ? 0 : 100
-                        }
-                    ))
+                    Toggle(
+                        "Disable Word Count Minimum",
+                        isOn: Binding(
+                            get: { maxWordCount == 0 },
+                            set: { isDisabled in
+                                maxWordCount = isDisabled ? 0 : 100
+                            }
+                        )
+                    )
                     .tint(themeManager.effectiveTheme.accent)
-                    
+
                     if maxWordCount > 0 {
                         Divider()
                         Stepper(value: $maxWordCount, in: 50...10000, step: 50) {
@@ -49,6 +73,11 @@ struct WritingSectionView: View {
         } header: {
             Text("Writing")
                 .foregroundColor(themeManager.effectiveTheme.title)
+                .font(.headline)
+                .padding(.leading, 20)
+                .padding(.bottom, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(themeManager.effectiveTheme.background)
         }
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear)

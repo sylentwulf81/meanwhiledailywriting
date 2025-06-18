@@ -21,7 +21,7 @@ struct AboutInspirationView: View {
     
     var body: some View {
         ZStack {
-            themeManager.currentTheme.background.ignoresSafeArea()
+            themeManager.currentTheme.background
             
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {

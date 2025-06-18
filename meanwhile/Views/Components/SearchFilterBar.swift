@@ -35,7 +35,7 @@ struct SearchFilterBar: View {
             .background(glassBackground)
             .cornerRadius(10)
             .overlay(
-                RoundedRectangle(cornerRadius: 10)
+                RoundedRectangle(cornerRadius: 15)
                     .stroke(themeManager.currentTheme.subtitle.opacity(0.15), lineWidth: 0.5)
             )
             

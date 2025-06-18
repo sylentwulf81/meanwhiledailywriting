@@ -5,15 +5,14 @@
 //  Created by Damien Lavizzo on 2/26/25.
 //
 
-import SwiftUI;
-import Combine;
-import Foundation;
+import SwiftUI
 
 struct FavoritesView: View {
     @EnvironmentObject var themeManager: ThemeManager
     @EnvironmentObject var viewModel: WritingViewModel
     @State private var searchText = ""
     @State private var selectedFilter: EntryFilter = .all
+    @State private var selectedEntry: WritingEntry? = nil
     
     // Add filter enum
     private enum EntryFilter: String, CaseIterable {
@@ -72,16 +71,6 @@ struct FavoritesView: View {
     
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Title in same position/style as EntriesTab
-            Text("Collection")
-                .font(.largeTitle)
-                .fontWeight(.bold)
-                .foregroundColor(themeManager.currentTheme.title)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal)
-                .padding(.top)
-                .background(themeManager.currentTheme.background)
-            
             if !filteredFavorites.isEmpty {
                 searchBar
             }
@@ -92,8 +81,14 @@ struct FavoritesView: View {
                 collectionList
             }
         }
-        .background(themeManager.currentTheme.background)
-        .navigationBarHidden(true)
+        .background(themeManager.effectiveTheme.background)
+        .sheet(item: $selectedEntry) { entry in
+            NavigationView {
+                EntryDetailView(entry: entry, viewModel: viewModel)
+                    .environmentObject(themeManager)
+                    .environmentObject(viewModel)
+            }
+        }
     }
     
     private var searchBar: some View {
@@ -191,15 +186,13 @@ struct FavoritesView: View {
             ForEach(sortedMonths, id: \.self) { month in
                 Section(header: monthHeaderView(month)) {
                     ForEach(groupedEntries[month] ?? []) { entry in
-                        // Use ZStack to layer invisible NavigationLink under EntryRowView
-                        ZStack {
-                            NavigationLink(destination: EntryDetailView(entry: entry, viewModel: viewModel)) {
-                                EmptyView()
-                            }
-                            .opacity(0.0) // Make the link invisible
-
+                        // Use Button to set selectedEntry for sheet presentation
+                        Button(action: {
+                            selectedEntry = entry
+                        }) {
                             EntryRowView(entry: entry)
                         }
+                        .buttonStyle(PlainButtonStyle())
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                         .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8))
@@ -210,7 +203,7 @@ struct FavoritesView: View {
             }
         }
         .padding(.bottom, 70) // Increased padding to avoid content being hidden by TabView
-        .background(themeManager.currentTheme.background)
+        .background(themeManager.effectiveTheme.background)
         .scrollContentBackground(.hidden)
         .listStyle(.plain)
         .onAppear {
@@ -221,12 +214,12 @@ struct FavoritesView: View {
     private func monthHeaderView(_ month: String) -> some View {
         Text(month)
             .font(.headline)
-            .foregroundColor(themeManager.currentTheme.title)
+            .foregroundColor(themeManager.effectiveTheme.title)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading)
             .padding(.vertical, 8)
             .listRowInsets(EdgeInsets())
-            .background(themeManager.currentTheme.background)
+            .background(themeManager.effectiveTheme.background)
     }
     
     private var emptyCollectionView: some View {
@@ -259,3 +252,4 @@ struct FavoritesView: View {
             .environmentObject(WritingViewModel())
     }
 }
+

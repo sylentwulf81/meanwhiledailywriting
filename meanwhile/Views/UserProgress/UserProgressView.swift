@@ -46,7 +46,7 @@ struct UserProgressView: View {
             .pickerStyle(.segmented)
             .padding(.horizontal)
             .padding(.vertical, 8)
-            .background(themeManager.currentTheme.background) // Match background
+            .background(themeManager.effectiveTheme.background) // Match background
 
             // Content based on picker selection
             Group {
@@ -67,11 +67,8 @@ struct UserProgressView: View {
                         .padding(.top, 8) // Add some top padding if needed
                 }
             }
-            .navigationTitle("Progress")
-            .navigationBarTitleDisplayMode(.automatic)
         }
-        .background(themeManager.currentTheme.background.ignoresSafeArea()) // Extend background
-        .navigationBarTitleDisplayMode(.inline)
+        .background(themeManager.effectiveTheme.background) // Extend background
         .toolbar { // Keep toolbar if needed, maybe adjust items
             ToolbarItem(placement: .navigationBarTrailing) {
                 if isSyncing {

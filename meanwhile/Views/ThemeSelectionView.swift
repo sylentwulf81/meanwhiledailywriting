@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct ThemeSelectionView: View {
     @EnvironmentObject var themeManager: ThemeManager
@@ -8,7 +9,6 @@ struct ThemeSelectionView: View {
         ZStack {
             // Use theme manager's effective theme
             themeManager.effectiveTheme.background
-                .ignoresSafeArea()
             
             VStack {
                 ScrollView {
@@ -52,7 +52,10 @@ struct ThemeSelectionView: View {
     }
     
     private func handleThemeSelection(_ theme: ThemeProtocol) {
-        // Apply theme immediately
+        // Apply theme immediately with haptic feedback
+        let impactFeedback = UIImpactFeedbackGenerator(style: .light)
+        impactFeedback.impactOccurred()
+        
         themeManager.applyTheme(theme)
         selectedThemeId = theme.id
     }

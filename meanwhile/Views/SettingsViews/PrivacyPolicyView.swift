@@ -184,7 +184,7 @@ struct PrivacyPolicyView: View {
             }
             .padding()
         }
-        .background(themeManager.effectiveTheme.background.ignoresSafeArea())
+        .background(themeManager.effectiveTheme.background)
         .navigationTitle("Privacy Policy")
         .navigationBarTitleDisplayMode(.inline)
     }

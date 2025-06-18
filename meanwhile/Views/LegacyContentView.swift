@@ -1,8 +1,8 @@
 import SwiftUI
 
-struct ContentView: View {
+struct LegacyContentView: View {
     @State private var output = "Hello, world!"
-    @State private var writingDestination = WritingDestination.stdout
+    @State private var writingDestination = LegacyWritingDestination.stdout
 
     var body: some View {
         VStack(spacing: 20) {
@@ -14,8 +14,8 @@ struct ContentView: View {
             }
 
             Picker("Destination:", selection: $writingDestination) {
-                Text("Standard Output").tag(WritingDestination.stdout)
-                Text("File").tag(WritingDestination.file)
+                Text("Standard Output").tag(LegacyWritingDestination.stdout)
+                Text("File").tag(LegacyWritingDestination.file)
             }
             .pickerStyle(SegmentedPickerStyle())
             .padding()
@@ -23,7 +23,7 @@ struct ContentView: View {
         .padding()
     }
 
-    func writeText(_ text: String, to destination: WritingDestination) {
+    func writeText(_ text: String, to destination: LegacyWritingDestination) {
         switch destination {
         case .stdout:
             print(text)
@@ -44,7 +44,7 @@ struct ContentView: View {
     }
 }
 
-enum WritingDestination: String, CaseIterable, Identifiable, Hashable {
+enum LegacyWritingDestination: String, CaseIterable, Identifiable, Hashable {
     case stdout
     case file
 

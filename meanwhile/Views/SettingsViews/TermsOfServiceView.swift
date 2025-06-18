@@ -178,7 +178,7 @@ struct TermsOfServiceView: View {
             }
             .padding()
         }
-        .background(themeManager.effectiveTheme.background.ignoresSafeArea())
+        .background(themeManager.effectiveTheme.background)
         .navigationTitle("Terms of Service")
         .navigationBarTitleDisplayMode(.inline)
     }

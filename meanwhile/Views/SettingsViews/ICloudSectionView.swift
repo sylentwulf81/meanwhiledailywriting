@@ -8,85 +8,77 @@ struct ICloudSectionView: View {
     @Binding var showCloudWarning: Bool
     @Binding var isBackingUp: Bool
     @Binding var isRestoring: Bool
-    @Binding var showBackupSuccess: Bool
-    @Binding var showRestoreError: Bool
-    @Binding var backupSuccessMessage: String
-    @Binding var restoreErrorMessage: String
+    var backupAction: () -> Void
+    var restoreAction: () -> Void
     
     @State private var showBackupError = false
     @State private var backupErrorMessage = ""
+    @State private var backupSuccessMessage = ""
+    @State private var showBackupSuccess = false
+    @State private var restoreErrorMessage = ""
+    @State private var showRestoreError = false
     
     var body: some View {
-        Section(header: Text("iCloud")) {
-            Toggle(isOn: $useCloudStorage) {
-                HStack {
-                    Image(systemName: "icloud")
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .frame(width: 20, height: 20)
-                    Text("Use iCloud Sync")
-                }
-            }
-            .toggleStyle(SwitchToggleStyle(tint: themeManager.currentTheme.accent))
-            .alert(isPresented: $showCloudWarning) {
-                Alert(
-                    title: Text("Disable iCloud?"),
-                    message: Text("Disabling iCloud synchronization will keep your entries only on this device. Any entries that exist only in the cloud will not be available until you re-enable sync."),
-                    primaryButton: .destructive(Text("Disable Sync")) {
-                        useCloudStorage = false
-                    },
-                    secondaryButton: .cancel {
-                        useCloudStorage = true
-                    }
-                )
-            }
-
-            
-            if useCloudStorage {
-                NavigationLink(destination: CloudDetailsView()) {
-                    HStack {
-                        Image(systemName: "info.circle")
-                            .resizable()
-                            .aspectRatio(contentMode: .fit)
-                            .frame(width: 20, height: 20)
-                        Text("View iCloud Details")
-                    }
-                }
-                
-                CloudButtonView(
-                    icon: "arrow.up.circle",
-                    title: "Backup to iCloud",
-                    isLoading: isBackingUp,
-                    action: {
-                        Task {
-                            await backupToCloud()
+        Section {
+            VStack {
+                Toggle("Enable iCloud Sync", isOn: $useCloudStorage)
+                    .tint(themeManager.effectiveTheme.accent)
+                    .onChange(of: useCloudStorage) { oldValue, newValue in
+                        if newValue {
+                            showCloudWarning = true
                         }
                     }
-                )
-                .disabled(isBackingUp || isRestoring)
-                .alert("Backup Complete", isPresented: $showBackupSuccess) {
-                    Button("OK", role: .cancel) { }
-                } message: {
-                    Text(backupSuccessMessage)
-                }
                 
-                CloudButtonView(
-                    icon: "arrow.down.circle",
-                    title: "Restore from iCloud",
-                    isLoading: isRestoring,
-                    action: {
-                        Task {
-                            await restoreFromCloud()
+                if useCloudStorage {
+                    Divider()
+                    Button(action: backupAction) {
+                        HStack {
+                            Text("Backup Now")
+                            Spacer()
+                            if isBackingUp {
+                                ProgressView()
+                            }
                         }
                     }
-                )
-                .disabled(isBackingUp || isRestoring)
-                .alert("Restore Error", isPresented: $showRestoreError) {
-                    Button("OK", role: .cancel) { }
-                } message: {
-                    Text(restoreErrorMessage)
+                    .disabled(isBackingUp || isRestoring)
+                    
+                    Divider()
+                    
+                    Button(action: restoreAction) {
+                        HStack {
+                            Text("Restore from Backup")
+                            Spacer()
+                            if isRestoring {
+                                ProgressView()
+                            }
+                        }
+                    }
+                    .disabled(isBackingUp || isRestoring)
                 }
             }
+            .padding()
+            .background(themeManager.effectiveTheme.elementBackground)
+            .cornerRadius(10)
+            .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
+        } header: {
+            Text("iCloud")
+                .foregroundColor(themeManager.effectiveTheme.title)
+                .font(.headline)
+                .padding(.leading, 20)
+                .padding(.bottom, 8)
+        }
+        .foregroundColor(themeManager.effectiveTheme.text)
+    }
+    
+    nonisolated private func backupEntries() {
+        Task {
+            await backupToCloud()
+        }
+    }
+    
+    nonisolated private func restoreEntries() {
+        Task {
+            await restoreFromCloud()
         }
     }
     

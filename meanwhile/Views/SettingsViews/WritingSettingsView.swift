@@ -47,15 +47,13 @@ struct WritingSettingsView: View {
             }
             
             Section {
-                NavigationLink(destination: GenreSettingsView(viewModel: viewModel)) {
-                    HStack {
-                        Text("Writing Style")
-                            .foregroundColor(themeManager.currentTheme.text)
-                        Spacer()
-                        Text(viewModel.selectedGenre.rawValue)
-                            .foregroundColor(themeManager.currentTheme.subtitle)
+                Picker("Writing Style", selection: $viewModel.selectedGenre) {
+                    ForEach(PromptGenre.allCases, id: \.self) { genre in
+                        Text(genre.rawValue).tag(genre)
                     }
                 }
+                .foregroundColor(themeManager.currentTheme.subtitle)
+                .tint(themeManager.currentTheme.accent)
             } header: {
                 Text("Genre")
                     .foregroundColor(themeManager.currentTheme.title)

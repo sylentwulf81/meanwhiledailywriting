@@ -1,7 +1,5 @@
 import SwiftUI
 import Combine
-// Remove UIKit import as we are removing direct UIKit manipulation
-// import UIKit
 
 public class ThemeManager: ObservableObject {
     // Shared instance for app-wide use
@@ -22,8 +20,6 @@ public class ThemeManager: ObservableObject {
         // Register the simplified set of themes
         let systemTheme = SystemTheme()
         let meanwhileTheme = MeanwhileTheme()
-        let lightTheme = LightTheme()
-        let darkTheme = DarkTheme()
         let burbankTheme = BurbankTheme()
         let champernowneTheme = ChampernowneTheme()
         let popStarTheme = PopStarTheme()
@@ -36,8 +32,6 @@ public class ThemeManager: ObservableObject {
         
         themes[systemTheme.id] = systemTheme
         themes[meanwhileTheme.id] = meanwhileTheme
-        themes[lightTheme.id] = lightTheme
-        themes[darkTheme.id] = darkTheme
         themes[burbankTheme.id] = burbankTheme
         themes[champernowneTheme.id] = champernowneTheme
         themes[popStarTheme.id] = popStarTheme
@@ -87,16 +81,7 @@ public class ThemeManager: ObservableObject {
         return currentTheme.preferredColorScheme
     }
     
-    // Remove all complex UIKit appearance methods
-    // private func updateAlertColors(with theme: ThemeProtocol) { ... }
-    // private func applyThemeTemporarily(_ theme: ThemeProtocol) { ... }
-    // private func applyTheme(_ theme: ThemeProtocol) { ... } // Replaced with simpler version
-    // private func forceAppearanceUpdate() { ... }
-    // private func updateTabBarDirectly(_ viewController: UIViewController?) { ... }
-    // private func updateAppearanceForView(_ viewController: UIViewController?) { ... }
+
 }
 
-// Remove ThemeError enum if not used elsewhere, or keep if needed
-// enum ThemeError: Error {
-//    case premiumRequired
-// } 
+

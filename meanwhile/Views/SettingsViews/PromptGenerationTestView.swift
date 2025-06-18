@@ -1,131 +1,139 @@
 import SwiftUI
-import FoundationModels
+import FoundationModels // Assuming this is the correct framework name based on documentation
 
-@available(iOS 26.0, *)
+@available(iOS 26.0, *) // Fictional OS version based on user context
 struct PromptGenerationTestView: View {
     
-    enum PromptGenre: String, CaseIterable, Identifiable {
-        case dreamy = "Dreamy"
-        case basic = "Basic"
-        var id: String { self.rawValue }
-    }
+    @State private var selectedGenre: PromptGenre = .personal
+    @State private var generatedPrompt: String = "Your generated prompt will appear here."
+    @State private var isLoading: Bool = false
+    @State private var errorMessage: String?
+    @State private var systemStatus: String = "Checking system availability..."
     
-    // State to hold the generated prompt and any status messages
-    @State private var generatedText: String = "Tap the button to generate a prompt."
-    @State private var statusMessage: String = ""
-    @State private var isGenerating: Bool = false
-    @State private var selectedGenre: PromptGenre = .dreamy
-
+    // Hold a reference to the session
+    private let session = LanguageModelSession()
+    
     var body: some View {
-        VStack(spacing: 20) {
-            Text("Prompt Generation Test")
-                .font(.largeTitle)
-                .fontWeight(.bold)
-            
-            // Display area for the generated prompt
-            ScrollView {
-                Text(generatedText)
-                    .padding()
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(.secondarySystemBackground))
-                    .cornerRadius(12)
-            }
-            
-            // Status message area
-            if !statusMessage.isEmpty {
-                Text(statusMessage)
+        Form {
+            Section(header: Text("System Status")) {
+                Text(systemStatus)
+                    .foregroundColor(systemStatus.contains("Ready") ? .green : .orange)
                     .font(.caption)
-                    .foregroundColor(.secondary)
             }
             
-            Picker("Prompt Genre", selection: $selectedGenre) {
-                ForEach(PromptGenre.allCases) { genre in
-                    Text(genre.rawValue).tag(genre)
+            Section(header: Text("Prompt Generation")) {
+                Picker("Genre", selection: $selectedGenre) {
+                    ForEach(PromptGenre.allCases) { genre in
+                        Text(genre.rawValue).tag(genre)
+                    }
                 }
+                
+                Button(action: generatePrompt) {
+                    HStack {
+                        Text("Generate Prompt")
+                        if isLoading {
+                            Spacer()
+                            ProgressView()
+                        }
+                    }
+                }
+                .disabled(isLoading || !systemStatus.contains("Ready"))
             }
-            .pickerStyle(.segmented)
             
-            // Button to trigger the prompt generation
-            Button(action: {
-                Task {
-                    await generatePrompt()
-                }
-            }) {
-                if isGenerating {
-                    ProgressView()
+            Section(header: Text("Result")) {
+                if let errorMessage = errorMessage {
+                    Text("Error: \(errorMessage)")
+                        .foregroundColor(.red)
                 } else {
-                    Text("Generate Prompt")
+                    Text(generatedPrompt)
+                        .foregroundColor(.secondary)
                 }
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(isGenerating)
+        }
+        .navigationTitle("Prompt Generation Test")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            checkSystemAvailability()
+        }
+    }
+    
+    private func checkSystemAvailability() {
+        Task {
+            let systemModel = SystemLanguageModel.default
             
-        }
-        .padding()
-        .navigationTitle("Foundation Models Test")
-        .onAppear(perform: checkModelAvailability)
-    }
-    
-    // The @Generable struct for our desired output
-    @Generable
-    struct AIGeneratedPrompt {
-        @Guide(description: "A thoughtful and engaging writing prompt, 50-70 words long.")
-        var promptText: String
-    }
-    
-    private func checkModelAvailability() {
-        if SystemLanguageModel.default.availability != .available {
-            statusMessage = "On-device model is not available. Reason: \(SystemLanguageModel.default.availability)"
-        } else {
-            statusMessage = "On-device model is available."
+            await MainActor.run {
+                switch systemModel.availability {
+                case .available:
+                    self.systemStatus = "✅ Ready to use Foundation Models"
+                case .unavailable(.appleIntelligenceNotEnabled):
+                    self.systemStatus = "⚠️ Apple Intelligence is not enabled. Enable it in Settings > Apple Intelligence & Siri"
+                case .unavailable(.deviceNotEligible):
+                    self.systemStatus = "❌ Device is not capable of using Apple Intelligence"
+                case .unavailable(.modelNotReady):
+                    self.systemStatus = "⏳ Model is being downloaded. Please wait..."
+                case .unavailable(_):
+                    self.systemStatus = "❌ Foundation Models unavailable"
+                }
+            }
         }
     }
     
-    private func generatePrompt() async {
-        isGenerating = true
-        generatedText = ""
-        statusMessage = "Generating..."
+    private func generatePrompt() {
+        isLoading = true
+        errorMessage = nil
         
-        // Ensure the model is available before proceeding
-        guard SystemLanguageModel.default.availability == .available else {
-            statusMessage = "Model is not available."
-            isGenerating = false
-            return
-        }
-        
-        do {
-            let instructions = "You are a creative writing assistant."
-            let session = LanguageModelSession(instructions: instructions)
-            
-            let prompt: String
-            switch selectedGenre {
-            case .dreamy:
-                prompt = "Generate a short, concise writing prompt in a Lynchian / Weird Fiction style."
-            case .basic:
-                prompt = "Generate a short, concise writing prompt that encourages the writer to self-reflect."
+        Task {
+            // Double-check availability before attempting to use
+            let systemModel = SystemLanguageModel.default
+            guard systemModel.isAvailable else {
+                await MainActor.run {
+                    self.errorMessage = "Foundation Models not available. Check system status above."
+                    self.isLoading = false
+                }
+                return
             }
             
-            // Use the structured, @Generable response method
-            let response = try await session.respond(to: prompt, generating: AIGeneratedPrompt.self)
+            do {
+                // Use the correct LanguageModelSession API and stream the response.
+                let stream = session.streamResponse(to: selectedGenre.metaPrompt)
+                
+                // Clear the previous prompt
+                await MainActor.run {
+                    self.generatedPrompt = ""
+                }
+                
+                for try await partialResponse in stream {
+                    await MainActor.run {
+                        self.generatedPrompt = partialResponse
+                    }
+                }
+                
+            } catch {
+                await MainActor.run {
+                    // Provide more detailed error messages
+                    if error.localizedDescription.contains("voucher_get_current_persona_originator_info") {
+                        self.errorMessage = "System error: Please ensure Apple Intelligence is enabled in Settings and try restarting the app."
+                    } else {
+                        self.errorMessage = "Error: \(error.localizedDescription)"
+                    }
+                }
+            }
             
-            self.generatedText = response.content.promptText
-            self.statusMessage = "Generation successful!"
-            
-        } catch {
-            self.generatedText = "An error occurred during generation."
-            self.statusMessage = "Error: \(error.localizedDescription)"
+            await MainActor.run {
+                self.isLoading = false
+            }
         }
-        
-        isGenerating = false
     }
 }
 
 #Preview {
-    if #available(iOS 26.0, *) {
-        NavigationView {
+    // This preview will not work unless the FoundationModels framework is available
+    // and correctly configured in the project.
+    NavigationView {
+        if #available(iOS 26.0, *) {
             PromptGenerationTestView()
+        } else {
+            Text("This view requires iOS 26 or later.")
         }
-    } else {
-        Text("This view requires iOS 26+.")
     }
 } 
