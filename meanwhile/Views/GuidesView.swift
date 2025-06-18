@@ -304,12 +304,10 @@ struct GuideCard: View {
                         .fontWeight(.bold)
                         .foregroundColor(themeManager.currentTheme.title)
 
-                    if completionManager.isGuideCompleted(guide.id) {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundColor(.green)
-                            .font(.system(size: 20))
-                            .padding(.leading, 8)
-                    }
+                    CompletedCheckmarkView(isCompleted: completionManager.isGuideCompleted(guide.id))
+                        .font(.system(size: 20))
+                        .padding(.leading, 8)
+
                 }
                 .padding(.bottom, 4)
 
