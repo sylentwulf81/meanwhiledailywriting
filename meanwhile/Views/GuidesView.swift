@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-/// GuidesView & related views — refactored to group card and helper subviews for clarity.
+/// GuidesView & related views — refactored to group card and helper subviews for clarity.
 
 /// Main guide list view displaying all available writing guides in a scrollable list.
 struct GuidesView: View {
@@ -53,7 +53,7 @@ struct GuidesView: View {
 struct GuideDetailView: View {
     @EnvironmentObject var themeManager: ThemeManager
     let guide: GuideSection
-    let completionManager: GuideCompletionManager
+    @ObservedObject var completionManager: GuideCompletionManager
     
     var body: some View {
         ScrollView {
@@ -92,7 +92,7 @@ struct GuideDetailView: View {
 struct SubsectionDetailView: View {
     @EnvironmentObject var themeManager: ThemeManager
     let subsection: GuideSubsection
-    let completionManager: GuideCompletionManager
+    @ObservedObject var completionManager: GuideCompletionManager
     
     var body: some View {
         ScrollView {
@@ -104,11 +104,7 @@ struct SubsectionDetailView: View {
                         .fontWeight(.bold)
                         .foregroundColor(themeManager.currentTheme.title)
                     
-                    if completionManager.isSubsectionCompleted(subsection.id) {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundColor(themeManager.currentTheme.accent)
-                            .font(.system(size: 20))
-                    }
+                    CompletedCheckmarkView(isCompleted: completionManager.isSubsectionCompleted(subsection.id))
                 }
                 .padding(.bottom, 8)
                 
@@ -253,210 +249,146 @@ struct CalloutCardView: View {
     }
 }
 
-//
-// MARK: - GuidesView Subviews & Helpers
-//
-private extension GuidesView {
+/// View for rendering bullet points with index-based coloring.
+struct BulletPointCard: View {
+    @EnvironmentObject var themeManager: ThemeManager
+    let point: BulletPoint
+    let index: Int
     
-    /// Card view representing a guide section in the main list.
-    struct GuideCard: View {
-        @EnvironmentObject var themeManager: ThemeManager
-        
-        let guide: GuideSection
-        let index: Int
-        let completionManager: GuideCompletionManager
-        
-        var body: some View {
-            HStack(alignment: .center, spacing: 0) {
-                cardDecoration
-                    .frame(width: 12)
-                
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text(guide.title)
-                            .font(.headline)
-                            .foregroundColor(themeManager.currentTheme.title)
-                        
-                        if completionManager.isGuideCompleted(guide.id) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundColor(themeManager.currentTheme.accent)
-                                .font(.system(size: 16))
-                        }
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Circle()
+                .fill(colorForIndex(index))
+                .frame(width: 8, height: 8)
+                .padding(.top, 6)
+            
+            VStack(alignment: .leading) {
+                Text(point.title)
+                    .fontWeight(.semibold)
+                    .foregroundColor(themeManager.currentTheme.title)
+                if !point.description.isEmpty {
+                    Text(point.description)
+                        .font(.subheadline)
+                        .foregroundColor(themeManager.currentTheme.subtitle)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.bottom, 4)
+    }
+    
+    private func colorForIndex(_ index: Int) -> Color {
+        let colors: [Color] = [
+            themeManager.currentTheme.accent,
+            Color.purple.opacity(0.8),
+            Color.green.opacity(0.8),
+            Color.orange.opacity(0.8)
+        ]
+        return colors[index % colors.count]
+    }
+}
+
+/// Card representing a top-level guide in the list.
+struct GuideCard: View {
+    @EnvironmentObject var themeManager: ThemeManager
+    let guide: GuideSection
+    let index: Int
+    @ObservedObject var completionManager: GuideCompletionManager
+
+    var body: some View {
+        HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(guide.title)
+                        .font(.title2)
+                        .fontWeight(.bold)
+                        .foregroundColor(themeManager.currentTheme.title)
+
+                    if completionManager.isGuideCompleted(guide.id) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundColor(.green)
+                            .font(.system(size: 20))
+                            .padding(.leading, 8)
                     }
+                }
+                .padding(.bottom, 4)
+
+                Text(guide.introduction)
+                    .font(.subheadline)
+                    .foregroundColor(themeManager.currentTheme.subtitle)
+                    .lineLimit(2)
+            }
+        }
+        .padding()
+        .background(themeManager.effectiveTheme.elementBackground)
+        .cornerRadius(12)
+        .shadow(color: Color.black.opacity(0.1), radius: 5, x: 0, y: 2)
+    }
+}
+
+/// Card representing a subsection within a guide's detail view.
+struct SubsectionCard: View {
+    @EnvironmentObject var themeManager: ThemeManager
+    let subsection: GuideSubsection
+    let index: Int
+    @ObservedObject var completionManager: GuideCompletionManager
+    
+    var body: some View {
+        HStack(alignment: .center, spacing: 0) {
+            Rectangle()
+                .fill(colorForIndex(index))
+                .frame(width: 8)
+            
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(subsection.title)
+                        .font(.headline)
+                        .foregroundColor(themeManager.currentTheme.title)
                     
-                    Text(guide.introduction)
+                    CompletedCheckmarkView(isCompleted: completionManager.isSubsectionCompleted(subsection.id))
+                }
+                
+                if !subsection.paragraphs.isEmpty {
+                    Text(subsection.paragraphs[0].text)
                         .font(.subheadline)
                         .foregroundColor(themeManager.currentTheme.subtitle)
                         .lineLimit(2)
-                    
-                    Text("\(guide.subsections.count) topics")
-                        .font(.caption)
-                        .foregroundColor(themeManager.currentTheme.subtitle)
                 }
-                .padding(.vertical, 16)
-                .padding(.horizontal, 16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                
-                Image(systemName: "chevron.right")
-                    .foregroundColor(themeManager.currentTheme.subtitle)
-                    .padding(.trailing, 16)
             }
-            .background(themeManager.effectiveTheme.elementBackground)
-            .cornerRadius(12)
-            .shadow(color: Color.black.opacity(0.1), radius: 3, x: 0, y: 2)
-            .padding(.horizontal)
+            .padding(.vertical, 12)
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            
+            Image(systemName: "chevron.right")
+                .foregroundColor(themeManager.currentTheme.subtitle)
+                .padding(.trailing, 16)
         }
-        
-        private var cardDecoration: some View {
-            let colors: [[Color]] = [
-                [themeManager.currentTheme.accent.opacity(0.7), themeManager.currentTheme.accent.opacity(0.5)],
-                [Color.purple.opacity(0.7), Color.pink.opacity(0.5)],
-                [Color.green.opacity(0.7), Color.mint.opacity(0.5)],
-                [Color.orange.opacity(0.7), Color.yellow.opacity(0.5)],
-                [Color.indigo.opacity(0.7), Color.blue.opacity(0.5)]
-            ]
-            let colorIndex = index % colors.count
-            let colorPair = colors[colorIndex]
-            return LinearGradient(
-                gradient: Gradient(colors: colorPair),
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
+        .background(themeManager.effectiveTheme.elementBackground)
+        .cornerRadius(10)
+        .shadow(color: Color.black.opacity(0.1), radius: 2, x: 0, y: 1)
+        .padding(.horizontal)
     }
-}
-
-//
-// MARK: - GuideDetailView Subviews & Helpers
-//
-private extension GuideDetailView {
     
-    /// Card view representing a subsection in the guide detail list.
-    struct SubsectionCard: View {
-        @EnvironmentObject var themeManager: ThemeManager
-        
-        let subsection: GuideSubsection
-        let index: Int
-        let completionManager: GuideCompletionManager
-        
-        var body: some View {
-            HStack(alignment: .center, spacing: 0) {
-                Rectangle()
-                    .fill(colorForIndex(index))
-                    .frame(width: 8)
-                
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text(subsection.title)
-                            .font(.headline)
-                            .foregroundColor(themeManager.currentTheme.title)
-                        
-                        if completionManager.isSubsectionCompleted(subsection.id) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundColor(themeManager.currentTheme.accent)
-                                .font(.system(size: 16))
-                        }
-                    }
-                    
-                    if !subsection.paragraphs.isEmpty {
-                        Text(subsection.paragraphs[0].text)
-                            .font(.subheadline)
-                            .foregroundColor(themeManager.currentTheme.subtitle)
-                            .lineLimit(2)
-                    }
-                }
-                .padding(.vertical, 12)
-                .padding(.horizontal, 12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                
-                Image(systemName: "chevron.right")
-                    .foregroundColor(themeManager.currentTheme.subtitle)
-                    .padding(.trailing, 16)
-            }
-            .background(themeManager.effectiveTheme.elementBackground)
-            .cornerRadius(10)
-            .shadow(color: Color.black.opacity(0.1), radius: 2, x: 0, y: 1)
-            .padding(.horizontal)
-        }
-        
-        private func colorForIndex(_ index: Int) -> Color {
-            let colors: [Color] = [
-                themeManager.currentTheme.accent,
-                Color.purple.opacity(0.8),
-                Color.green.opacity(0.8),
-                Color.orange.opacity(0.8),
-                Color.indigo.opacity(0.8)
-            ]
-            let colorIndex = index % colors.count
-            return colors[colorIndex]
-        }
+    private func colorForIndex(_ index: Int) -> Color {
+        let colors: [Color] = [
+            themeManager.currentTheme.accent,
+            Color.purple.opacity(0.8),
+            Color.green.opacity(0.8),
+            Color.orange.opacity(0.8),
+            Color.indigo.opacity(0.8)
+        ]
+        let colorIndex = index % colors.count
+        return colors[colorIndex]
     }
 }
 
-//
-// MARK: - SubsectionDetailView Subviews & Helpers
-//
-private extension SubsectionDetailView {
-    
-    /// Card view representing a bullet point in the subsection detail.
-    struct BulletPointCard: View {
-        @EnvironmentObject var themeManager: ThemeManager
-        
-        let point: BulletPoint
-        let index: Int
-        
-        var body: some View {
-            HStack(alignment: .top, spacing: 0) {
-                Rectangle()
-                    .fill(colorForIndex(index))
-                    .frame(width: 4)
-                
-                VStack(alignment: .leading, spacing: 6) {
-                    if point.description.isEmpty {
-                        Text(point.title)
-                            .foregroundColor(themeManager.currentTheme.text)
-                            .padding(.vertical, 4)
-                    } else {
-                        Text(point.title)
-                            .fontWeight(.semibold)
-                            .foregroundColor(themeManager.currentTheme.title)
-                        Text(point.description)
-                            .foregroundColor(themeManager.currentTheme.subtitle)
-                    }
-                }
-                .padding(.vertical, 10)
-                .padding(.horizontal, 12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .background(themeManager.effectiveTheme.elementBackground)
-            .cornerRadius(8)
-            .shadow(color: Color.black.opacity(0.05), radius: 1, x: 0, y: 1)
-        }
-        
-        private func colorForIndex(_ index: Int) -> Color {
-            let colors: [Color] = [
-                themeManager.currentTheme.accent,
-                Color.purple,
-                Color.green,
-                Color.orange,
-                Color.indigo,
-                Color.pink,
-                Color.teal
-            ]
-            let colorIndex = index % colors.count
-            return colors[colorIndex]
+#if DEBUG
+struct GuidesView_Previews: PreviewProvider {
+    static var previews: some View {
+        NavigationView {
+            GuidesView()
+                .environmentObject(ThemeManager.shared)
         }
     }
 }
-
-//
-// MARK: - Preview
-//
-
-// Note: GuidesView must be used within a NavigationStack (or NavigationView) for navigation titles to work correctly.
-#Preview {
-    NavigationStack {
-        GuidesView()
-            .environmentObject(ThemeManager.shared)
-    }
-}
+#endif

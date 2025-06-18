@@ -57,8 +57,15 @@ struct InformationSectionView: View {
     }
     
     private func rateApp() {
-        if let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
-            SKStoreReviewController.requestReview(in: scene)
+        let lastPromptDate = UserDefaults.standard.object(forKey: "lastReviewPromptDate") as? Date
+        let now = Date()
+        
+        // Check if a day has passed since the last prompt
+        if lastPromptDate == nil || now.timeIntervalSince(lastPromptDate!) > 24 * 60 * 60 {
+            if let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
+                SKStoreReviewController.requestReview(in: scene)
+                UserDefaults.standard.set(now, forKey: "lastReviewPromptDate")
+            }
         }
     }
 } 
