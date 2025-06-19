@@ -262,10 +262,15 @@ struct EntryDetailView: View {
                 }
             }
         }
+        .edgesIgnoringSafeArea(.bottom)
         .sheet(isPresented: $isSharePresented) {
-            ShareView(itemsToShare: [entry.content])
+            let itemSource = EntryItemSource(
+                title: "A 'meanwhile' entry from \(entry.date.formatted(date: .long, time: .omitted))",
+                content: entry.content
+            )
+            ShareView(itemsToShare: [itemSource])
         }
-        .alert("Delete Entry", isPresented: $showDeleteAlert) {
+        .alert("Delete Entry?", isPresented: $showDeleteAlert) {
             Button("Delete", role: .destructive) {
                 print("Delete confirmed")
                 deleteEntry()
