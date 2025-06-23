@@ -200,7 +200,7 @@ struct CollectionView: View {
             .padding(.leading)
             .padding(.vertical, 8)
             .listRowInsets(EdgeInsets())
-            .background(themeManager.effectiveTheme.background)
+            .background(.ultraThinMaterial)
     }
     
     private var emptyCollectionView: some View {

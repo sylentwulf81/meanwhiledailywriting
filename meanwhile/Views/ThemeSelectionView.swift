@@ -6,20 +6,14 @@ struct ThemeSelectionView: View {
     @State private var selectedThemeId: String = ""
     
     var body: some View {
-        ZStack {
-            // Use theme manager's effective theme
-            themeManager.effectiveTheme.background
-            
-            VStack {
-                ScrollView {
-                    scrollViewContent
-                }
-            }
-            // Add animation for theme changes to the container VStack
-            .animation(.easeInOut, value: themeManager.effectiveTheme.id)
+        ScrollView {
+            scrollViewContent
         }
+        // Add animation for theme changes to the container VStack
+        .animation(.easeInOut, value: themeManager.effectiveTheme.id)
         .navigationTitle("Themes")
         .navigationBarTitleDisplayMode(.inline)
+        .background(themeManager.effectiveTheme.background.ignoresSafeArea())
         .onAppear {
             // Store initial theme selection
             selectedThemeId = themeManager.currentTheme.id
