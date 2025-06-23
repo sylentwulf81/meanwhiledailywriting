@@ -19,9 +19,9 @@ enum PromptGenre: String, CaseIterable, Identifiable {
     var metaPrompt: String {
         switch self {
         case .personal:
-            return "Generate a short, two to three sentence introspective writing prompt that encourages self-reflection about a personal memory, feeling, or a hypothetical personal question."
+            return "Generate a one sentence introspective writing prompt that encourages self-reflection about a personal memory, feeling, or a hypothetical personal question."
         case .dreamy:
-            return "Generate a short, surreal, and mysterious writing prompt in the style of magical realism or the films of David Lynch, the Weird Fiction genre, or the works of H.P. Lovecraft. It should be strange and evocative, hinting at a larger, unseen world and suggest a larger story."
+            return "Generate a short, surreal, and mysterious writing prompt in the style of magical realism or the films of David Lynch, the Weird Fiction genre, or the works of H.P. Lovecraft. Important: the entire response should be no more than two sentences."
         case .gratitude:
             return "Generate a short, gentle writing prompt that encourages the user to reflect on something they are grateful for, no matter how small."
         case .storyteller:

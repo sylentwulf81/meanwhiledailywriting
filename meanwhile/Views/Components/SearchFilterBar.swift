@@ -32,7 +32,7 @@ struct SearchFilterBar: View {
                 }
             }
             .padding(.vertical, 8)
-            .background(glassBackground)
+            .background(.ultraThinMaterial)
             .cornerRadius(10)
             .overlay(
                 RoundedRectangle(cornerRadius: 15)
@@ -65,7 +65,7 @@ struct SearchFilterBar: View {
                 }
                 .padding(.vertical, 8)
                 .padding(.horizontal, 10)
-                .background(glassBackground)
+                .background(.ultraThinMaterial)
                 .cornerRadius(10)
                 .overlay(
                     RoundedRectangle(cornerRadius: 10)
@@ -77,24 +77,5 @@ struct SearchFilterBar: View {
         .padding(.vertical, 8)
         .opacity(isVisible ? 1 : 0)
         .animation(.easeInOut(duration: 0.2), value: isVisible)
-    }
-    
-    // Reusable glass background effect
-    private var glassBackground: some View {
-        ZStack {
-            // Base color with transparency
-            themeManager.currentTheme.elementBackground.opacity(0.4)
-            
-            if #available(iOS 15.0, *) {
-                // Modern glass effect
-                Rectangle()
-                    .fill(themeManager.currentTheme.background.opacity(0.3))
-                    .blur(radius: 2)
-                    .background(.ultraThinMaterial)
-            } else {
-                // Fallback for earlier iOS versions
-                themeManager.currentTheme.elementBackground.opacity(0.7)
-            }
-        }
     }
 } 

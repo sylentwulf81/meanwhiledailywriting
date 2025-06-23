@@ -37,7 +37,6 @@ struct TabBar: View {
             }
             .frame(height: 49)
         }
-        .background(themeManager.effectiveTheme.background)
         .id(themeRefreshID) // Use ID to force redraw when theme changes
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("ThemePreviewChanged"))) { _ in
             // Instead of sending objectWillChange, update the ID to force a refresh

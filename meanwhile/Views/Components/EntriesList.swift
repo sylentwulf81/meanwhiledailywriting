@@ -121,6 +121,7 @@ struct MonthHeaderView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading)
             .padding(.vertical, 8)
+            .background(.ultraThinMaterial)
             .listRowInsets(EdgeInsets())
     }
 }

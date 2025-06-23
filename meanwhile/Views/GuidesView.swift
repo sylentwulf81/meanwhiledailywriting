@@ -38,7 +38,7 @@ struct GuidesView: View {
                     .buttonStyle(PlainButtonStyle())
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 12, trailing: 0))
+                    .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20))
                 }
             }
             .listStyle(.plain)
@@ -318,6 +318,7 @@ struct GuideCard: View {
             }
         }
         .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(themeManager.effectiveTheme.elementBackground)
         .cornerRadius(12)
         .shadow(color: Color.black.opacity(0.1), radius: 5, x: 0, y: 2)

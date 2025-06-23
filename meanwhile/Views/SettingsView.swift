@@ -1,5 +1,13 @@
 import SwiftUI
 
+private enum TestingDestination: Hashable, Identifiable {
+    case promptGeneration
+    case cachedPrompts
+    case safeAreaTest
+    
+    var id: Self { self }
+}
+
 struct SettingsView: View {
     @EnvironmentObject var themeManager: ThemeManager
     @EnvironmentObject var viewModel: WritingViewModel
@@ -26,6 +34,10 @@ struct SettingsView: View {
     @State private var isBackingUp = false
     @State private var isRestoring = false
     @State private var showCloudWarning = false
+
+    #if DEBUG
+    @State private var testingDestination: TestingDestination?
+    #endif
 
     var writingSection: some View {
         WritingSectionView(
@@ -77,7 +89,7 @@ struct SettingsView: View {
     
     #if DEBUG
     var testingSection: some View {
-        TestingSectionView()
+        TestingSectionView(destination: $testingDestination)
             .environmentObject(themeManager)
     }
     #endif
@@ -104,6 +116,22 @@ struct SettingsView: View {
             .listStyle(.grouped)
             .background(themeManager.effectiveTheme.background)
             .navigationTitle("Settings")
+            .navigationDestination(item: $testingDestination) { destination in
+                switch destination {
+                case .promptGeneration:
+                    if #available(iOS 26.0, *) {
+                        PromptGenerationTestView()
+                    } else {
+                        Text("Requires iOS 26 or later.")
+                    }
+                case .cachedPrompts:
+                    CachedPromptsDebugView()
+                        .environmentObject(themeManager)
+                case .safeAreaTest:
+                    SafeAreaTestView()
+                        .environmentObject(themeManager)
+                }
+            }
         }
         .alert(toastMessage, isPresented: $showModeChangeToast) {
             Button("OK", role: .cancel) { }
@@ -206,35 +234,67 @@ private struct AppearanceSectionView: View {
 #if DEBUG
 private struct TestingSectionView: View {
     @EnvironmentObject var themeManager: ThemeManager
+    @Binding var destination: TestingDestination?
     @State private var showingClearCacheAlert = false
     @State private var alertMessage = ""
     
     var body: some View {
         Section {
-            NavigationLink("Prompt Generation Test") {
-                if #available(iOS 26.0, *) {
-                    PromptGenerationTestView()
-                } else {
-                    Text("Requires iOS 26 or later.")
+            VStack(alignment: .leading, spacing: 0) {
+                Button(action: { destination = .promptGeneration }) {
+                    HStack {
+                        Text("Prompt Generation Test")
+                        Spacer()
+                    }
+                    .padding()
+                    .contentShape(Rectangle())
+                }
+                
+                Divider()
+                    .padding(.horizontal)
+                
+                Button(action: { destination = .cachedPrompts }) {
+                    HStack {
+                        Text("View Cached Prompts")
+                        Spacer()
+                    }
+                    .padding()
+                    .contentShape(Rectangle())
+                }
+                
+                Divider()
+                    .padding(.horizontal)
+                
+                Button(action: { destination = .safeAreaTest }) {
+                    HStack {
+                        Text("Safe Area Test")
+                        Spacer()
+                    }
+                    .padding()
+                    .contentShape(Rectangle())
+                }
+                
+                Divider()
+                    .padding(.horizontal)
+                
+                Button(action: {
+                    PromptManager.shared.clearAllPrompts()
+                    alertMessage = "All cached prompts have been cleared."
+                    showingClearCacheAlert = true
+                }) {
+                    HStack {
+                        Text("Clear All Cached Prompts")
+                            .foregroundColor(.red)
+                        Spacer()
+                    }
+                    .padding()
+                    .contentShape(Rectangle())
                 }
             }
-            
-            NavigationLink("View Cached Prompts") {
-                CachedPromptsDebugView()
-                    .environmentObject(themeManager)
-            }
-            
-            NavigationLink("Safe Area Test") {
-                SafeAreaTestView()
-                    .environmentObject(themeManager)
-            }
-            
-            Button("Clear All Cached Prompts") {
-                PromptManager.shared.clearAllPrompts()
-                alertMessage = "All cached prompts have been cleared."
-                showingClearCacheAlert = true
-            }
-            .foregroundColor(.red)
+            .buttonStyle(PlainButtonStyle())
+            .background(themeManager.effectiveTheme.elementBackground)
+            .cornerRadius(10)
+            .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
             
         } header: {
             HStack {
@@ -250,6 +310,9 @@ private struct TestingSectionView: View {
             }
             .padding(.bottom, 8)
         }
+        .listRowInsets(EdgeInsets())
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
         .foregroundColor(themeManager.effectiveTheme.text)
         .alert("Cache Cleared", isPresented: $showingClearCacheAlert) {
             Button("OK", role: .cancel) { }

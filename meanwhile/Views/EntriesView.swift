@@ -40,11 +40,11 @@ struct EntriesView: View {
                     }) {
                         Image(systemName: "plus")
                             .font(.system(.title, design: .rounded, weight: .semibold))
-                            .foregroundColor(themeManager.effectiveTheme.background)
+                            .foregroundColor(themeManager.effectiveTheme.accent)
                             .padding()
-                            .background(themeManager.effectiveTheme.accent)
+                            .background(.ultraThinMaterial)
                             .clipShape(Circle())
-                            .shadow(color: themeManager.effectiveTheme.shadow, radius: 5, x: 0, y: 2)
+                            .shadow(color: themeManager.effectiveTheme.shadow, radius: 8, x: 0, y: 4)
                     }
                     .padding(.trailing, 20)
                     .padding(.bottom, 10)
