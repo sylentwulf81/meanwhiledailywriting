@@ -117,7 +117,7 @@ struct CollectionView: View {
                 }
             }
             .padding(.vertical, 8)
-            .background(glassBackground)
+            .background(.ultraThinMaterial)
             .cornerRadius(10)
             .overlay(
                 RoundedRectangle(cornerRadius: 10)
@@ -150,7 +150,7 @@ struct CollectionView: View {
                 }
                 .padding(.vertical, 8)
                 .padding(.horizontal, 10)
-                .background(glassBackground)
+                .background(.ultraThinMaterial)
                 .cornerRadius(10)
                 .overlay(
                     RoundedRectangle(cornerRadius: 10)
@@ -160,25 +160,6 @@ struct CollectionView: View {
         }
         .padding(.horizontal)
         .padding(.vertical, 8)
-    }
-    
-    // Reusable glass background effect
-    private var glassBackground: some View {
-        ZStack {
-            // Base color with transparency
-            themeManager.effectiveTheme.elementBackground.opacity(0.4)
-            
-            if #available(iOS 15.0, *) {
-                // Modern glass effect
-                Rectangle()
-                    .fill(themeManager.effectiveTheme.background.opacity(0.3))
-                    .blur(radius: 2)
-                    .background(.ultraThinMaterial)
-            } else {
-                // Fallback for earlier iOS versions
-                themeManager.effectiveTheme.elementBackground.opacity(0.7)
-            }
-        }
     }
     
     private var collectionList: some View {

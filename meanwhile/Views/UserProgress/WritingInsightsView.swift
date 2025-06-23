@@ -48,42 +48,35 @@ struct WritingInsightsView: View {
     @State private var selectedTimeframe: TimeframeFilter = .week // Add state for timeframe
     
     var body: some View {
-        ScrollView {
-            VStack(spacing: 24) {
-                // Header section
-                headerSection
-                
-                // Timeframe Picker
-                timeframePicker
-                    .padding(.horizontal)
-                    .padding(.bottom, 10) // Add some space below picker
-
-                // Main stats section
-                Group {
-                    statsCardSection
-                    
-                    Divider()
-                        .padding(.horizontal)
-                    
-                    productivitySection
-                    
-                    Divider()
-                        .padding(.horizontal)
-                    
-                    // Remove streak section
-                    // streakSection
-                }
+        VStack(spacing: 24) {
+            // Header section
+            headerSection
+            
+            // Timeframe Picker
+            timeframePicker
                 .padding(.horizontal)
+                .padding(.bottom, 10) // Add some space below picker
+
+            // Main stats section
+            Group {
+                statsCardSection
+                
+                Divider()
+                    .padding(.horizontal)
+                
+                productivitySection
+                
+                Divider()
+                    .padding(.horizontal)
+                
+                // Remove streak section
+                // streakSection
             }
-            .padding(.vertical)
-            .padding(.bottom, 80)
+            .padding(.horizontal)
         }
+        .padding(.vertical)
+        .padding(.bottom, 80)
         .background(themeManager.currentTheme.background)
-        .navigationTitle("Writing Insights")
-        .navigationBarTitleDisplayMode(.inline)
-        .refreshable {
-            await refreshInsights()
-        }
         .task {
             await refreshInsights()
         }

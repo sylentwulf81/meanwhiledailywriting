@@ -11,45 +11,33 @@ struct MilestonesView: View {
     ]
     
     var body: some View {
-        ZStack {
-            themeManager.currentTheme.background
-
-            VStack(spacing: 0) {
-                // Category Picker
-                Picker("Category", selection: $selectedCategory) {
-                    ForEach(MilestoneCategory.allCases, id: \.self) { category in
-                        Text(category.rawValue)
-                            .tag(category)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-                .padding(.vertical, 8)
-                
-                // Milestones Grid
-                TabView(selection: $selectedCategory) {
-                    ForEach(MilestoneCategory.allCases, id: \.self) { category in
-                        ScrollView {
-                            LazyVGrid(columns: columns, spacing: 16) {
-                                ForEach(WritingMilestone.milestones(for: category)) { milestone in
-                                    MilestoneCard(milestone: milestone)
-                                        .onTapGesture {
-                                            showingMilestoneDetail = milestone
-                                        }
-                                }
-                            }
-                            .padding(.horizontal)
-                            .padding(.top, 8)
-                            .padding(.bottom, 30)
-                        }
+        VStack(spacing: 0) {
+            // Category Picker
+            Picker("Category", selection: $selectedCategory) {
+                ForEach(MilestoneCategory.allCases, id: \.self) { category in
+                    Text(category.rawValue)
                         .tag(category)
-                    }
                 }
-                .tabViewStyle(.page(indexDisplayMode: .never))
             }
+            .pickerStyle(.segmented)
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+            
+            // Milestones Grid
+            LazyVGrid(columns: columns, spacing: 16) {
+                ForEach(WritingMilestone.milestones(for: selectedCategory)) { milestone in
+                    MilestoneCard(milestone: milestone)
+                        .onTapGesture {
+                            showingMilestoneDetail = milestone
+                        }
+                }
+            }
+            .padding(.horizontal)
+            .padding(.top, 8)
+            .padding(.bottom, 30)
+            .id(selectedCategory) // Force view redraw on category change
         }
-        .navigationTitle("Milestones")
-        .navigationBarTitleDisplayMode(.inline)
+        .animation(.easeInOut, value: selectedCategory)
         .sheet(item: $showingMilestoneDetail) { milestone in
             MilestoneDetailView(milestone: milestone)
         }

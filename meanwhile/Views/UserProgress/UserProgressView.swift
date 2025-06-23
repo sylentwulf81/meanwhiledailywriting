@@ -37,7 +37,7 @@ struct UserProgressView: View {
     @State private var selectedTimeframe = TimeframeFilter.week
     
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        ScrollView {
             Picker("Select View", selection: $selectedSegment) {
                 ForEach(ProgressSegment.allCases) { segment in
                     Text(segment.rawValue).tag(segment)
@@ -46,13 +46,12 @@ struct UserProgressView: View {
             .pickerStyle(.segmented)
             .padding(.horizontal)
             .padding(.vertical, 8)
-            .background(themeManager.effectiveTheme.background) // Match background
 
             // Content based on picker selection
             Group {
                 switch selectedSegment {
                 case .habits:
-                    HabitsContentView( // Extracted original Habits content
+                    HabitsContentView(
                         selectedDate: $selectedDate,
                         cachedStreak: $cachedStreak,
                         cachedLifetimeDays: $cachedLifetimeDays,
@@ -60,34 +59,13 @@ struct UserProgressView: View {
                         cachedWrittenDates: $cachedWrittenDates
                     )
                 case .insights:
-                    WritingInsightsView() // Embed Insights view
-                        .padding(.top, 8) // Add some top padding if needed
+                    WritingInsightsView()
                 case .milestones:
-                    MilestonesView() // Embed Milestones view
-                        .padding(.top, 8) // Add some top padding if needed
+                    MilestonesView()
                 }
             }
         }
         .background(themeManager.effectiveTheme.background) // Extend background
-        .toolbar { // Keep toolbar if needed, maybe adjust items
-            ToolbarItem(placement: .navigationBarTrailing) {
-                if isSyncing {
-                    SwiftUI.ProgressView()
-                        .progressViewStyle(CircularProgressViewStyle())
-                } else {
-                    Button(action: {
-                        Task {
-                            // Sync data relevant to the *currently visible* segment if needed
-                            // Or just sync all habit data regardless
-                            await syncHabitData(forceRefresh: true)
-                        }
-                    }) {
-                        Image(systemName: "arrow.clockwise")
-                            .foregroundColor(themeManager.currentTheme.accent)
-                    }
-                }
-            }
-        }
         .onAppear {
             Task {
                 await syncHabitData(forceRefresh: true) // Sync data needed for Habits tab
@@ -155,52 +133,50 @@ struct HabitsContentView: View {
     @Binding var cachedWrittenDates: [Date]
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                // Stats Cards
-                VStack(spacing: 12) {
-                    HStack(spacing: 15) {
-                        StreakCard(
-                            title: "Current Streak",
-                            value: cachedStreak,
-                            subtitle: "days in a row",
-                            icon: "flame.fill",
-                            iconColor: .orange,
-                            backgroundColor: themeManager.currentTheme.elementBackground
-                        )
-                        
-                        StreakCard(
-                            title: "Lifetime Count",
-                            value: cachedLifetimeDays,
-                            subtitle: "total days",
-                            icon: "calendar.badge.checkmark",
-                            iconColor: themeManager.currentTheme.accent,
-                            backgroundColor: themeManager.currentTheme.elementBackground
-                        )
-                    }
-                    .padding(.horizontal)
-                    
-                    // Personal Best Card
-                    PersonalBestCard(
-                        value: cachedLongestStreak,
+        VStack(spacing: 16) {
+            // Stats Cards
+            VStack(spacing: 12) {
+                HStack(spacing: 15) {
+                    StreakCard(
+                        title: "Current Streak",
+                        value: cachedStreak,
+                        subtitle: "days in a row",
+                        icon: "flame.fill",
+                        iconColor: .orange,
                         backgroundColor: themeManager.currentTheme.elementBackground
                     )
-                    .padding(.horizontal)
+                    
+                    StreakCard(
+                        title: "Lifetime Count",
+                        value: cachedLifetimeDays,
+                        subtitle: "total days",
+                        icon: "calendar.badge.checkmark",
+                        iconColor: themeManager.currentTheme.accent,
+                        backgroundColor: themeManager.currentTheme.elementBackground
+                    )
                 }
+                .padding(.horizontal)
                 
-                // Month Navigator and Calendar
-                MonthNavigatorView(selectedDate: $selectedDate)
-                    .padding(.horizontal)
-                
-                CalendarGridView(
-                    selectedDate: $selectedDate,
-                    writtenDates: cachedWrittenDates
+                // Personal Best Card
+                PersonalBestCard(
+                    value: cachedLongestStreak,
+                    backgroundColor: themeManager.currentTheme.elementBackground
                 )
                 .padding(.horizontal)
             }
-            .padding(.top, 8)
-            .padding(.bottom, 30) // Adjusted padding
+            
+            // Month Navigator and Calendar
+            MonthNavigatorView(selectedDate: $selectedDate)
+                .padding(.horizontal)
+            
+            CalendarGridView(
+                selectedDate: $selectedDate,
+                writtenDates: cachedWrittenDates
+            )
+            .padding(.horizontal)
         }
+        .padding(.top, 8)
+        .padding(.bottom, 30) // Adjusted padding
     }
 }
 
