@@ -202,6 +202,7 @@ struct CollectionView: View {
                 .textCase(nil) // Prevent automatic uppercasing
             }
         }
+        .padding(.top, 8)
         .background(themeManager.effectiveTheme.background)
         .scrollContentBackground(.hidden)
         .listStyle(.plain)
