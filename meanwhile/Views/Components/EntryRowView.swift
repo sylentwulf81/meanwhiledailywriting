@@ -51,6 +51,10 @@ struct EntryRowView: View {
         }
         .padding(.vertical, 12)
         .padding(.horizontal, 16)
+        .background(
+            RoundedRectangle(cornerRadius: 12)
+                .fill(themeManager.effectiveTheme.elementBackground)
+        )
         .overlay(
             RoundedRectangle(cornerRadius: 12)
                 .strokeBorder(themeManager.currentTheme.subtitle.opacity(0.2), lineWidth: 1.5)
