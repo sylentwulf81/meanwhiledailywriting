@@ -85,31 +85,49 @@ struct meanwhileApp: App {
     }
     
     private func setupApp() {
-        // First, sync habits data as it's the foundation of the app
-        // Use a high priority task to ensure it gets processed quickly
+        // First, check if we have local data before doing any cloud operations
         Task(priority: .high) {
             print("🚀 App initialization started")
             
-            do {
-                print("🔄 Starting initial habits sync...")
-                // Force a habits sync first
-                try await HabitsManager.forceFullSync()
-                print("✅ Initial habits sync completed")
-                
-                // Then sync achievements
-                print("🏆 Syncing achievements...")
-                await AchievementsManager.shared.syncWithCloud()
-                
-                // Clear notification badge
-                NotificationManager.shared.clearBadgeCount()
-                
-                // Post notification to update UI components
-                await MainActor.run {
-                    NotificationCenter.default.post(name: Notification.Name("HabitsDataReset"), object: nil)
-                    print("📱 Notified UI to refresh with synced data")
+            // Check if we have local entries before doing cloud operations
+            let localEntryCount = viewModel.entries.count
+            print("📱 Found \(localEntryCount) entries in local storage")
+            
+            if localEntryCount > 0 {
+                print("📱 Local data exists, skipping initial cloud sync to avoid unnecessary iCloud calls")
+                // Still sync habits and achievements as they're separate from entries
+                do {
+                    print("🔄 Syncing habits data...")
+                    try await HabitsManager.forceFullSync()
+                    print("✅ Habits sync completed")
+                    
+                    print("🏆 Syncing achievements...")
+                    await AchievementsManager.shared.syncWithCloud()
+                } catch {
+                    print("⚠️ Habits sync error: \(error.localizedDescription)")
                 }
-            } catch {
-                print("⚠️ Initial habits sync error: \(error.localizedDescription)")
+            } else {
+                print("📱 No local data found, performing full initialization...")
+                // Only do full cloud sync if we have no local data
+                do {
+                    print("🔄 Starting initial habits sync...")
+                    try await HabitsManager.forceFullSync()
+                    print("✅ Initial habits sync completed")
+                    
+                    print("🏆 Syncing achievements...")
+                    await AchievementsManager.shared.syncWithCloud()
+                } catch {
+                    print("⚠️ Initial habits sync error: \(error.localizedDescription)")
+                }
+            }
+            
+            // Clear notification badge
+            NotificationManager.shared.clearBadgeCount()
+            
+            // Post notification to update UI components
+            await MainActor.run {
+                NotificationCenter.default.post(name: Notification.Name("HabitsDataReset"), object: nil)
+                print("📱 Notified UI to refresh with synced data")
             }
         }
         

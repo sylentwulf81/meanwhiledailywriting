@@ -34,7 +34,6 @@ struct SettingsView: View {
     @State private var isBackingUp = false
     @State private var isRestoring = false
     @State private var showCloudWarning = false
-    @State private var showCloudDetails = false
 
     #if DEBUG
     @State private var testingDestination: TestingDestination?
@@ -70,7 +69,7 @@ struct SettingsView: View {
     
     var mergedICloudSection: some View {
         Section {
-            VStack(spacing: 16) {
+            VStack(spacing: 20) {
                 ICloudSectionView(
                     useCloudStorage: viewModel.useCloudSyncBinding,
                     showCloudWarning: $showCloudWarning,
@@ -86,7 +85,9 @@ struct SettingsView: View {
                 .environmentObject(themeManager)
                 .environmentObject(viewModel)
                 
-                Button(action: { showCloudDetails = true }) {
+                NavigationLink(destination: CloudDetailsView()
+                    .environmentObject(themeManager)
+                    .environmentObject(viewModel)) {
                     HStack {
                         Image(systemName: "icloud")
                             .foregroundColor(themeManager.effectiveTheme.accent)
@@ -101,6 +102,7 @@ struct SettingsView: View {
                     .cornerRadius(10)
                     .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
                 }
+                .buttonStyle(PlainButtonStyle())
             }
             .padding(.vertical, 4)
         } header: {
@@ -151,11 +153,6 @@ struct SettingsView: View {
             .listStyle(.grouped)
             .background(themeManager.effectiveTheme.background)
             .navigationTitle("Settings")
-            .navigationDestination(isPresented: $showCloudDetails) {
-                CloudDetailsView()
-                    .environmentObject(themeManager)
-                    .environmentObject(viewModel)
-            }
             .navigationDestination(item: $testingDestination) { destination in
                 switch destination {
                 case .promptGeneration:

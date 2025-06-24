@@ -43,6 +43,7 @@ struct ICloudSectionView: View {
                     .padding(.vertical, 8)
                     .contentShape(Rectangle())
                 }
+                .buttonStyle(PlainButtonStyle())
                 .disabled(isBackingUp || isRestoring)
                 .font(.body)
                 .foregroundColor(themeManager.effectiveTheme.text)
@@ -60,13 +61,33 @@ struct ICloudSectionView: View {
                     .padding(.vertical, 8)
                     .contentShape(Rectangle())
                 }
+                .buttonStyle(PlainButtonStyle())
                 .disabled(isBackingUp || isRestoring)
                 .font(.body)
                 .foregroundColor(themeManager.effectiveTheme.text)
                 
                 Divider()
                 
+                Button(action: {
+                    Task {
+                        try? await viewModel.manualSyncWithCloud()
+                    }
+                }) {
+                    HStack {
+                        Text("Sync with iCloud")
+                        Spacer()
+                    }
+                    .padding(.vertical, 8)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PlainButtonStyle())
+                .font(.body)
+                .foregroundColor(themeManager.effectiveTheme.text)
+                
+                Divider()
+                
                 Button(role: .destructive) {
+                    print("Reset Guide Progress button tapped")
                     showingResetConfirmation = true
                 } label: {
                     HStack {
@@ -76,6 +97,7 @@ struct ICloudSectionView: View {
                     .padding(.vertical, 8)
                     .contentShape(Rectangle())
                 }
+                .buttonStyle(PlainButtonStyle())
                 .font(.body)
                 .foregroundColor(themeManager.effectiveTheme.text)
             }
@@ -95,78 +117,5 @@ struct ICloudSectionView: View {
             )
         }
         .foregroundColor(themeManager.effectiveTheme.text)
-    }
-    
-    nonisolated private func backupEntries() {
-        Task {
-            await backupToCloud()
-        }
-    }
-    
-    nonisolated private func restoreEntries() {
-        Task {
-            await restoreFromCloud()
-        }
-    }
-    
-    nonisolated private func backupToCloud() async {
-        await MainActor.run {
-            isBackingUp = true
-        }
-        
-        // Get current entries
-        let entries = await MainActor.run { viewModel.entries }
-        
-        // Upload each entry to ensure they're all synced
-        var backupCount = 0
-        for entry in entries {
-            do {
-                // Make sure to use updateEntry instead of saveEntry to preserve all properties
-                try await CloudKitManager.shared.updateEntry(entry)
-                print("Backed up entry: \(entry.id) - Favorite status: \(entry.isFavorite)")
-                backupCount += 1
-            } catch {
-                print("Error backing up entry \(entry.id): \(error.localizedDescription)")
-            }
-        }
-        
-        let finalCount = backupCount
-        await MainActor.run {
-            backupSuccessMessage = "Successfully backed up \(finalCount) entries to iCloud."
-            showBackupSuccess = true
-            isBackingUp = false
-        }
-    }
-    
-    nonisolated private func restoreFromCloud() async {
-        await MainActor.run {
-            isRestoring = true
-        }
-        
-        do {
-            let entries = try await CloudKitManager.shared.forceRestoreFromCloud()
-            
-            // Process entries to ensure all properties are preserved
-            for entry in entries {
-                print("Restored entry: \(entry.id) - Favorite status: \(entry.isFavorite)")
-            }
-            
-            await MainActor.run {
-                viewModel.entries = entries
-                
-                // Also update the local store to ensure persistence
-                for entry in entries {
-                    viewModel.accessEntryStore.updateEntry(entry)
-                }
-                
-                isRestoring = false
-            }
-        } catch {
-            await MainActor.run {
-                restoreErrorMessage = error.localizedDescription
-                showRestoreError = true
-                isRestoring = false
-            }
-        }
     }
 } 

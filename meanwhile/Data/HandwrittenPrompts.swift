@@ -33,7 +33,7 @@ struct HandwrittenPrompts {
         "Describe your emotional landscape using weather metaphors.",
         "What's a question you wish someone would ask you, and why?",
         "What's a question you wish you could ask someone but have never been able to?",
-        "If your heart were a room, what would it look like right now?",
+        "If your heart were a room, what would it look like right now? How would it be decorated? What would be in it? What would be missing?",
         "What's a memory that makes you ache with nostalgia in the best way?",
         "Write about a version of yourself that no one else really knew.",
         "What's a moment you wish you could relive...not to change it, just to feel it exactly the same way again?",

@@ -9,19 +9,27 @@ class EntryStore {
     @Published private(set) var entries: [WritingEntry] = []
     
     private init() {
-        // Do not load entries synchronously here; call loadEntriesAsync() after initialization
+        // Load entries synchronously from local storage immediately
+        loadEntriesFromStorage()
+    }
+    
+    /// Loads entries from persistent storage synchronously during initialization
+    private func loadEntriesFromStorage() {
+        if let data = userDefaults.data(forKey: entriesKey),
+           let decoded = try? JSONDecoder().decode([WritingEntry].self, from: data) {
+            entries = decoded.sorted { $0.date > $1.date }
+            print("📱 Loaded \(entries.count) entries from local storage")
+        } else {
+            entries = []
+            print("📱 No local entries found, starting with empty array")
+        }
     }
 
     /// Loads entries from persistent storage asynchronously and updates the published array.
-    /// This must be called explicitly by the caller after EntryStore is initialized.
+    /// This is now mainly used for refresh operations since init() loads data immediately.
     func loadEntriesAsync() async {
         await MainActor.run {
-            if let data = userDefaults.data(forKey: entriesKey),
-               let decoded = try? JSONDecoder().decode([WritingEntry].self, from: data) {
-                entries = decoded.sorted { $0.date > $1.date }
-            } else {
-                entries = []
-            }
+            loadEntriesFromStorage()
         }
     }
     
