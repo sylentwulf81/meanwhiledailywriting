@@ -20,94 +20,79 @@ struct ICloudSectionView: View {
     @State private var showingResetConfirmation = false
     
     var body: some View {
-        Section {
-            VStack(spacing: 12) {
-                Toggle("Enable iCloud Sync", isOn: $useCloudStorage)
-                    .tint(themeManager.effectiveTheme.accent)
-                    .onChange(of: useCloudStorage) { oldValue, newValue in
-                        if newValue {
-                            showCloudWarning = true
-                        }
+        VStack(spacing: 12) {
+            Toggle("Enable iCloud Sync", isOn: $useCloudStorage)
+                .tint(themeManager.effectiveTheme.accent)
+                .onChange(of: useCloudStorage) { oldValue, newValue in
+                    if newValue {
+                        showCloudWarning = true
                     }
+                }
+            
+            if useCloudStorage {
+                Divider()
                 
-                if useCloudStorage {
-                    Divider()
-                    
-                    Button(action: backupAction) {
-                        HStack {
-                            Text("Backup Now")
-                            Spacer()
-                            if isBackingUp {
-                                ProgressView()
-                            }
+                Button(action: backupAction) {
+                    HStack {
+                        Text("Backup Now")
+                        Spacer()
+                        if isBackingUp {
+                            ProgressView()
                         }
-                        .padding(.vertical, 8)
-                        .contentShape(Rectangle())
                     }
-                    .disabled(isBackingUp || isRestoring)
-                    .font(.body)
-                    .foregroundColor(themeManager.effectiveTheme.text)
-                    
-                    Divider()
-                    
-                    Button(action: restoreAction) {
-                        HStack {
-                            Text("Restore from Backup")
-                            Spacer()
-                            if isRestoring {
-                                ProgressView()
-                            }
-                        }
-                        .padding(.vertical, 8)
-                        .contentShape(Rectangle())
-                    }
-                    .disabled(isBackingUp || isRestoring)
-                    .font(.body)
-                    .foregroundColor(themeManager.effectiveTheme.text)
-                    
-                    Divider()
-                    
-                    Button(role: .destructive) {
-                        showingResetConfirmation = true
-                    } label: {
-                        HStack {
-                            Text("Reset Guide Progress")
-                            Spacer()
-                        }
-                        .padding(.vertical, 8)
-                        .contentShape(Rectangle())
-                    }
-                    .font(.body)
-                    .foregroundColor(themeManager.effectiveTheme.text)
+                    .padding(.vertical, 8)
+                    .contentShape(Rectangle())
                 }
-            }
-            .padding()
-            .background(themeManager.effectiveTheme.elementBackground)
-            .cornerRadius(10)
-            .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
-            .alert("Are you sure?", isPresented: $showingResetConfirmation) {
-                Button("Reset", role: .destructive) {
-                    GuideCompletionManager.shared.clearCompletedGuides()
+                .disabled(isBackingUp || isRestoring)
+                .font(.body)
+                .foregroundColor(themeManager.effectiveTheme.text)
+                
+                Divider()
+                
+                Button(action: restoreAction) {
+                    HStack {
+                        Text("Restore from Backup")
+                        Spacer()
+                        if isRestoring {
+                            ProgressView()
+                        }
+                    }
+                    .padding(.vertical, 8)
+                    .contentShape(Rectangle())
                 }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text(
-                    "This will reset all your progress in the Writing Guides. This action cannot be undone."
-                )
+                .disabled(isBackingUp || isRestoring)
+                .font(.body)
+                .foregroundColor(themeManager.effectiveTheme.text)
+                
+                Divider()
+                
+                Button(role: .destructive) {
+                    showingResetConfirmation = true
+                } label: {
+                    HStack {
+                        Text("Reset Guide Progress")
+                        Spacer()
+                    }
+                    .padding(.vertical, 8)
+                    .contentShape(Rectangle())
+                }
+                .font(.body)
+                .foregroundColor(themeManager.effectiveTheme.text)
             }
-        } header: {
-            HStack {
-                Spacer()
-                Text("Data & iCloud")
-                    .font(.headline)
-                    .padding(.vertical, 4)
-                    .padding(.horizontal, 12)
-                    .background(themeManager.effectiveTheme.elementBackground)
-                    .clipShape(Capsule())
-                    .foregroundColor(themeManager.effectiveTheme.title)
-                Spacer()
+        }
+        .padding()
+        .background(themeManager.effectiveTheme.elementBackground)
+        .cornerRadius(10)
+        .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
+        .alert("Are you sure?", isPresented: $showingResetConfirmation) {
+            Button("Reset", role: .destructive) {
+                GuideCompletionManager.shared.clearCompletedGuides()
             }
-            .padding(.bottom, 8)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(
+                "This will reset all your progress in the Writing Guides. This action cannot be undone."
+            )
         }
         .foregroundColor(themeManager.effectiveTheme.text)
     }

@@ -70,7 +70,7 @@ struct SettingsView: View {
     
     var mergedICloudSection: some View {
         Section {
-            VStack(spacing: 12) {
+            VStack(spacing: 16) {
                 ICloudSectionView(
                     useCloudStorage: viewModel.useCloudSyncBinding,
                     showCloudWarning: $showCloudWarning,
@@ -85,10 +85,6 @@ struct SettingsView: View {
                 )
                 .environmentObject(themeManager)
                 .environmentObject(viewModel)
-                .padding()
-                .background(themeManager.effectiveTheme.elementBackground)
-                .cornerRadius(10)
-                .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
                 
                 Button(action: { showCloudDetails = true }) {
                     HStack {
