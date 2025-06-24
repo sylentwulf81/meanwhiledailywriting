@@ -69,7 +69,14 @@ struct WritingView: View {
                 .padding(.horizontal)
             
             TextEditor(text: $content)
-                .padding(.horizontal, 12)
+                .scrollContentBackground(.hidden)
+                .foregroundColor(themeManager.effectiveTheme.text)
+                .padding()
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(themeManager.effectiveTheme.elementBackground.opacity(0.5))
+                )
+                .padding(.horizontal)
                 .padding(.top, 8)
             
             statusBar

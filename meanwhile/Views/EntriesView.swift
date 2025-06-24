@@ -42,8 +42,10 @@ struct EntriesView: View {
                             .font(.system(.title, design: .rounded, weight: .semibold))
                             .foregroundColor(themeManager.effectiveTheme.accent)
                             .padding()
-                            .background(.ultraThinMaterial)
-                            .clipShape(Circle())
+                            .background(
+                                Circle()
+                                .fill(.ultraThinMaterial)
+                            )
                             .shadow(color: themeManager.effectiveTheme.shadow, radius: 8, x: 0, y: 4)
                     }
                     .padding(.trailing, 20)

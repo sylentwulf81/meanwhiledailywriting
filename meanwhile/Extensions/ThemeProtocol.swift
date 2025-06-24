@@ -90,7 +90,7 @@ public struct MeanwhileTheme: ThemeProtocol {
     
     // Colors
     public var background: Color = Color(hex: "#1A1A1A")
-    public var elementBackground: Color = Color(hex: "#242424")
+    public var elementBackground: Color = Color(hex: "#656565")
     public var text: Color = Color(hex: "#E0E0E0")
     public var accent: Color = Color(hex: "#4A90E2")
     public var title: Color = Color(hex: "#FFFFFF")
@@ -106,7 +106,7 @@ public struct MeanwhileTheme: ThemeProtocol {
     public var preferredColorScheme: ColorScheme? = .dark
 }
 
-// Re-add Light theme
+// Base light theme
 public struct LightTheme: ThemeProtocol {
     public init() {}
     
@@ -197,7 +197,7 @@ public struct InlandEmpireTheme: ThemeProtocol {
     public var button: Color = Color(hex: "#E74C3C")
     public var buttonelement: Color = Color(hex: "#FFFFFF")
     public var callout: Color = Color(hex: "#34495E")
-    public var shadow: Color = Color.black.opacity(0.5)
+    public var shadow: Color = Color.black.opacity(0.5) 
     
     public var preferredColorScheme: ColorScheme? = .dark
 }

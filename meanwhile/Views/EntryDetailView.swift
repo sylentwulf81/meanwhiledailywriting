@@ -64,6 +64,7 @@ private struct EntryPromptSection: View {
                 .font(.headline)
                 .foregroundColor(themeManager.currentTheme.text)
             Text(prompt)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .foregroundColor(themeManager.currentTheme.text)
                 .padding()
                 .background(
@@ -85,6 +86,7 @@ private struct ContentSectionView: View {
                 .font(.headline)
                 .foregroundColor(themeManager.currentTheme.text)
             Text(entry.content)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .foregroundColor(themeManager.currentTheme.text)
                 .padding()
                 .background(
@@ -97,13 +99,19 @@ private struct ContentSectionView: View {
 
 // MARK: - Entry Word Count
 private struct EntryWordCount: View {
+    let entry: WritingEntry
     let count: Int
     @EnvironmentObject var themeManager: ThemeManager
     
     var body: some View {
         Text("Word count: \(count)")
-            .foregroundColor(themeManager.currentTheme.subtitle)
-            .padding(.bottom, 80)
+            .foregroundColor(themeManager.currentTheme.text)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(
+                Capsule()
+                    .fill(entry.writingMode == .dailyHabit ? themeManager.currentTheme.accent : .orange)
+            )
     }
 }
 
@@ -229,7 +237,7 @@ struct EntryDetailView: View {
                         EntryHeaderView(entry: entry)
                         EntryPromptSection(prompt: entry.prompt)
                         ContentSectionView(entry: entry)
-                        EntryWordCount(count: recalculatedWordCount)
+                        EntryWordCount(entry: entry, count: recalculatedWordCount)
                         
                         Spacer(minLength: 32)
                     }
@@ -317,3 +325,4 @@ struct EntryDetailView: View {
         }
     }
 }
+
