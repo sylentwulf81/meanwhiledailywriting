@@ -14,7 +14,7 @@ struct WritingMilestone: Identifiable, Codable, CaseIterable {
     let name: String
     let description: String
     let category: MilestoneCategory
-    let requirement: Int // Days/sessions needed
+    let requirement: Int // Days/sessions needed or unused for special
     let iconName: String // SF Symbol name or custom asset name
     
     // Cache for achievement status to prevent repeated calculations
@@ -49,7 +49,7 @@ struct WritingMilestone: Identifiable, Codable, CaseIterable {
         }
         
         let habits = await HabitsManager.shared
-        let status: Bool // Define status variable here
+        let status: Bool
         
         switch category {
         case .streaks:
@@ -65,12 +65,50 @@ struct WritingMilestone: Identifiable, Codable, CaseIterable {
             let lifetimeDays = await habits.lifetimeWritingDays
             status = lifetimeDays >= requirement
         case .special:
-            status = AchievementsManager.shared.unlockedAchievements.contains(id)
+            status = try await Self.checkSpecialMilestoneAchieved(id: id)
         }
         
         // Cache the result
         await WritingMilestone.achievementCacheActor.setCachedStatus(status, for: id)
         return status
+    }
+    
+    // MARK: - Special Milestone Logic
+    
+    // Internal function to check achievement for special milestones by id
+    private static func checkSpecialMilestoneAchieved(id: String) async throws -> Bool {
+        let habits = await HabitsManager.shared
+        
+        switch id {
+        case "early_bird":
+            // Achieved if user has written before 9 AM at least once
+            return await habits.hasWrittenBefore(hour: 9)
+        case "night_owl":
+            // Achieved if user has written after 10 PM at least once
+            return await habits.hasWrittenAfter(hour: 22)
+        case "writing_champion":
+            // Achieved if user has unlocked all streak milestones
+            // i.e., all streak milestones achieved
+            for milestone in streakMilestones {
+                if !(try await milestone.isAchieved()) {
+                    return false
+                }
+            }
+            return true
+        case "marathon_writer":
+            // Achieved if user has written for 7 consecutive days at least 3 times
+            return await habits.numberOf7DayStreaks >= 3
+        case "early_adopter":
+            // Achieved if user started writing on or before app launch date (assuming stored in habits)
+            if let firstWritingDate = await habits.firstWritingDate {
+                let appLaunchDate = DateComponents(calendar: Calendar.current, year: 2023, month: 1, day: 1).date!
+                return firstWritingDate <= appLaunchDate
+            }
+            return false
+        default:
+            // Unknown special milestone id: default to false
+            return false
+        }
     }
     
     // Static method to clear the cache when data changes
@@ -125,7 +163,7 @@ struct WritingMilestone: Identifiable, Codable, CaseIterable {
 
 // Extension to define all available milestones
 extension WritingMilestone {
-    static let allMilestones: [WritingMilestone] = streakMilestones + lifetimeMilestones + AchievementsManager.specialAchievements
+    static let allMilestones: [WritingMilestone] = streakMilestones + lifetimeMilestones + specialMilestones
     
     static let streakMilestones: [WritingMilestone] = [
         // Streak Milestones
@@ -263,6 +301,49 @@ extension WritingMilestone {
         )
     ]
     
+    static let specialMilestones: [WritingMilestone] = [
+        WritingMilestone(
+            id: "early_bird",
+            name: "Early Bird",
+            description: "Write at least once before 9 AM",
+            category: .special,
+            requirement: 0,
+            iconName: "sunrise.fill"
+        ),
+        WritingMilestone(
+            id: "night_owl",
+            name: "Night Owl",
+            description: "Write at least once after 10 PM",
+            category: .special,
+            requirement: 0,
+            iconName: "moon.stars.fill"
+        ),
+        WritingMilestone(
+            id: "writing_champion",
+            name: "Writing Champion",
+            description: "Achieve all streak milestones",
+            category: .special,
+            requirement: 0,
+            iconName: "trophy.fill"
+        ),
+        WritingMilestone(
+            id: "marathon_writer",
+            name: "Marathon Writer",
+            description: "Complete 3 separate 7-day writing streaks",
+            category: .special,
+            requirement: 0,
+            iconName: "figure.walk.circle.fill"
+        ),
+        WritingMilestone(
+            id: "early_adopter",
+            name: "Early Adopter",
+            description: "Started writing on or before app launch",
+            category: .special,
+            requirement: 0,
+            iconName: "clock.badge.checkmark"
+        )
+    ]
+    
     // Helper method to get milestones by category
     static func milestones(for category: MilestoneCategory) -> [WritingMilestone] {
         switch category {
@@ -271,7 +352,7 @@ extension WritingMilestone {
         case .lifetime:
             return lifetimeMilestones
         case .special:
-            return AchievementsManager.specialAchievements
+            return specialMilestones
         }
     }
     
@@ -290,4 +371,4 @@ extension WritingMilestone {
         // Return the milestone with the lowest requirement
         return unachievedMilestones.min(by: { $0.requirement < $1.requirement })
     }
-} 
+}

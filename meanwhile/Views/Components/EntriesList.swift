@@ -20,7 +20,7 @@ struct EntriesList: View {
                     hasActiveFilter: selectedFilter != .all
                 )
             } else {
-                ForEach(groupedEntries.keys.sorted(), id: \.self) { month in
+                ForEach(sortedMonths, id: \.self) { month in
                     Section {
                         ForEach(groupedEntries[month] ?? []) { entry in
                             EntryRowView(entry: entry)
@@ -39,6 +39,7 @@ struct EntriesList: View {
                     .textCase(nil) // Prevent automatic uppercase
                     .listSectionSeparator(.hidden)
                     .listRowBackground(themeManager.currentTheme.background)
+                    .padding(.top, 8)
                 }
             }
         }
@@ -98,6 +99,16 @@ struct EntriesList: View {
         }
         
         return entries
+    }
+    
+    private var sortedMonths: [String] {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MMMM yyyy"
+        
+        let dates = groupedEntries.keys.compactMap { formatter.date(from: $0) }
+        let sortedDates = dates.sorted(by: { $0 > $1 })
+        
+        return sortedDates.map { formatter.string(from: $0) }
     }
     
     private var groupedEntries: [String: [WritingEntry]] {

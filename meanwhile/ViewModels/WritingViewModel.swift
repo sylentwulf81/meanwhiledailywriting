@@ -8,6 +8,7 @@ import FoundationModels
 
 @MainActor
 class WritingViewModel: ObservableObject {
+    // Initial cloud sync is now manual or triggered by explicit user action to avoid CloudKit throttling.
     @Published var currentPrompt: String = ""
     @Published var isCurrentPromptAIGenerated: Bool = false
     @Published var isGeneratingPrompt: Bool = false
@@ -62,6 +63,20 @@ class WritingViewModel: ObservableObject {
     @Published var restoreErrorMessage: String = ""
     @Published var showCloudWarning: Bool = false // Add this if needed for the warning alert
     
+    // MARK: - CloudKit Sync Lockout Control
+    // Added to prevent excessive CloudKit writes and throttling
+    private var lastCloudSyncDate: Date? = nil
+    private let minCloudSyncInterval: TimeInterval = 120 // seconds (2 minutes lockout)
+    
+    private func shouldSyncToCloud() -> Bool {
+        guard let last = lastCloudSyncDate else { return true }
+        return Date().timeIntervalSince(last) > minCloudSyncInterval
+    }
+    
+    private func markCloudSynced() {
+        lastCloudSyncDate = Date()
+    }
+    
     init(entryStore: EntryStore = .shared,
          cloudKitManager: CloudKitManager = .shared,
          habitsManager: HabitsManager = .shared,
@@ -92,15 +107,8 @@ class WritingViewModel: ObservableObject {
             } catch {
                 print("Initial prompt load error: \(error.localizedDescription)")
             }
-            
-            // Initial cloud sync - uses self.cloudKitManager
-            if self.useCloudSync {
-                do {
-                    try await self.syncWithCloud()
-                } catch {
-                    print("Initial sync error: \(error.localizedDescription)")
-                }
-            }
+            // Intentionally NOT syncing to CloudKit on launch to reduce server load and avoid throttling.
+            // Cloud sync should be triggered manually or by explicit user action.
         }
     }
     
@@ -273,16 +281,19 @@ class WritingViewModel: ObservableObject {
         NotificationCenter.default.post(name: Notification.Name("EntriesShouldRefresh"), object: nil)
 
         // 3. Sync to CloudKit (background)
-        if useCloudSync {
+        if useCloudSync && shouldSyncToCloud() {
             Task { // CloudKit sync in background
                 do {
                     // Uses self.cloudKitManager
                     try await cloudKitManager.saveEntry(entry)
-                    print("✅ Successfully saved entry to CloudKit from ViewModel: \(entry.id)")
+                    markCloudSynced()
+                    print("✅ Synced to CloudKit (with lockout)")
                 } catch {
                     print("❌ Error saving entry to CloudKit from ViewModel: \(error.localizedDescription)")
                 }
             }
+        } else {
+            print("⏳ Cloud sync skipped due to lockout timer.")
         }
     }
     
@@ -302,9 +313,12 @@ class WritingViewModel: ObservableObject {
         let loaded = await Task.detached { await self.entryStore.entries.sorted { $0.date > $1.date } }.value
         await MainActor.run { self.entries = loaded }
         
-        if useCloudSync {
-            // Uses self.cloudKitManager
+        if useCloudSync && shouldSyncToCloud() {
             try await cloudKitManager.updateEntry(updatedEntry)
+            markCloudSynced()
+            print("✅ Synced to CloudKit (with lockout)")
+        } else {
+            print("⏳ Cloud sync skipped due to lockout timer.")
         }
         return true
     }
@@ -320,9 +334,12 @@ class WritingViewModel: ObservableObject {
         let loaded = await Task.detached { await self.entryStore.entries.sorted { $0.date > $1.date } }.value
         await MainActor.run { self.entries = loaded }
         
-        if useCloudSync {
-            // Uses self.cloudKitManager
+        if useCloudSync && shouldSyncToCloud() {
             try await cloudKitManager.updateEntry(updatedEntry)
+            markCloudSynced()
+            print("✅ Synced to CloudKit (with lockout)")
+        } else {
+            print("⏳ Cloud sync skipped due to lockout timer.")
         }
     }
     
@@ -336,9 +353,12 @@ class WritingViewModel: ObservableObject {
         
         UserDefaults.standard.set(entry.date, forKey: "lastDeletedEntryDate")
         
-        if useCloudSync {
-            // Uses self.cloudKitManager
+        if useCloudSync && shouldSyncToCloud() {
             try await cloudKitManager.deleteEntry(entry)
+            markCloudSynced()
+            print("✅ Synced to CloudKit (with lockout)")
+        } else {
+            print("⏳ Cloud sync skipped due to lockout timer.")
         }
     }
     
@@ -541,4 +561,3 @@ class WritingViewModel: ObservableObject {
         }
     }
 }
-
