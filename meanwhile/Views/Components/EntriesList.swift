@@ -39,6 +39,7 @@ struct EntriesList: View {
                     .textCase(nil) // Prevent automatic uppercase
                     .listSectionSeparator(.hidden)
                     .listRowBackground(themeManager.currentTheme.background)
+                    .padding(.top, 8)
                 }
             }
         }
