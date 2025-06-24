@@ -21,7 +21,7 @@ struct ICloudSectionView: View {
     
     var body: some View {
         Section {
-            VStack {
+            VStack(spacing: 12) {
                 Toggle("Enable iCloud Sync", isOn: $useCloudStorage)
                     .tint(themeManager.effectiveTheme.accent)
                     .onChange(of: useCloudStorage) { oldValue, newValue in
@@ -32,6 +32,7 @@ struct ICloudSectionView: View {
                 
                 if useCloudStorage {
                     Divider()
+                    
                     Button(action: backupAction) {
                         HStack {
                             Text("Backup Now")
@@ -40,8 +41,12 @@ struct ICloudSectionView: View {
                                 ProgressView()
                             }
                         }
+                        .padding(.vertical, 8)
+                        .contentShape(Rectangle())
                     }
                     .disabled(isBackingUp || isRestoring)
+                    .font(.body)
+                    .foregroundColor(themeManager.effectiveTheme.text)
                     
                     Divider()
                     
@@ -53,16 +58,27 @@ struct ICloudSectionView: View {
                                 ProgressView()
                             }
                         }
+                        .padding(.vertical, 8)
+                        .contentShape(Rectangle())
                     }
                     .disabled(isBackingUp || isRestoring)
+                    .font(.body)
+                    .foregroundColor(themeManager.effectiveTheme.text)
                     
                     Divider()
                     
                     Button(role: .destructive) {
                         showingResetConfirmation = true
                     } label: {
-                        Text("Reset Guide Progress")
+                        HStack {
+                            Text("Reset Guide Progress")
+                            Spacer()
+                        }
+                        .padding(.vertical, 8)
+                        .contentShape(Rectangle())
                     }
+                    .font(.body)
+                    .foregroundColor(themeManager.effectiveTheme.text)
                 }
             }
             .padding()

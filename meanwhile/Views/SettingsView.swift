@@ -34,6 +34,7 @@ struct SettingsView: View {
     @State private var isBackingUp = false
     @State private var isRestoring = false
     @State private var showCloudWarning = false
+    @State private var showCloudDetails = false
 
     #if DEBUG
     @State private var testingDestination: TestingDestination?
@@ -67,21 +68,59 @@ struct SettingsView: View {
             .environmentObject(themeManager)
     }
     
-    var iCloudSettingsSection: some View {
-        ICloudSectionView(
-            useCloudStorage: viewModel.useCloudSyncBinding,
-            showCloudWarning: $showCloudWarning,
-            isBackingUp: $isBackingUp,
-            isRestoring: $isRestoring,
-            backupAction: {
-                Task { await viewModel.backupToCloud() }
-            },
-            restoreAction: {
-                Task { await viewModel.restoreFromCloud() }
+    var mergedICloudSection: some View {
+        Section {
+            VStack(spacing: 12) {
+                ICloudSectionView(
+                    useCloudStorage: viewModel.useCloudSyncBinding,
+                    showCloudWarning: $showCloudWarning,
+                    isBackingUp: $isBackingUp,
+                    isRestoring: $isRestoring,
+                    backupAction: {
+                        Task { await viewModel.backupToCloud() }
+                    },
+                    restoreAction: {
+                        Task { await viewModel.restoreFromCloud() }
+                    }
+                )
+                .environmentObject(themeManager)
+                .environmentObject(viewModel)
+                .padding()
+                .background(themeManager.effectiveTheme.elementBackground)
+                .cornerRadius(10)
+                .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
+                
+                Button(action: { showCloudDetails = true }) {
+                    HStack {
+                        Image(systemName: "icloud")
+                            .foregroundColor(themeManager.effectiveTheme.accent)
+                        Text("iCloud Details")
+                            .foregroundColor(themeManager.effectiveTheme.text)
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .foregroundColor(themeManager.effectiveTheme.subtitle)
+                    }
+                    .padding()
+                    .background(themeManager.effectiveTheme.elementBackground)
+                    .cornerRadius(10)
+                    .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
+                }
             }
-        )
-        .environmentObject(themeManager)
-        .environmentObject(viewModel)
+            .padding(.vertical, 4)
+        } header: {
+            HStack {
+                Spacer()
+                Text("Data & iCloud")
+                    .font(.headline)
+                    .padding(.vertical, 4)
+                    .padding(.horizontal, 12)
+                    .background(themeManager.effectiveTheme.elementBackground)
+                    .clipShape(Capsule())
+                    .foregroundColor(themeManager.effectiveTheme.title)
+                Spacer()
+            }
+            .padding(.bottom, 8)
+        }
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
@@ -106,7 +145,7 @@ struct SettingsView: View {
                 writingSection
                 reminderSection
                 appearanceSection
-                iCloudSettingsSection
+                mergedICloudSection
                 #if DEBUG
                 testingSection
                 #endif
@@ -116,6 +155,11 @@ struct SettingsView: View {
             .listStyle(.grouped)
             .background(themeManager.effectiveTheme.background)
             .navigationTitle("Settings")
+            .navigationDestination(isPresented: $showCloudDetails) {
+                CloudDetailsView()
+                    .environmentObject(themeManager)
+                    .environmentObject(viewModel)
+            }
             .navigationDestination(item: $testingDestination) { destination in
                 switch destination {
                 case .promptGeneration:

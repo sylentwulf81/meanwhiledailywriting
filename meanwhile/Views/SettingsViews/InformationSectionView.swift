@@ -10,7 +10,7 @@ struct InformationSectionView: View {
     
     var body: some View {
         Section {
-            VStack {
+            VStack(spacing: 8) {
                 NavigationLink(destination: CreditsView()) {
                     HStack {
                         Text("Credits")
@@ -18,6 +18,7 @@ struct InformationSectionView: View {
                         Text("v\(appVersion)")
                             .foregroundColor(.gray)
                     }
+                    .padding(.horizontal)
                 }
                 
                 Divider()
@@ -29,8 +30,8 @@ struct InformationSectionView: View {
                         Text("Rate the App")
                         Spacer()
                     }
+                    .padding(.horizontal)
                 }
-                .padding(.bottom, 8)
             }
             .padding()
             .background(themeManager.effectiveTheme.elementBackground)

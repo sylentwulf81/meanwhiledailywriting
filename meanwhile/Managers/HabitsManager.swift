@@ -172,6 +172,60 @@ class HabitsManager {
         return habitsData.lastWritingDate
     }
     
+    /// Returns true if the user has written before the specified hour (0-23) on any day
+    func hasWrittenBefore(hour: Int) -> Bool {
+        for date in habitsData.writtenDates {
+            let entryHour = Calendar.current.component(.hour, from: date)
+            if entryHour < hour {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Returns true if the user has written after the specified hour (0-23) on any day
+    func hasWrittenAfter(hour: Int) -> Bool {
+        for date in habitsData.writtenDates {
+            let entryHour = Calendar.current.component(.hour, from: date)
+            if entryHour >= hour {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Returns the number of non-overlapping 7-day writing streaks
+    var numberOf7DayStreaks: Int {
+        let sortedDates = habitsData.writtenDates.sorted()
+        guard sortedDates.count >= 7 else { return 0 }
+        let calendar = Calendar.current
+        var count = 0
+        var streakStartIndex = 0
+        while streakStartIndex + 6 < sortedDates.count {
+            var isStreak = true
+            for i in 0..<6 {
+                let first = sortedDates[streakStartIndex + i]
+                let next = sortedDates[streakStartIndex + i + 1]
+                if calendar.dateComponents([.day], from: first, to: next).day != 1 {
+                    isStreak = false
+                    break
+                }
+            }
+            if isStreak {
+                count += 1
+                streakStartIndex += 7 // Advance to next non-overlapping window
+            } else {
+                streakStartIndex += 1
+            }
+        }
+        return count
+    }
+
+    /// Returns the earliest writing date, or nil if none
+    var firstWritingDate: Date? {
+        return habitsData.writtenDates.min()
+    }
+    
     // MARK: - Insight Calculations
 
     func getTotalWordCount(since startDate: Date? = nil) async -> Int {

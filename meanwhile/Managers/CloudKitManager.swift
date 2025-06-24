@@ -11,6 +11,32 @@ class CloudKitManager: ObservableObject {
     // Preview mode removed
     @Published var lastSyncDate: Date?
     
+    private func logCloudKitError(_ error: CKError, operation: String) {
+        print("❌ CloudKit \(operation) error: \(error.localizedDescription) [Code: \(error.code.rawValue)]")
+        if let retryAfter = error.userInfo[CKErrorRetryAfterKey] as? TimeInterval {
+            print("⏳ Retry after (seconds): \(retryAfter)")
+        }
+        if let serverDescription = error.userInfo[NSLocalizedDescriptionKey] as? String {
+            print("🔍 Server description: \(serverDescription)")
+        }
+        if let ckPartialErrors = error.userInfo[CKPartialErrorsByItemIDKey] as? [AnyHashable: Error] {
+            print("📦 Partial errors:")
+            for (itemID, err) in ckPartialErrors {
+                print("    - Item: \(itemID), Error: \(err.localizedDescription)")
+            }
+        }
+        if let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError {
+            print("🔎 Underlying error: \(underlying)")
+            if let responseBody = underlying.userInfo["CKHTTPResponseBody"] as? String {
+                print("📜 Response body: \(responseBody)")
+            }
+        }
+        if let ckErrorServerResponse = error.userInfo["CKErrorServerResponse"] {
+            print("📡 Server response: \(ckErrorServerResponse)")
+        }
+        print("--- End of CloudKit error details ---\n")
+    }
+    
     // Add nonisolated accessor to the shared instance
     nonisolated static var nonisolatedShared: CloudKitManager {
         return shared
@@ -99,7 +125,7 @@ class CloudKitManager: ObservableObject {
             print("📥 Fetched \(entries.count) changed entries since last sync")
             return entries
         } catch let error as CKError {
-            print("❌ CloudKit fetch error: \(error.localizedDescription)")
+            logCloudKitError(error, operation: "fetchChangedEntries")
             throw error
         }
     }
@@ -122,7 +148,7 @@ class CloudKitManager: ObservableObject {
             print("✅ Saved to iCloud: \(savedRecord.recordID.recordName)")
             lastSyncDate = Date()
         } catch let error as CKError {
-            print("❌ CloudKit save error: \(error.localizedDescription)")
+            logCloudKitError(error, operation: "saveEntry")
             throw error
         }
     }
@@ -144,7 +170,7 @@ class CloudKitManager: ObservableObject {
             lastSyncDate = Date()
             return entries
         } catch let error as CKError {
-            print("❌ CloudKit fetch error: \(error.localizedDescription)")
+            logCloudKitError(error, operation: "fetchEntries")
             if error.code == .serverRejectedRequest {
                 print("Schema might not be set up correctly. Please verify CloudKit Console setup.")
             }
@@ -276,8 +302,7 @@ class CloudKitManager: ObservableObject {
             print("🔑 Record ID: \(savedRecord.recordID.recordName)")
             lastSyncDate = Date()
         } catch let error as CKError {
-            print("❌ CloudKit save error: \(error.localizedDescription)")
-            print("🔍 Error code: \(error.code.rawValue)")
+            logCloudKitError(error, operation: "saveRecord")
             throw error
         }
     }
@@ -299,8 +324,7 @@ class CloudKitManager: ObservableObject {
             
             return records
         } catch let error as CKError {
-            print("❌ CloudKit fetch error: \(error.localizedDescription)")
-            print("🔍 Error code: \(error.code.rawValue)")
+            logCloudKitError(error, operation: "fetchRecords")
             throw error
         }
     }
@@ -340,7 +364,7 @@ class CloudKitManager: ObservableObject {
             
             return false
         } catch let error as CKError {
-            print("❌ CloudKit check error: \(error.localizedDescription)")
+            logCloudKitError(error, operation: "checkIfPromptExists")
             throw error
         }
     }
@@ -365,7 +389,7 @@ class CloudKitManager: ObservableObject {
             let savedRecord = try await publicDatabase.save(record)
             print("✅ Successfully saved shared prompt to public database: \(savedRecord.recordID.recordName)")
         } catch let error as CKError {
-            print("❌ CloudKit save error: \(error.localizedDescription)")
+            logCloudKitError(error, operation: "saveSharedPrompt")
             throw error
         }
     }
@@ -390,7 +414,7 @@ class CloudKitManager: ObservableObject {
             print("📥 Fetched \(prompts.count) shared prompts for genre: \(genre.rawValue)")
             return prompts
         } catch let error as CKError {
-            print("❌ CloudKit fetch error: \(error.localizedDescription)")
+            logCloudKitError(error, operation: "fetchSharedPrompts")
             throw error
         }
     }
@@ -411,7 +435,7 @@ class CloudKitManager: ObservableObject {
                 print("✅ Incremented usage count for prompt")
             }
         } catch let error as CKError {
-            print("❌ CloudKit update error: \(error.localizedDescription)")
+            logCloudKitError(error, operation: "incrementPromptUsage")
             throw error
         }
     }
