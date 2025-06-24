@@ -11,60 +11,42 @@ struct MilestonesView: View {
     ]
     
     var body: some View {
-        ZStack {
-            VStack(spacing: 0) {
-                // Category Picker
-                Picker("Category", selection: $selectedCategory) {
-                    ForEach(MilestoneCategory.allCases, id: \.self) { category in
-                        Text(category.rawValue)
-                            .tag(category)
-                    }
+        VStack(spacing: 0) {
+            // Category Picker
+            Picker("Category", selection: $selectedCategory) {
+                ForEach(MilestoneCategory.allCases, id: \.self) { category in
+                    Text(category.rawValue)
+                        .tag(category)
                 }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-                .padding(.vertical, 8)
-                
-                // Milestones Grid
-                ScrollView {
-                    LazyVGrid(columns: columns, spacing: 16) {
-                        ForEach(WritingMilestone.milestones(for: selectedCategory)) { milestone in
-                            MilestoneCard(milestone: milestone)
-                                .onTapGesture {
-                                    withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
-                                        showingMilestoneDetail = milestone
-                                    }
-                                }
-                        }
-                    }
-                    .padding(.horizontal)
-                    .padding(.top, 8)
-                    .padding(.bottom, 30)
-                }
-                .id(selectedCategory) // Force view redraw on category change
             }
-            .animation(.easeInOut, value: selectedCategory)
-            .zIndex(0)
+            .pickerStyle(.segmented)
+            .padding(.horizontal)
+            .padding(.vertical, 8)
             
-            if let milestone = showingMilestoneDetail {
-                Color.black.opacity(0.5)
-                    .edgesIgnoringSafeArea(.all)
-                    .onTapGesture {
-                        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
-                            showingMilestoneDetail = nil
-                        }
-                    }
-                    .transition(.opacity)
-                    .zIndex(1)
-
-                MilestoneDetailModal(milestone: milestone) {
-                    withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
-                        showingMilestoneDetail = nil
+            // Milestones Grid
+            ScrollView {
+                LazyVGrid(columns: columns, spacing: 16) {
+                    ForEach(WritingMilestone.milestones(for: selectedCategory)) { milestone in
+                        MilestoneCard(milestone: milestone)
+                            .onTapGesture {
+                                withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+                                    showingMilestoneDetail = milestone
+                                }
+                            }
                     }
                 }
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-                .zIndex(2)
+                .padding(.horizontal)
+                .padding(.top, 8)
+                .padding(.bottom, 30)
+            }
+            .id(selectedCategory) // Force view redraw on category change
+        }
+        .fullScreenCover(item: $showingMilestoneDetail) { milestone in
+            MilestoneDetailModal(milestone: milestone) {
+                showingMilestoneDetail = nil
             }
         }
+        .animation(.easeInOut, value: selectedCategory)
     }
 }
 
@@ -183,93 +165,87 @@ struct MilestoneDetailModal: View {
     @State private var error: Error?
     
     var body: some View {
-        VStack(spacing: 16) {
-            // Header
+        ZStack(alignment: .top) {
+            // Background that fills the entire screen
+            themeManager.currentTheme.background.edgesIgnoringSafeArea(.all)
+
+            VStack(spacing: 20) {
+                // Icon
+                Image(systemName: milestone.iconName)
+                    .font(.system(size: 60))
+                    .foregroundColor(isAchieved ? themeManager.currentTheme.accent : .gray)
+                    .opacity(isAchieved ? 1 : 0.5)
+                    .padding(.top, 60) // Add padding to push content down from top
+                
+                // Title
+                Text(milestone.name)
+                    .font(.largeTitle)
+                    .fontWeight(.bold)
+                    .foregroundColor(themeManager.currentTheme.text)
+                    .multilineTextAlignment(.center)
+                
+                // Description
+                Text(milestone.description)
+                    .font(.body)
+                    .foregroundColor(themeManager.currentTheme.subtitle)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal)
+                
+                // Status Section
+                VStack(spacing: 8) {
+                    Text(isAchieved ? "Achieved!" : "In Progress")
+                        .font(.headline)
+                        .fontWeight(.semibold)
+                        .foregroundColor(isAchieved ? themeManager.currentTheme.accent : themeManager.currentTheme.text)
+                    
+                    if !isAchieved {
+                        ProgressView(value: progress)
+                            .tint(themeManager.currentTheme.accent)
+                            .padding(.horizontal, 40)
+                        
+                        Text("\(Int(progress * 100))% Complete")
+                            .font(.subheadline)
+                            .foregroundColor(themeManager.currentTheme.subtitle)
+                    }
+                }
+                .padding(.vertical, 12)
+                
+                Spacer()
+                
+                // Quote Card
+                if isAchieved && showQuote {
+                    let (quote, attribution) = getQuoteForMilestone(milestone)
+                    QuoteCardView(quote: quote, attribution: attribution)
+                        .padding(.top, 8)
+                        .transition(.opacity.animation(.easeIn(duration: 0.4)))
+                }
+                
+                Spacer()
+            }
+            .padding()
+            
+            // Close Button
             HStack {
                 Spacer()
                 Button(action: dismissAction) {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 28))
                         .foregroundColor(themeManager.currentTheme.subtitle.opacity(0.6))
+                        .background(Circle().fill(themeManager.currentTheme.background.opacity(0.6)))
                 }
+                .padding()
             }
-            .padding(.bottom, 8)
-            
-            // Icon
-            Image(systemName: milestone.iconName)
-                .font(.system(size: 60))
-                .foregroundColor(isAchieved ? themeManager.currentTheme.accent : .gray)
-                .opacity(isAchieved ? 1 : 0.5)
-            
-            // Title
-            Text(milestone.name)
-                .font(.title)
-                .fontWeight(.bold)
-                .foregroundColor(themeManager.currentTheme.text)
-                .multilineTextAlignment(.center)
-            
-            // Description
-            Text(milestone.description)
-                .font(.body)
-                .foregroundColor(themeManager.currentTheme.subtitle)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal)
-            
-            // Status Section
-            VStack(spacing: 8) {
-                Text(isAchieved ? "Achieved!" : "In Progress")
-                    .font(.headline)
-                    .fontWeight(.semibold)
-                    .foregroundColor(isAchieved ? themeManager.currentTheme.accent : themeManager.currentTheme.text)
-                
-                if !isAchieved {
-                    ProgressView(value: progress)
-                        .tint(themeManager.currentTheme.accent)
-                        .padding(.horizontal, 40)
-                    
-                    Text("\(Int(progress * 100))% Complete")
-                        .font(.subheadline)
-                        .foregroundColor(themeManager.currentTheme.subtitle)
-                }
-            }
-            .padding(.vertical, 12)
-            
-            // Quote Card
-            if isAchieved && showQuote {
-                let (quote, attribution) = getQuoteForMilestone(milestone)
-                QuoteCardView(quote: quote, attribution: attribution)
-                    .padding(.top, 8)
-                    .transition(.opacity.animation(.easeIn(duration: 0.4)))
-            }
-            
-            Spacer()
         }
-        .padding(EdgeInsets(top: 12, leading: 20, bottom: 20, trailing: 20))
-        .background(themeManager.currentTheme.background)
-        .cornerRadius(24)
-        .shadow(color: .black.opacity(0.25), radius: 30, x: 0, y: 15)
-        .padding(.horizontal, 24)
-        .frame(maxHeight: 650)
-        .task {
-            await updateProgress()
-            if isAchieved {
-                // Wait for modal animation to complete before showing quote
-                try? await Task.sleep(nanoseconds: 400_000_000)
+        .onAppear {
+            // Wait for modal animation to complete before showing quote
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                 withAnimation {
                     showQuote = true
                 }
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("HabitsDataChanged"))) { _ in
-            Task {
-                WritingMilestone.clearAchievementCache()
-                await updateProgress()
-            }
-        }
-        .alert("Error", isPresented: .constant(error != nil)) {
-            Button("OK") { error = nil }
-        } message: {
-            if let error = error { Text(error.localizedDescription) }
+        .task {
+            await updateProgress()
         }
     }
     
@@ -335,22 +311,22 @@ struct MilestoneDetailModal: View {
             return ("The purpose of a writer is to keep civilization from destroying itself.", "Albert Camus")
         case "lifetime_1000":
             return ("A thousand words a day is a book a year.", "Stephen King")
-        case "special_early_bird":
-            return ("The early bird catches the worm.", "English Proverb")
-        case "special_night_owl":
+        case "early_bird":
+            return ("The first sign of a writer's block is staring at the blinking cursor.", "Haruki Murakami")
+        case "night_owl":
             return ("Night is the time to listen to the whispering of your own heart.", "Katherine Center")
-        case "special_weekend_warrior":
+        case "weekend_warrior":
             return ("Weekends are a bit like rainbows; they look good from a distance but disappear when you get up close to them.", "John Shirley")
-        case "special_perfect_week":
+        case "perfect_week":
             return ("A week is a long time in writing.", "Adapted from Harold Wilson")
-        case "special_monthly_master":
+        case "monthly_master":
             return ("Thirty days hath September, April, June, and November.", "Traditional Rhyme")
-        case "special_seasonal_scribe":
+        case "seasonal_scribe":
             return ("To everything there is a season, and a time to every purpose under the heaven.", "Ecclesiastes 3:1")
-        case "special_comeback_king":
+        case "comeback_king":
             return ("It's never too late to be what you might have been.", "George Eliot")
-        case "special_double_session":
-            return ("Double the pleasure, double the fun.", "M&M's Slogan")
+        case "double_session":
+            return ("Two for the price of one.", "Stephen King")
         default:
             return ("The only way to do great work is to love what you do.", "Steve Jobs")
         }
