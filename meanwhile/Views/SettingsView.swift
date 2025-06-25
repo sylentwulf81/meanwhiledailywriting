@@ -32,8 +32,10 @@ struct SettingsView: View {
     @State private var showCloudWarning = false
     @State private var isBackingUp = false
     @State private var isRestoring = false
-    @State private var currentTime = Date()
-    @State private var timer: Timer?
+    @State private var showBackupSuccess = false
+    @State private var showRestoreError = false
+    @State private var backupSuccessMessage = ""
+    @State private var restoreErrorMessage = ""
 
     var body: some View {
         NavigationStack {
@@ -281,31 +283,12 @@ struct SettingsView: View {
             .background(themeManager.effectiveTheme.background.ignoresSafeArea())
             .navigationTitle("Settings")
             .onAppear {
-                startTimer()
-                Task {
-                    await viewModel.refreshDailyHabitStatus()
-                }
+                // No longer need timer or refresh calls
             }
             .onDisappear {
-                stopTimer()
+                // No longer need to stop timer
             }
         }
-    }
-    
-    // MARK: - Timer Management
-    
-    private func startTimer() {
-        timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in
-            currentTime = Date()
-            Task {
-                await viewModel.refreshDailyHabitStatus()
-            }
-        }
-    }
-    
-    private func stopTimer() {
-        timer?.invalidate()
-        timer = nil
     }
     
     // MARK: - Computed Properties
@@ -330,7 +313,7 @@ struct SettingsView: View {
     
     private var timeUntilNextDay: String {
         let calendar = Calendar.current
-        let now = currentTime
+        let now = Date()
         
         // Get tomorrow at midnight
         guard let tomorrow = calendar.date(byAdding: .day, value: 1, to: now),
