@@ -20,11 +20,13 @@ final class WritingEntry: Identifiable, Codable, Equatable, Hashable {
     enum WritingMode: String, Codable, Equatable, Hashable, CaseIterable {
         case dailyHabit
         case storyteller
+        case freewrite
         
         var displayName: String {
             switch self {
             case .dailyHabit: return "Daily Habit"
             case .storyteller: return "Storyteller"
+            case .freewrite: return "Freewrite"
             }
         }
         
@@ -44,7 +46,7 @@ final class WritingEntry: Identifiable, Codable, Equatable, Hashable {
     var isFavorite: Bool
     var writingMode: WritingMode
     var genre: String?
-    var isEditable: Bool { writingMode == .storyteller }
+    var isEditable: Bool { writingMode == .storyteller || writingMode == .freewrite }
     
     init(id: UUID = UUID(),
          date: Date = Date(),

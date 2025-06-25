@@ -1,5 +1,4 @@
-import Foundation
-import FoundationModels
+// import FoundationModels // TODO: Uncomment when FoundationModels becomes available
 import SwiftUI
 
 struct WritingSectionView: View {
@@ -20,22 +19,23 @@ struct WritingSectionView: View {
                         [
                             WritingEntry.WritingMode.dailyHabit,
                             WritingEntry.WritingMode.storyteller,
+                            WritingEntry.WritingMode.freewrite,
                         ], id: \.self
                     ) { mode in
                         Text(mode.displayName).tag(mode)
                     }
                 }
                 .pickerStyle(.segmented)
-                .onChange(of: writingMode) { oldMode, newMode in
-                    if newMode == .storyteller && !hasSeenModeExplanation {
+                .onChange(of: writingMode) { newMode in
+                    if (newMode == .storyteller || newMode == .freewrite) && !hasSeenModeExplanation {
                         showModeExplanationSheet = true
                     } else {
                         showToast("Writing mode changed to \(newMode.displayName)")
                     }
                 }
 
-                // The prompt genre selector is only available on iOS 26+
-                if #available(iOS 26.0, *) {
+                // The prompt genre selector is available for all writing modes except freewrite
+                if writingMode != .freewrite {
                     Divider()
                     Picker("Prompt Genre", selection: $selectedGenre) {
                         ForEach(PromptGenre.allCases, id: \.self) { genre in

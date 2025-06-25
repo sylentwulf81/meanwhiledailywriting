@@ -1,7 +1,5 @@
 import SwiftUI
-import FoundationModels
 
-@available(iOS 26.0, *)
 struct WritingView: View {
     @EnvironmentObject var themeManager: ThemeManager
     @EnvironmentObject var viewModel: WritingViewModel
@@ -19,12 +17,11 @@ struct WritingView: View {
     // Local state
     @State private var wordCount = 0
     @State private var showingExitConfirm = false
-    @State private var isGeneratingNewPrompt = false
     
     // Callback to save the entry
     var onSave: (WritingEntry) -> Void
     
-    init(prompt: String? = nil, content: String = "", onSave: @escaping (WritingEntry) -> Void) {
+    init(prompt: String? = nil, content: String = "", genre: PromptGenre? = nil, onSave: @escaping (WritingEntry) -> Void) {
         self.onSave = onSave
         self._content = State(initialValue: content)
         
@@ -32,11 +29,8 @@ struct WritingView: View {
         if let providedPrompt = prompt {
             self._currentPrompt = State(initialValue: providedPrompt)
         } else {
-            // This is a new entry. We need to fetch the daily prompt for the *currently selected genre*.
-            // We can now directly access the @AppStorage-wrapped 'selectedGenre' property after self has been initialized.
-            // However, we can't do that before calling `self.init`, so we need a temporary solution.
-            // The best approach is to fetch it onAppear. For the initializer, we'll start with a placeholder.
-            self._currentPrompt = State(initialValue: "Loading prompt...")
+            // This is a new entry. Fetch the prompt for the provided genre or default to .personal.
+            self._currentPrompt = State(initialValue: PromptManager.shared.getPrompt(for: genre ?? .personal))
         }
     }
 
@@ -56,8 +50,8 @@ struct WritingView: View {
     }
 
     private var wordCountColor: Color {
-        if writingMode == .storyteller {
-            return themeManager.effectiveTheme.accent // Always accent color in storyteller mode
+        if writingMode == .storyteller || writingMode == .freewrite {
+            return themeManager.effectiveTheme.accent // Always accent color in storyteller and freewrite modes
         }
         return wordCountGoalMet ? themeManager.effectiveTheme.accent : .red
     }
@@ -65,8 +59,9 @@ struct WritingView: View {
     // MARK: - Body
     var body: some View {
         VStack(spacing: 0) {
-            promptSection
-                .padding(.horizontal)
+            if writingMode != .freewrite {
+                promptSection
+            }
             
             TextEditor(text: $content)
                 .scrollContentBackground(.hidden)
@@ -74,7 +69,11 @@ struct WritingView: View {
                 .padding()
                 .background(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(themeManager.effectiveTheme.elementBackground.opacity(0.5))
+                        .fill(themeManager.effectiveTheme.elementBackground)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(themeManager.effectiveTheme.accent, lineWidth: 1)
                 )
                 .padding(.horizontal)
                 .padding(.top, 8)
@@ -123,7 +122,7 @@ struct WritingView: View {
             Text("If you close this screen, your writing will not be saved.")
         }
         .onAppear {
-            if content.isEmpty {
+            if content.isEmpty && writingMode != .freewrite {
                 currentPrompt = PromptManager.shared.getPrompt(for: selectedGenre)
             }
         }
@@ -138,29 +137,24 @@ struct WritingView: View {
                     .font(.body)
                     .foregroundColor(themeManager.effectiveTheme.text)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
             }
             .frame(minHeight: 60) // Ensure it has a reasonable minimum height
             
-            HStack {
-                Text(selectedGenre.rawValue)
-                    .font(.caption)
-                    .foregroundColor(themeManager.effectiveTheme.subtitle)
-                Spacer()
-                Button(action: generateNewPrompt) {
-                    if isGeneratingNewPrompt {
-                        ProgressView()
-                    } else {
-                        Image(systemName: "arrow.clockwise")
-                        Text("New Prompt")
-                    }
-                }
+            Text(selectedGenre.rawValue)
                 .font(.caption)
-                .disabled(isGeneratingNewPrompt)
-            }
+                .foregroundColor(themeManager.effectiveTheme.subtitle)
         }
         .padding()
-        .background(themeManager.effectiveTheme.elementBackground.opacity(0.5))
-        .cornerRadius(12)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(themeManager.effectiveTheme.elementBackground)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(themeManager.effectiveTheme.accent, lineWidth: 1)
+        )
+        .padding(.horizontal)
     }
 
     private var statusBar: some View {
@@ -183,11 +177,12 @@ struct WritingView: View {
     
     // MARK: - Methods
     private func saveEntry() {
+        let promptText = writingMode == .freewrite ? "Freewriting" : currentPrompt
         let newEntry = WritingEntry(
-            prompt: currentPrompt,
+            prompt: promptText,
             content: content,
             writingMode: writingMode,
-            genre: selectedGenre.rawValue
+            genre: writingMode == .freewrite ? nil : selectedGenre.rawValue
         )
         onSave(newEntry)
         dismiss()
@@ -198,60 +193,6 @@ struct WritingView: View {
             dismiss()
         } else {
             showingExitConfirm = true
-        }
-    }
-    
-    private func generateNewPrompt() {
-        isGeneratingNewPrompt = true
-        Task {
-            // Check if Foundation Models are available before proceeding
-            if #available(iOS 26.0, *) {
-                let systemModel = SystemLanguageModel.default
-                guard systemModel.isAvailable else {
-                    // Fall back to a generic prompt if Foundation Models aren't available
-                    await MainActor.run {
-                        self.currentPrompt = selectedGenre.fallbackPrompt
-                        self.isGeneratingNewPrompt = false
-                    }
-                    return
-                }
-                
-                do {
-                    let session = LanguageModelSession()
-                    let stream = session.streamResponse(to: selectedGenre.metaPrompt)
-                    
-                    // Clear the prompt on the main thread before starting
-                    await MainActor.run {
-                        self.currentPrompt = ""
-                    }
-                    
-                    // The stream provides the full cumulative text at each step.
-                    // We assign it directly to get the live typing effect.
-                    for try await cumulativeText in stream {
-                        await MainActor.run {
-                            self.currentPrompt = cumulativeText
-                        }
-                    }
-                } catch {
-                    // Handle specific voucher error and other errors
-                    await MainActor.run {
-                        if error.localizedDescription.contains("voucher_get_current_persona_originator_info") {
-                            print("⚠️ Foundation Models system error - using fallback prompt")
-                        }
-                        self.currentPrompt = selectedGenre.fallbackPrompt
-                    }
-                }
-            } else {
-                // iOS version doesn't support Foundation Models
-                await MainActor.run {
-                    self.currentPrompt = selectedGenre.fallbackPrompt
-                }
-            }
-            
-            // Final state update
-            await MainActor.run {
-                isGeneratingNewPrompt = false
-            }
         }
     }
 }
@@ -314,23 +255,19 @@ struct WordCountView: View {
 #Preview {
     // Wrap in NavigationView for preview context
     NavigationView {
-        if #available(iOS 26.0, *) {
-            WritingView(onSave: { _ in /* Preview action */ })
-                .environmentObject(ThemeManager.shared)
-                .environmentObject(WritingViewModel())
+        WritingView(onSave: { _ in /* Preview action */ })
+            .environmentObject(ThemeManager.shared)
+            .environmentObject(WritingViewModel())
             // Add navigation bar items for preview if needed
-                .navigationTitle("New Entry")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .navigationBarTrailing) {
-                        Button("Save") { /* Preview action */ }
-                    }
-                    ToolbarItem(placement: .navigationBarLeading) {
-                        Button("Cancel") { /* Preview action */ }
-                    }
+            .navigationTitle("New Entry")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Save") { /* Preview action */ }
                 }
-        } else {
-            // Fallback on earlier versions
-        }
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("Cancel") { /* Preview action */ }
+                }
+            }
     }
 }

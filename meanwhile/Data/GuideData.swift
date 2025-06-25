@@ -86,15 +86,15 @@ struct GuideSection: Identifiable {
 struct GuideData {
     static let guides: [GuideSection] = [
         GuideSection(
-            title: "Fiction Fundamentals",
-            introduction: "Fiction is storytelling. It's the art of creating characters, worlds, and events that may not exist in reality but feel real to the reader. Through fiction, we explore the human experience and connect with others across time and space.",
+            title: "Writing Fundamentals",
+            introduction: "Writing - specifically fiction writing - is storytelling. It's the art of creating characters, worlds, and events that may not exist in reality but feel real to the reader. Through fiction, we explore the human experience and connect with others across time and space.",
             subsections: [
                 GuideSubsection(
                     title: "Getting Started",
                     heading: "Beginning Your Fiction Writing Journey",
                     paragraphs: [
                         GuideParagraph(
-                            text: "Starting a fiction writing practice doesn't require special equipment or formal training—just curiosity and commitment. Many writers find that establishing a few simple habits helps them develop consistency."
+                            text: "Starting a writing practice doesn't require special equipment or formal training—just curiosity and commitment. Many writers find that establishing a few simple habits helps them develop consistency."
                         ),
                         GuideParagraph(
                             text: "Creating a dedicated writing space signals to your brain that it's time to focus. This could be as simple as a favorite chair or as elaborate as a home office. The key is having a space associated with writing."
@@ -107,14 +107,14 @@ struct GuideData {
                             )
                         ),
                         GuideParagraph(
-                            text: "Carrying a small notebook (physical or digital) catches ideas before they evaporate. Our brains generate creative connections throughout the day, particularly during relaxed states like showering or walking."
+                            text: "Carrying a small notebook (physical or digital) can help you catch ideas before they evaporate. Our brains generate creative connections throughout the day, particularly during relaxed states like showering or walking."
                         )
                     ],
                     bulletPoints: [
                         BulletPoint(title: "Create a dedicated writing space"),
-                        BulletPoint(title: "Schedule regular writing time"),
+                        BulletPoint(title: "Schedule regular writing time - make it a habit"),
                         BulletPoint(title: "Keep a notebook for capturing ideas"),
-                        BulletPoint(title: "Read widely in your genre")
+                        BulletPoint(title: "Read widely in your genre - but don't let it limit you")
                     ],
                     conclusion: "Start small with short exercises before tackling larger projects. Success breeds confidence, and finishing smaller pieces builds the skills needed for longer works."
                 ),

@@ -3,7 +3,6 @@
 import Foundation
 import SwiftUI
 import Combine
-import FoundationModels
 // Ensure PromptGenre.swift is included in your target.
 
 @MainActor
@@ -143,8 +142,8 @@ class WritingViewModel: ObservableObject {
             return false
         }
         
-        // Check cached value
-        return UserDefaults.standard.bool(forKey: "hasDailyHabitEntryForToday") || hasDailyHabitEntryForToday()
+        // Always check the current date instead of relying on cached value
+        return hasDailyHabitEntryForToday()
     }
     
     private func loadPrompt() async throws {
@@ -435,6 +434,9 @@ class WritingViewModel: ObservableObject {
     }
     
     private func resetForNewDay() async throws {
+        // Clear the daily habit cache to ensure it's recalculated for the new day
+        UserDefaults.standard.removeObject(forKey: "hasDailyHabitEntryForToday")
+        
         try await loadPrompt()
     }
     
@@ -504,6 +506,15 @@ class WritingViewModel: ObservableObject {
         return entries.contains { entry in
             calendar.isDate(entry.date, inSameDayAs: today) && entry.writingMode == .dailyHabit
         }
+    }
+    
+    // Method to refresh the daily habit status and clear cache
+    func refreshDailyHabitStatus() {
+        // Clear the cache to force recalculation
+        UserDefaults.standard.removeObject(forKey: "hasDailyHabitEntryForToday")
+        
+        // Trigger UI update by accessing the computed property
+        objectWillChange.send()
     }
     
     // Rename this entry saving method and remove cache logic
@@ -626,5 +637,13 @@ class WritingViewModel: ObservableObject {
                  try? await syncWithCloud()
             }
         }
+    }
+    
+    // MARK: - Prompt Management
+    
+    /// Regenerate all prompts for today using the PromptManager
+    func regenerateAllPromptsForToday() async {
+        promptManager.regeneratePromptsForToday()
+        print("✅ All prompts for today have been regenerated")
     }
 }

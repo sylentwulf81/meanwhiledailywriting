@@ -8,7 +8,7 @@ struct EntriesList: View {
     let isLoading: Bool
     @State private var isRefreshing = false
     @State private var selectedEntry: WritingEntry?  // Use sheet presentation for entry details
-    
+
     var body: some View {
         List {
             if isLoading {
@@ -22,8 +22,11 @@ struct EntriesList: View {
             } else {
                 ForEach(sortedMonths, id: \.self) { month in
                     Section {
-                        ForEach(groupedEntries[month] ?? []) { entry in
+                        let entries = groupedEntries[month] ?? []
+                        ForEach(entries.indices, id: \.self) { index in
+                            let entry = entries[index]
                             EntryRowView(entry: entry)
+                                .padding(.top, index == 0 ? 8 : 0)
                                 .listRowBackground(Color.clear)
                                 .listRowSeparator(.hidden)
                                 .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8))
@@ -39,7 +42,6 @@ struct EntriesList: View {
                     .textCase(nil) // Prevent automatic uppercase
                     .listSectionSeparator(.hidden)
                     .listRowBackground(themeManager.currentTheme.background)
-                    .padding(.top, 8)
                 }
             }
         }
@@ -57,31 +59,31 @@ struct EntriesList: View {
             }
         }
     }
-    
+
     private func refreshEntries() async {
         isRefreshing = true
-        
+
         do {
             // First try to sync with cloud if enabled
             if viewModel.useCloudSync {
                 try await viewModel.syncWithCloud()
             }
-            
+
             // Then refresh entries from local storage
             try await viewModel.refreshEntries()
-            
+
             // Small delay to make the refresh animation visible
             try await Task.sleep(nanoseconds: 500_000_000) // 0.5 second
         } catch {
             print("Error refreshing entries: \(error.localizedDescription)")
         }
-        
+
         isRefreshing = false
     }
-    
+
     private var filteredEntries: [WritingEntry] {
         var entries = viewModel.entries
-        
+
         switch selectedFilter {
         case .dailyHabit:
             entries = entries.filter { $0.writingMode == .dailyHabit }
@@ -90,27 +92,27 @@ struct EntriesList: View {
         case .all:
             break
         }
-        
+
         if !searchText.isEmpty {
             entries = entries.filter {
                 $0.content.localizedCaseInsensitiveContains(searchText) ||
                 $0.prompt.localizedCaseInsensitiveContains(searchText)
             }
         }
-        
+
         return entries
     }
-    
+
     private var sortedMonths: [String] {
         let formatter = DateFormatter()
         formatter.dateFormat = "MMMM yyyy"
-        
+
         let dates = groupedEntries.keys.compactMap { formatter.date(from: $0) }
         let sortedDates = dates.sorted(by: { $0 > $1 })
-        
+
         return sortedDates.map { formatter.string(from: $0) }
     }
-    
+
     private var groupedEntries: [String: [WritingEntry]] {
         Dictionary(grouping: filteredEntries) { entry in
             let formatter = DateFormatter()
@@ -124,7 +126,7 @@ struct EntriesList: View {
 struct MonthHeaderView: View {
     @EnvironmentObject var themeManager: ThemeManager
     let month: String
-    
+
     var body: some View {
         Text(month)
             .font(.headline)
@@ -142,21 +144,21 @@ struct MonthHeaderView: View {
 // MARK: - Smart Empty State View
 struct SmartEmptyStateView: View {
     @EnvironmentObject var themeManager: ThemeManager
-    
+
     let hasAnyEntries: Bool
     let hasActiveSearch: Bool
     let hasActiveFilter: Bool
-    
+
     var body: some View {
         VStack(spacing: 20) {
             Image(systemName: iconName)
                 .font(.system(size: 48))
                 .foregroundColor(themeManager.effectiveTheme.subtitle)
-            
+
             Text(titleText)
                 .font(.headline)
                 .foregroundColor(themeManager.effectiveTheme.title)
-            
+
             Text(subtitleText)
                 .font(.subheadline)
                 .foregroundColor(themeManager.effectiveTheme.subtitle)
@@ -168,7 +170,7 @@ struct SmartEmptyStateView: View {
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
     }
-    
+
     private var iconName: String {
         if !hasAnyEntries {
             return "book.closed"
@@ -178,7 +180,7 @@ struct SmartEmptyStateView: View {
             return "line.3.horizontal.decrease.circle"
         }
     }
-    
+
     private var titleText: String {
         if !hasAnyEntries {
             return "Welcome to Meanwhile!"
@@ -188,7 +190,7 @@ struct SmartEmptyStateView: View {
             return "No entries match your filter"
         }
     }
-    
+
     private var subtitleText: String {
         if !hasAnyEntries {
             return "This is where your journal entries will appear.\nTap the pencil button to start writing your first entry."

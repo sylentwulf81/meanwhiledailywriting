@@ -68,10 +68,22 @@ struct meanwhileApp: App {
                 .environmentObject(networkMonitor) // Make network status available to all views
                 .preferredColorScheme(themeManager.colorScheme)
                 .onAppear {
+                    // Reset daily habit cache on app launch to ensure fresh state
+                    UserDefaults.standard.removeObject(forKey: "hasDailyHabitEntryForToday")
+                    
+                    // Refresh the daily habit status in the view model
+                    viewModel.refreshDailyHabitStatus()
+                    
                     setupApp()
                 }
                 .onChange(of: scenePhase) { oldPhase, newPhase in
                     guard newPhase == .active else { return }
+                    
+                    // Reset daily habit cache when app becomes active to detect new days
+                    UserDefaults.standard.removeObject(forKey: "hasDailyHabitEntryForToday")
+                    
+                    // Refresh the daily habit status in the view model
+                    viewModel.refreshDailyHabitStatus()
                     
                     if remindersNeedUpdate() {
                         setupNotifications()
@@ -204,9 +216,8 @@ struct meanwhileApp: App {
     
     // Placeholder for setupPrompts async function
     private func setupPrompts() async {
-        if #available(iOS 26.0, *) {
-            await PromptManager.shared.generateDailyPromptsIfNeeded()
-        }
+        // No initialization needed - prompts are generated on-demand from HandwrittenPrompts
+        // Each genre gets a daily prompt that's cached and consistent across app launches
     }
 }
 

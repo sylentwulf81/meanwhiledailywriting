@@ -2,7 +2,7 @@ import SwiftUI
 
 struct WritingSettingsView: View {
     @EnvironmentObject var themeManager: ThemeManager
-    @AppStorage("writingMode") var writingMode = "dailyHabit"
+    @AppStorage("writingMode") var writingMode = WritingEntry.WritingMode.dailyHabit
     @AppStorage("minimumWordCountValue") var minimumWordCountValue: Int = 100
     @State private var showWritingModeInfo = false
     @ObservedObject var viewModel: WritingViewModel
@@ -23,13 +23,14 @@ struct WritingSettingsView: View {
                 }
                 
                 Picker("", selection: $writingMode) {
-                    Text("Daily Habit").tag("dailyHabit")
-                    Text("Storyteller").tag("storyteller")
+                    Text("Daily Habit").tag(WritingEntry.WritingMode.dailyHabit)
+                    Text("Storyteller").tag(WritingEntry.WritingMode.storyteller)
+                    Text("Freewrite").tag(WritingEntry.WritingMode.freewrite)
                 }
                 .pickerStyle(.segmented)
                 .tint(themeManager.currentTheme.accent)
                 
-                if writingMode == "dailyHabit" {
+                if writingMode == .dailyHabit {
                     Picker("Minimum Word Count", selection: $minimumWordCountValue) {
                         Text("100").tag(100)
                         Text("250").tag(250)
@@ -37,8 +38,11 @@ struct WritingSettingsView: View {
                     }
                     .foregroundColor(themeManager.currentTheme.subtitle)
                     .tint(themeManager.currentTheme.accent)
-                } else {
+                } else if writingMode == .storyteller {
                     Text("Maximum Word Count: 1000")
+                        .foregroundColor(themeManager.currentTheme.subtitle)
+                } else {
+                    Text("No word count restrictions")
                         .foregroundColor(themeManager.currentTheme.subtitle)
                 }
             } header: {
@@ -47,16 +51,20 @@ struct WritingSettingsView: View {
             }
             
             Section {
-                Picker("Writing Style", selection: $viewModel.selectedGenre) {
-                    ForEach(PromptGenre.allCases, id: \.self) { genre in
-                        Text(genre.rawValue).tag(genre)
+                if writingMode != .freewrite {
+                    Picker("Writing Style", selection: $viewModel.selectedGenre) {
+                        ForEach(PromptGenre.allCases, id: \.self) { genre in
+                            Text(genre.rawValue).tag(genre)
+                        }
                     }
+                    .foregroundColor(themeManager.currentTheme.subtitle)
+                    .tint(themeManager.currentTheme.accent)
                 }
-                .foregroundColor(themeManager.currentTheme.subtitle)
-                .tint(themeManager.currentTheme.accent)
             } header: {
-                Text("Genre")
-                    .foregroundColor(themeManager.currentTheme.title)
+                if writingMode != .freewrite {
+                    Text("Genre")
+                        .foregroundColor(themeManager.currentTheme.title)
+                }
             }
         }
         .navigationTitle("Writing Settings")
@@ -66,7 +74,7 @@ struct WritingSettingsView: View {
         .alert("Writing Modes", isPresented: $showWritingModeInfo) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Daily Habit: Minimum 100 words with no maximum. Entries are tagged as daily writings.\n\nStoryteller: Write up to 1000 words. These entries can be edited later and are tagged as stories.")
+            Text("Daily Habit: Minimum 100 words with no maximum. Entries are tagged as daily writings.\n\nStoryteller: Write up to 1000 words. These entries can be edited later and are tagged as stories.\n\nFreewrite: Write without prompts or word count restrictions. These entries can be edited later and are tagged as freewriting.")
         }
     }
 }

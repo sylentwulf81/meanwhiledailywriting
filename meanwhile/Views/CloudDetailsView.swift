@@ -27,6 +27,13 @@ struct CloudDetailsView: View {
                     Text("\(viewModel.entries.filter { $0.writingMode == .storyteller }.count)")
                         .foregroundColor(themeManager.currentTheme.subtitle)
                 }
+
+                HStack {
+                    Text("Freewriting Entries")
+                    Spacer()
+                    Text("\(viewModel.entries.filter { $0.writingMode == .freewrite }.count)")
+                        .foregroundColor(themeManager.currentTheme.subtitle)
+                }
             }
             
             Section(header: Text("iCloud Status")) {

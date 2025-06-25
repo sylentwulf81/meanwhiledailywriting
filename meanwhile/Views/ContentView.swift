@@ -10,6 +10,8 @@ struct ContentView: View {
     @State private var isLoading: Bool = false
     @State private var showNewWritingView = false
     @State private var selectedTab: Int = 0
+    @State private var showModeSelection = false
+    @State private var selectedWritingMode: WritingEntry.WritingMode = .dailyHabit
 
     var body: some View {
         ZStack {
@@ -65,51 +67,38 @@ struct ContentView: View {
                 }
                 .tag(3)
                 
-                SettingsView()
-                    .environmentObject(themeManager)
-                    .environmentObject(viewModel)
-                    .tabItem {
-                        Image(systemName: "gearshape")
-                        Text("Settings")
-                    }
-                    .tag(4)
+                NavigationStack {
+                    SettingsView()
+                        .environmentObject(themeManager)
+                        .environmentObject(viewModel)
+                        .navigationTitle("Settings")
+                }
+                .tabItem {
+                    Image(systemName: "gearshape")
+                    Text("Settings")
+                }
+                .tag(4)
             }
             .accentColor(themeManager.effectiveTheme.accent)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .ignoresSafeArea(.all)
             .sheet(isPresented: $showNewWritingView) {
-                if #available(iOS 26.0, *) {
-                    NavigationStack {
-                        WritingView(onSave: { newEntry in
-                            Task {
-                                try await viewModel.addEntry(newEntry)
-                            }
-                        })
-                        .environmentObject(themeManager)
-                        .environmentObject(viewModel)
+                NavigationStack {
+                    WritingView(onSave: { newEntry in
+                        Task {
+                            try await viewModel.addEntry(newEntry)
+                        }
+                    })
+                    .environmentObject(themeManager)
+                    .environmentObject(viewModel)
+                    .onAppear {
+                        // Set the writing mode for this session
+                        UserDefaults.standard.set(selectedWritingMode.rawValue, forKey: "writingMode")
                     }
-                } else if #available(iOS 0, *) {
-                    // For iOS 18 and below (and all earlier OS)
-                    NavigationStack {
-                        LegacyWritingView(onSave: { newEntry in
-                            Task {
-                                try await viewModel.addEntry(newEntry)
-                            }
-                        })
-                        .environmentObject(themeManager)
-                        .environmentObject(viewModel)
+                    .onDisappear {
+                        // Reset to default mode after closing
+                        UserDefaults.standard.set(WritingEntry.WritingMode.dailyHabit.rawValue, forKey: "writingMode")
                     }
-                } else {
-                    VStack(spacing: 16) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.system(size: 40))
-                            .foregroundStyle(.yellow)
-                        Text("Writing functionality is unavailable on this version of iOS.")
-                            .multilineTextAlignment(.center)
-                            .padding()
-                        Button("Close") { showNewWritingView = false }
-                    }
-                    .padding()
                 }
             }
 
@@ -119,9 +108,9 @@ struct ContentView: View {
                     Spacer()
                     HStack {
                         Spacer()
-                        Button(action: {
-                            showNewWritingView = true
-                        }) {
+                        Button {
+                            showModeSelection = true
+                        } label: {
                             Label("New Writing", systemImage: "plus")
                                 .padding(.horizontal, 24)
                                 .padding(.vertical, 14)
@@ -132,6 +121,29 @@ struct ContentView: View {
                         .shadow(radius: 10, y: 4)
                         .padding(.bottom, 56)
                         .padding(.trailing, 24)
+                        .confirmationDialog("Select Writing Mode", isPresented: $showModeSelection, titleVisibility: .visible) {
+                            Button(viewModel.hasWrittenToday ? "Daily Habit ✓" : "Daily Habit") {
+                                selectedWritingMode = .dailyHabit
+                                showNewWritingView = true
+                            }
+                            .disabled(viewModel.hasWrittenToday)
+                            
+                            Button("Storyteller") {
+                                selectedWritingMode = .storyteller
+                                showNewWritingView = true
+                            }
+                            
+                            Button("Freewrite") {
+                                selectedWritingMode = .freewrite
+                                showNewWritingView = true
+                            }
+                            
+                            Button("Cancel", role: .cancel) {}
+                        } message: {
+                            if viewModel.hasWrittenToday {
+                                Text("You've already completed your daily habit for today. Try Storyteller or Freewrite mode instead!")
+                            }
+                        }
                     }
                 }
                 .ignoresSafeArea(.keyboard, edges: .bottom)

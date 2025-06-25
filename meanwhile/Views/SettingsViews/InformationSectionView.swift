@@ -10,33 +10,42 @@ struct InformationSectionView: View {
     
     var body: some View {
         Section {
-            VStack(spacing: 8) {
-                NavigationLink(destination: CreditsView()) {
-                    HStack {
-                        Text("Credits")
-                        Spacer()
-                        Text("v\(appVersion)")
-                            .foregroundColor(.gray)
-                    }
-                    .padding(.horizontal)
+            VStack(spacing: 0) {
+                NavigationLink {
+                    CreditsView()
+                } label: {
+                    infoRow(title: "Credits", trailing: "v\(appVersion)")
                 }
-                
+                .buttonStyle(PlainButtonStyle())
                 Divider()
-                
-                Button(action: {
-                    rateApp()
-                }) {
-                    HStack {
-                        Text("Rate the App")
-                        Spacer()
-                    }
-                    .padding(.horizontal)
+                NavigationLink {
+                    PrivacyPolicyView()
+                        .environmentObject(themeManager)
+                } label: {
+                    infoRow(title: "Privacy Policy")
                 }
+                .buttonStyle(PlainButtonStyle())
+                Divider()
+                NavigationLink {
+                    TermsOfServiceView()
+                        .environmentObject(themeManager)
+                } label: {
+                    infoRow(title: "Terms of Service")
+                }
+                .buttonStyle(PlainButtonStyle())
+                Divider()
+                NavigationLink {
+                    AboutInspirationView()
+                        .environmentObject(themeManager)
+                } label: {
+                    infoRow(title: "Inspiration")
+                }
+                .buttonStyle(PlainButtonStyle())
             }
-            .padding()
             .background(themeManager.effectiveTheme.elementBackground)
             .cornerRadius(10)
             .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
+            .padding(.horizontal, 0)
         } header: {
             HStack {
                 Spacer()
@@ -55,6 +64,23 @@ struct InformationSectionView: View {
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
+    }
+    
+    @ViewBuilder
+    private func infoRow(title: String, trailing: String? = nil) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            if let trailing = trailing {
+                Text(trailing)
+                    .foregroundColor(.gray)
+            }
+            Image(systemName: "chevron.right")
+                .font(.caption)
+                .foregroundColor(themeManager.effectiveTheme.subtitle)
+        }
+        .padding()
+        .contentShape(Rectangle())
     }
     
     private func rateApp() {

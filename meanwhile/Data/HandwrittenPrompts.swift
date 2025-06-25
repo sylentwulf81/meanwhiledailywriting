@@ -13,8 +13,8 @@ struct HandwrittenPrompts {
         "Describe a moment that changed the way you see the world, but which seemed small or unimportant at the time.",
         "What's the kindest thing someone ever said to you? Why did it stay with you?",
         "What's a piece of advice you didn't understand until much later?",
-        "What's a personal truth you rarely share out loud?",
-        "Describe an object you've kept for sentimental reasons and why it matters. Try not to say exactly what the object is.",
+        "Write about a personal truth you rarely share out loud.",
+        "Describe an object you've kept for sentimental reasons and why it matters to you. Try not to say exactly what the object is.",
         "Write about a time you disappointed yourself. What happened afterwards? What did you learn from it?",
         "What's a story you tell often, and why do you think you return to it?",
         "Describe your relationship with silence - do you like or dislike it? Is it necessary for you or do you prefer noise? Why?.",
@@ -63,16 +63,20 @@ struct HandwrittenPrompts {
         "You pick up the phone to hear a woman's voice. The voice says your name, over and over. It says nothing else. You've never heard the voice before.",
         "A shadow moves in the corner of your eye, but when you turn to look, it's gone.",
         "A feeling of deja vu haunts you, but you've never been here before. The place is odd and unfamiliar, but everyone seems to know you personally and seems fond of you. When you try to explain, they just laugh it off.",
+        "An alien race reproduces by blending their conciouness with the conciousness of another being, and the result is a new being with the combined memories and experiences of the two original beings. They have asked you to help.",
     ]
     static let fantasy: [String] = [
-        "The kingdom of the dead was a real place, but it was a place of peace and tranquility, not fear.",
+        "The kingdom of the dead is a real place, but it was a place of peace and tranquility, not fear. You know, because you've been there and back.",
         "A dragon offers you a deal you can't refuse.",
+        "The character can stop the passage of time, but only for one minute every twelve hours.",
+        "In this world, astrology is real and affects everyone's live profoundly.",
+        "A character buys an antique mirror and discovers it has an ancient magic spell cast on it - it alternates each day between being blessed and cursed.",
         // Add more fantasy prompts here
     ]
     static let romance: [String] = [
         "Two strangers meet by chance and discover they share a secret past.",
         "Write about a love letter that was never sent.",
-        "// Add more romance prompts here"
+        // Add more romance prompts here
     ]
     static let horror: [String] = [
         "He visits every night, like clockwork. He's always there, but you can't see him. He's not a ghost, but he's not a man either. He's something else."
@@ -80,6 +84,9 @@ struct HandwrittenPrompts {
     static let superHero: [String] = [
         "A new hero discovers their powers on the day the city needs them most.",
         "A villain offers the hero a choice that could change everything.",
+        "Two superheroes meet by chance and discover they share a secret past.",
+        "Two heroes with opposing viewpoints are forced to work together to save a group of people from a dangerous situation.",
+
         // Add more superhero prompts here
     ]
 } 

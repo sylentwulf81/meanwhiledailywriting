@@ -48,8 +48,19 @@ private struct WritingModeTag: View {
             .padding(.vertical, 6)
             .background(
                 Capsule()
-                    .fill(entry.writingMode == .dailyHabit ? themeManager.currentTheme.accent : .orange)
+                    .fill(modeColor)
             )
+    }
+    
+    private var modeColor: Color {
+        switch entry.writingMode {
+        case .dailyHabit:
+            return themeManager.currentTheme.accent
+        case .storyteller:
+            return .orange
+        case .freewrite:
+            return .purple
+        }
     }
 }
 
@@ -70,6 +81,10 @@ private struct EntryPromptSection: View {
                 .background(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .fill(themeManager.currentTheme.elementBackground)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .stroke(themeManager.currentTheme.accent, lineWidth: 1)
+                        )
                 )
         }
     }
@@ -92,6 +107,10 @@ private struct ContentSectionView: View {
                 .background(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .fill(themeManager.currentTheme.elementBackground)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .stroke(themeManager.currentTheme.accent, lineWidth: 1)
+                        )
                 )
         }
     }
@@ -110,8 +129,19 @@ private struct EntryWordCount: View {
             .padding(.vertical, 6)
             .background(
                 Capsule()
-                    .fill(entry.writingMode == .dailyHabit ? themeManager.currentTheme.accent : .orange)
+                    .fill(modeColor)
             )
+    }
+    
+    private var modeColor: Color {
+        switch entry.writingMode {
+        case .dailyHabit:
+            return themeManager.currentTheme.accent
+        case .storyteller:
+            return .orange
+        case .freewrite:
+            return .purple
+        }
     }
 }
 

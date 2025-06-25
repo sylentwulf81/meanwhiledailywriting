@@ -11,8 +11,19 @@ private struct WritingModeIndicator: View {
             .padding(.vertical, 2)
             .background(
                 Capsule()
-                    .fill(entry.writingMode == .dailyHabit ? themeManager.currentTheme.accent : .orange)
+                    .fill(modeColor)
             )
+    }
+    
+    private var modeColor: Color {
+        switch entry.writingMode {
+        case .dailyHabit:
+            return themeManager.currentTheme.accent
+        case .storyteller:
+            return .orange
+        case .freewrite:
+            return .purple
+        }
     }
 }
 
