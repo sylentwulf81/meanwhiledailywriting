@@ -9,11 +9,14 @@ struct WritingView: View {
     @State private var content: String
     @State private var currentPrompt: String
     
+    // Genre picker state - use PromptGenre enum values
+    private static let genres: [PromptGenre] = PromptGenre.allCases
+    @State private var selectedGenre: PromptGenre = .personal
+    
     // Settings state from AppStorage
     @AppStorage("writingMode") private var writingMode: WritingEntry.WritingMode = .dailyHabit
     @AppStorage("minimumWordCountValue") private var minWordCount = 100
-    @AppStorage("selectedPromptGenre") private var selectedGenre: PromptGenre = .personal
-
+    
     // Local state
     @State private var wordCount = 0
     @State private var showingExitConfirm = false
@@ -21,17 +24,25 @@ struct WritingView: View {
     // Callback to save the entry
     var onSave: (WritingEntry) -> Void
     
-    init(prompt: String? = nil, content: String = "", genre: PromptGenre? = nil, onSave: @escaping (WritingEntry) -> Void) {
+    init(prompt: String? = nil, content: String = "", genre: String? = nil, onSave: @escaping (WritingEntry) -> Void) {
         self.onSave = onSave
         self._content = State(initialValue: content)
-        
         // If a prompt is provided (i.e., we are editing an existing entry), use it.
         if let providedPrompt = prompt {
             self._currentPrompt = State(initialValue: providedPrompt)
         } else {
-            // This is a new entry. Fetch the prompt for the provided genre or default to .personal.
-            self._currentPrompt = State(initialValue: PromptManager.shared.getPrompt(for: genre ?? .personal))
+            // This is a new entry. Fetch the prompt for the provided genre or default to Personal.
+            let genreKey = genre ?? "Personal"
+            let promptGenre = PromptGenre(rawValue: genreKey) ?? .personal
+            let prompt = PromptManager.shared.getPrompt(for: promptGenre)
+            self._currentPrompt = State(initialValue: prompt)
+            self._selectedGenre = State(initialValue: promptGenre)
         }
+    }
+
+    // Helper to get a prompt for a genre using PromptManager
+    private static func promptForGenre(_ genre: PromptGenre) -> String {
+        return PromptManager.shared.getPrompt(for: genre)
     }
 
     // MARK: - Computed Properties
@@ -59,6 +70,11 @@ struct WritingView: View {
     // MARK: - Body
     var body: some View {
         VStack(spacing: 0) {
+            HStack {
+                Spacer()
+            }
+            .padding(.top)
+            
             if writingMode != .freewrite {
                 promptSection
             }
@@ -123,7 +139,7 @@ struct WritingView: View {
         }
         .onAppear {
             if content.isEmpty && writingMode != .freewrite {
-                currentPrompt = PromptManager.shared.getPrompt(for: selectedGenre)
+                currentPrompt = Self.promptForGenre(selectedGenre)
             }
         }
     }
@@ -141,9 +157,12 @@ struct WritingView: View {
             }
             .frame(minHeight: 60) // Ensure it has a reasonable minimum height
             
-            Text(selectedGenre.rawValue)
+            Text(selectedGenre.displayName)
                 .font(.caption)
                 .foregroundColor(themeManager.effectiveTheme.subtitle)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .fixedSize(horizontal: true, vertical: false)
         }
         .padding()
         .background(
@@ -167,7 +186,41 @@ struct WritingView: View {
             if writingMode == .dailyHabit {
                 Text("/ \(minWordCount)")
             }
+            
             Spacer()
+            
+            Picker("Genre", selection: $selectedGenre) {
+                ForEach(Self.genres, id: \.self) { genre in
+                    Text(genre.displayName)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .tag(genre)
+                }
+            }
+            .pickerStyle(.menu)
+            .frame(minWidth: 100, maxWidth: 140)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background(
+                Group {
+                    if #available(iOS 26.0, *) {
+                        Capsule()
+                            .fill(themeManager.effectiveTheme.elementBackground)
+                            .overlay(Capsule().stroke(themeManager.effectiveTheme.accent, lineWidth: 1))
+                            //.glassEffect(.regular.interactive())
+                    } else {
+                        Capsule()
+                            .fill(themeManager.effectiveTheme.elementBackground)
+                            .overlay(Capsule().stroke(themeManager.effectiveTheme.accent, lineWidth: 1))
+                    }
+                }
+            )
+            .foregroundColor(themeManager.effectiveTheme.text)
+            .font(.caption)
+            .onChange(of: selectedGenre) { newGenre in
+                currentPrompt = Self.promptForGenre(newGenre)
+            }
         }
         .font(.caption)
         .foregroundColor(themeManager.effectiveTheme.subtitle)
@@ -182,7 +235,7 @@ struct WritingView: View {
             prompt: promptText,
             content: content,
             writingMode: writingMode,
-            genre: writingMode == .freewrite ? nil : selectedGenre.rawValue
+            genre1: writingMode == .freewrite ? nil : selectedGenre.rawValue
         )
         onSave(newEntry)
         dismiss()
@@ -271,3 +324,4 @@ struct WordCountView: View {
             }
     }
 }
+

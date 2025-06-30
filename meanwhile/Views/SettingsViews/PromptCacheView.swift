@@ -14,20 +14,17 @@ struct PromptCacheView: View {
                         .padding()
                 }
             } else {
-                ForEach(Array(cachedPrompts.enumerated()), id: \.offset) { index, prompt in
-                    Section(header: Text("Prompt \(index + 1)")) {
+                ForEach(Array(cachedPrompts.enumerated()), id: \ .offset) { index, prompt in
+                    Section(header: Text(PromptGenre.allCases[index].displayName)) {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(prompt.prompt)
                                 .foregroundColor(themeManager.effectiveTheme.text)
                                 .padding(.bottom, 4)
-                            
                             HStack {
                                 Text("Created: \(formatDate(prompt.timestamp))")
                                     .font(.caption)
                                     .foregroundColor(.secondary)
-                                
                                 Spacer()
-                                
                                 Text("Used: \(prompt.usageCount) times")
                                     .font(.caption)
                                     .foregroundColor(.secondary)
@@ -41,15 +38,7 @@ struct PromptCacheView: View {
         .navigationTitle("Cached Prompts")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
-            loadCachedPrompts()
-        }
-    }
-    
-    private func loadCachedPrompts() {
-        // Load cached prompts from UserDefaults
-        if let data = UserDefaults.standard.data(forKey: "cachedPrompts"),
-           let prompts = try? JSONDecoder().decode([CachedPrompt].self, from: data) {
-            cachedPrompts = prompts
+            cachedPrompts = PromptManager.shared.getAllCachedPrompts()
         }
     }
     

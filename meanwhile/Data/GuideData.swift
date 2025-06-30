@@ -1171,3 +1171,66 @@ struct GuideData {
         )
     ]
 }
+
+// Sample entries for demo mode
+struct SampleEntry {
+    let daysAgo: Int
+    let prompt: String
+    let content: String
+    let genre: String
+    let isFavorite: Bool
+    let writingMode: WritingEntry.WritingMode
+}
+
+struct SampleData {
+    static let entries: [SampleEntry] = [
+        SampleEntry(
+            daysAgo: 1,
+            prompt: "Write about a moment when you felt completely at peace.",
+            content: "Yesterday evening, I sat on my back porch as the sun was setting. The air was warm but not humid, and a gentle breeze carried the scent of freshly cut grass. I could hear children playing in the distance, their laughter mixing with the chirping of birds settling in for the night. In that moment, I felt completely at peace. All the worries of the day seemed to melt away, and I was just present, breathing in the simple beauty of an ordinary evening. It reminded me that peace isn't something we need to chase or achieve—it's often right there, waiting for us to notice it.",
+            genre: "Personal",
+            isFavorite: true,
+            writingMode: .dailyHabit
+        ),
+        SampleEntry(
+            daysAgo: 3,
+            prompt: "Describe a character who discovers they have an unusual ability.",
+            content: "Sarah had always been good at finding lost things. Her friends joked that she had a sixth sense for it. But yesterday, when she touched her grandmother's old watch, she didn't just find it—she saw exactly where it had been for the past fifty years. The images flooded her mind like a movie: her grandmother wearing it on her wedding day, the watch falling behind the dresser in 1987, the countless times someone had walked past it without noticing. Sarah's hands trembled as she realized this wasn't just good luck anymore. She had the ability to see the history of any object she touched. The question was: what was she supposed to do with this gift?",
+            genre: "Fantasy",
+            isFavorite: false,
+            writingMode: .storyteller
+        ),
+        SampleEntry(
+            daysAgo: 5,
+            prompt: "Write about a place that feels like home, even though you've never lived there.",
+            content: "The old library downtown feels more like home than my actual apartment. There's something about the way the afternoon light filters through the stained glass windows, casting colorful patterns on the worn wooden tables. The smell of old books and leather chairs is more comforting than any candle I've ever bought. I've never lived there, but I know every corner—the quiet study room on the third floor, the window seat where I can watch people walking by, the section where the fantasy novels are kept. The librarians know my name, and I know theirs. It's the kind of place where time seems to slow down, where I can be completely myself without any expectations or obligations. Home isn't always where you sleep—sometimes it's where your soul feels most at rest.",
+            genre: "Personal",
+            isFavorite: true,
+            writingMode: .dailyHabit
+        ),
+        SampleEntry(
+            daysAgo: 7,
+            prompt: "A detective receives a case that hits too close to home.",
+            content: "Detective Maria Torres stared at the crime scene photos spread across her desk. The victim was a young woman in her twenties, found in her apartment with no signs of forced entry. The cause of death was still unclear, but what made Maria's stomach clench was the victim's name: Elena Rodriguez. The same name as her sister who had disappeared fifteen years ago. Maria's hands shook as she picked up the victim's driver's license. The photo showed a woman who could have been her sister's twin—same dark eyes, same determined jawline, even the same small scar above her left eyebrow. But Elena Rodriguez was a common name, and her sister had been declared dead years ago. Still, Maria couldn't shake the feeling that this case was somehow connected to her past. She had to investigate, even if it meant reopening old wounds.",
+            genre: "Mystery",
+            isFavorite: false,
+            writingMode: .storyteller
+        ),
+        SampleEntry(
+            daysAgo: 10,
+            prompt: "Write about a small act of kindness that had a big impact.",
+            content: "I was having one of those days where everything seemed to go wrong. I spilled coffee on my shirt, missed my bus, and arrived at work late. My boss was in a bad mood and took it out on everyone. By lunchtime, I was ready to crawl under my desk and hide. That's when Sarah from accounting stopped by my cubicle. She didn't say much—just handed me a chocolate chip cookie she'd baked the night before and said, 'I thought you might need this today.' It was such a small gesture, but it completely changed my mood. Someone had noticed I was having a rough day and cared enough to do something about it. That cookie reminded me that kindness exists in the world, even on the worst days. I've been trying to pay that forward ever since.",
+            genre: "Personal",
+            isFavorite: false,
+            writingMode: .dailyHabit
+        ),
+        SampleEntry(
+            daysAgo: 12,
+            prompt: "A scientist discovers something that could change the world, but at what cost?",
+            content: "Dr. James Chen stared at the data on his screen, his heart racing. The experiment had worked beyond his wildest expectations. He had successfully created a process that could convert any organic waste into clean, renewable energy. The implications were staggering—this could solve the world's energy crisis, reduce pollution, and help combat climate change. But as he looked at the fine print of his research, his excitement turned to dread. The process required a rare catalyst that was only found in one place on Earth: a protected rainforest in the Amazon. To scale this technology globally, they would need to destroy one of the planet's most important ecosystems. James sat back in his chair, torn between the potential to save millions of lives and the certainty that he would be responsible for an environmental catastrophe. Was any scientific breakthrough worth the destruction of an entire ecosystem?",
+            genre: "Science Fiction",
+            isFavorite: true,
+            writingMode: .storyteller
+        )
+    ]
+}

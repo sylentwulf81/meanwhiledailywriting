@@ -145,8 +145,8 @@ private struct EntryWordCount: View {
     }
 }
 
-// MARK: - Action Buttons
-private struct ActionButtonsView: View {
+// MARK: - Floating Action Toolbar
+private struct FloatingActionToolbar: View {
     let entry: WritingEntry
     @Binding var isFavorite: Bool
     @Binding var isSharePresented: Bool
@@ -155,31 +155,40 @@ private struct ActionButtonsView: View {
     @EnvironmentObject var viewModel: WritingViewModel
     
     var body: some View {
-        HStack(spacing: 30) {
+        HStack(spacing: 0) {
+            // Delete button
             Button(action: {
                 print("Delete button tapped")
                 showDeleteAlert = true
             }) {
-                ActionButtonContent(
-                    imageName: "trash",
-                    text: "Delete",
-                    color: .red
-                )
-                .environmentObject(themeManager)
+                Image(systemName: "trash")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundColor(.red)
+                    .frame(width: 44, height: 44)
             }
             
+            // Divider
+            Rectangle()
+                .fill(themeManager.currentTheme.subtitle.opacity(0.2))
+                .frame(width: 1, height: 24)
+            
+            // Share button
             Button(action: {
                 print("Share button tapped")
                 isSharePresented = true
             }) {
-                ActionButtonContent(
-                    imageName: "square.and.arrow.up",
-                    text: "Share",
-                    color: themeManager.currentTheme.accent
-                )
-                .environmentObject(themeManager)
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundColor(themeManager.currentTheme.accent)
+                    .frame(width: 44, height: 44)
             }
             
+            // Divider
+            Rectangle()
+                .fill(themeManager.currentTheme.subtitle.opacity(0.2))
+                .frame(width: 1, height: 24)
+            
+            // Favorite button
             Button(action: {
                 Task {
                     do {
@@ -190,43 +199,21 @@ private struct ActionButtonsView: View {
                     }
                 }
             }) {
-                ActionButtonContent(
-                    imageName: isFavorite ? "star.fill" : "star",
-                    text: "Favorite",
-                    color: isFavorite ? .yellow : themeManager.currentTheme.subtitle
-                )
-                .environmentObject(themeManager)
+                Image(systemName: isFavorite ? "star.fill" : "star")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundColor(isFavorite ? .yellow : themeManager.currentTheme.subtitle)
+                    .frame(width: 44, height: 44)
             }
         }
-    }
-}
-
-// MARK: - Action Button Content
-private struct ActionButtonContent: View {
-    let imageName: String
-    let text: String
-    let color: Color
-    
-    @EnvironmentObject var themeManager: ThemeManager
-    
-    var body: some View {
-        VStack(spacing: 3) {
-            Image(systemName: imageName)
-                .frame(height: 22)
-                .foregroundColor(color)
-            Text(text)
-                .foregroundColor(color)
-        }
-        .padding(.horizontal, 15)
-        .padding(.vertical, 10)
         .background(
             Capsule()
-                .fill(themeManager.currentTheme.background)
+                .fill(.ultraThinMaterial)
                 .overlay(
                     Capsule()
-                        .stroke(themeManager.currentTheme.accent, lineWidth: 1)
+                        .stroke(themeManager.currentTheme.accent.opacity(0.2), lineWidth: 1)
                 )
         )
+        .shadow(color: .black.opacity(0.1), radius: 8, y: 4)
     }
 }
 
@@ -279,7 +266,7 @@ struct EntryDetailView: View {
             
             VStack {
                 Spacer()
-                ActionButtonsView(
+                FloatingActionToolbar(
                     entry: entry,
                     isFavorite: $isFavorite,
                     isSharePresented: $isSharePresented,

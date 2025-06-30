@@ -4,6 +4,7 @@ import Foundation
 struct ContentView: View {
     @EnvironmentObject private var themeManager: ThemeManager
     @StateObject private var viewModel = WritingViewModel()
+    @AppStorage("hasSeenOnboarding") private var hasSeenOnboarding = false
     
     @State private var searchText: String = ""
     @State private var selectedFilter: EntryFilter = .all
@@ -33,18 +34,6 @@ struct ContentView: View {
                 .tag(0)
                 
                 NavigationStack {
-                    CollectionView()
-                        .environmentObject(themeManager)
-                        .environmentObject(viewModel)
-                        .navigationTitle("Collection")
-                }
-                .tabItem {
-                    Image(systemName: "star")
-                    Text("Collection")
-                }
-                .tag(1)
-                
-                NavigationStack {
                     GuidesView()
                         .environmentObject(themeManager)
                         .navigationTitle("Writing Guides")
@@ -53,7 +42,7 @@ struct ContentView: View {
                     Image(systemName: "character.book.closed")
                     Text("Guides")
                 }
-                .tag(2)
+                .tag(1)
                 
                 NavigationStack {
                     UserProgressView()
@@ -65,7 +54,7 @@ struct ContentView: View {
                     Image(systemName: "chart.bar.xaxis")
                     Text("Insights")
                 }
-                .tag(3)
+                .tag(2)
                 
                 NavigationStack {
                     SettingsView()
@@ -77,11 +66,12 @@ struct ContentView: View {
                     Image(systemName: "gearshape")
                     Text("Settings")
                 }
-                .tag(4)
+                .tag(3)
             }
             .accentColor(themeManager.effectiveTheme.accent)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .ignoresSafeArea(.all)
+            //.modifier(TabBarMinimizeBehaviorModifier()) // iOS 26+ only: Uncomment when iOS 26 is available
             .sheet(isPresented: $showNewWritingView) {
                 NavigationStack {
                     WritingView(onSave: { newEntry in
@@ -102,7 +92,7 @@ struct ContentView: View {
                 }
             }
 
-            // Show the floating button only on the Journal tab, with fade transition
+            // New Writing button only appears on Journal tab
             if selectedTab == 0 {
                 VStack {
                     Spacer()
@@ -111,13 +101,25 @@ struct ContentView: View {
                         Button {
                             showModeSelection = true
                         } label: {
-                            Label("New Writing", systemImage: "plus")
+                            Label("New Entry", systemImage: "plus")
                                 .padding(.horizontal, 24)
                                 .padding(.vertical, 14)
                                 .font(.headline)
                                 .foregroundColor(themeManager.effectiveTheme.accent)
+                                .background(
+                                    Group {
+                                        if #available(iOS 26.0, *) {
+                                            Capsule()
+                                                .fill(.ultraThinMaterial)
+                                                //.glassEffect(.regular.interactive()) // iOS 26+ only: Uncomment when iOS 26 is available
+                                        } else {
+                                            Capsule()
+                                                .fill(.ultraThinMaterial)
+                                                .shadow(color: themeManager.effectiveTheme.accent.opacity(0.15), radius: 8, y: 2)
+                                        }
+                                    }
+                                )
                         }
-                        .background(.ultraThinMaterial, in: Capsule())
                         .shadow(radius: 10, y: 4)
                         .padding(.bottom, 56)
                         .padding(.trailing, 24)
@@ -150,6 +152,33 @@ struct ContentView: View {
                 .transition(.opacity)
                 .animation(.easeInOut(duration: 0.25), value: selectedTab)
             }
+        }
+        .fullScreenCover(isPresented: .constant(!hasSeenOnboarding)) {
+            OnboardingView()
+        }
+    }
+}
+
+// Custom view modifier to apply .tabBarMinimizeBehavior(.onScrollDown) on iOS 26+
+struct TabBarMinimizeBehaviorModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            //content.tabBarMinimizeBehavior(.onScrollDown) // iOS 26+ only: Uncomment when iOS 26 is available
+            content // fallback for pre-iOS 26
+        } else {
+            content
+        }
+    }
+}
+
+// Custom view modifier to apply .glassEffect(.regular.interactive()) on iOS 26+
+struct GlassEffectModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            //content.glassEffect(.regular.interactive()) // iOS 26+ only: Uncomment when iOS 26 is available
+            content // fallback for pre-iOS 26
+        } else {
+            content
         }
     }
 }

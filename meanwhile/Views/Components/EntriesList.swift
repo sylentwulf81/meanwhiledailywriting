@@ -6,6 +6,7 @@ struct EntriesList: View {
     let searchText: String
     let selectedFilter: EntryFilter
     let isLoading: Bool
+    let isFavoritedOnly: Bool
     @State private var isRefreshing = false
     @State private var selectedEntry: WritingEntry?  // Use sheet presentation for entry details
 
@@ -89,8 +90,14 @@ struct EntriesList: View {
             entries = entries.filter { $0.writingMode == .dailyHabit }
         case .storyteller:
             entries = entries.filter { $0.writingMode == .storyteller }
+        case .freewriting:
+            entries = entries.filter { $0.writingMode == .freewrite }
         case .all:
             break
+        }
+
+        if isFavoritedOnly {
+            entries = entries.filter { $0.isFavorite }
         }
 
         if !searchText.isEmpty {
@@ -193,7 +200,7 @@ struct SmartEmptyStateView: View {
 
     private var subtitleText: String {
         if !hasAnyEntries {
-            return "This is where your journal entries will appear.\nTap the pencil button to start writing your first entry."
+            return "This is where your journal entries will appear.\nTap the New Entry button to start writing your first entry."
         } else if hasActiveSearch {
             return "Try changing your search terms to find what you're looking for."
         } else {

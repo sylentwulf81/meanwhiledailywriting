@@ -8,12 +8,22 @@ class NotificationManager {
     private init() {
         // Request notification permissions when initialized
         Task {
-            try? await requestNotificationPermissions()
+            _ = try? await requestNotificationPermissions()
         }
     }
     
-    private func requestNotificationPermissions() async throws {
-        try await center.requestAuthorization(options: [.alert, .sound, .badge])
+    private func requestNotificationPermissions() async throws -> Bool {
+        let granted = try await center.requestAuthorization(options: [.alert, .sound, .badge])
+        
+        // If permissions were granted, automatically enable daily reminders
+        if granted {
+            await MainActor.run {
+                UserDefaults.standard.set(true, forKey: "reminderEnabled")
+                print("✅ Notification permissions granted - daily reminders enabled by default")
+            }
+        }
+        
+        return granted
     }
     
     func clearNotifications() {
@@ -93,7 +103,7 @@ class NotificationManager {
     func requestAuthorization() {
         Task {
             do {
-                try await requestNotificationPermissions()
+                _ = try await requestNotificationPermissions()
             } catch {
                 print("❌ Error requesting notification permissions: \(error)")
             }

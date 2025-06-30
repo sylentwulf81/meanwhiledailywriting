@@ -8,6 +8,7 @@ struct EntriesView: View {
     @Binding var searchText: String
     @Binding var selectedFilter: EntryFilter
     @Binding var isLoading: Bool
+    @State private var isFavoritedOnly: Bool = false
     
     var body: some View {
         ZStack {
@@ -17,6 +18,7 @@ struct EntriesView: View {
                 SearchFilterBar(
                     searchText: $searchText,
                     selectedFilter: $selectedFilter,
+                    isFavoritedOnly: $isFavoritedOnly,
                     isVisible: !viewModel.entries.isEmpty
                 )
                 
@@ -24,7 +26,8 @@ struct EntriesView: View {
                     viewModel: viewModel,
                     searchText: searchText,
                     selectedFilter: selectedFilter,
-                    isLoading: isLoading
+                    isLoading: isLoading,
+                    isFavoritedOnly: isFavoritedOnly
                 )
                 .padding(.top, 8)
             }

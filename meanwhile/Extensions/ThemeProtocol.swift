@@ -402,4 +402,25 @@ struct OceanTheme: ThemeProtocol {
     var preferredColorScheme: ColorScheme? = .light
 }
 
+// Blue Velvet theme
+struct BlueVelvetTheme: ThemeProtocol {
+    var id: String = "bluevelvet"
+    var displayName: String = "Blue Velvet"
+    
+    var background: Color = Color(hex: "#0A0E1A")
+    var elementBackground: Color = Color(hex: "#1A1F2E")
+    var text: Color = Color(hex: "#E8F4FD")
+    var accent: Color = Color(hex: "#4A90E2")
+    var title: Color = Color(hex: "#7BB3F0")
+    var subtitle: Color = Color(hex: "#9BC4F2")
+    var bullet: Color = Color(hex: "#4A90E2")
+    var bodytext: Color = Color(hex: "#E8F4FD")
+    var button: Color = Color(hex: "#4A90E2")
+    var buttonelement: Color = Color(hex: "#FFFFFF")
+    var callout: Color = Color(hex: "#1A1F2E")
+    var shadow: Color = Color.black.opacity(0.5)
+    
+    var preferredColorScheme: ColorScheme? = .dark
+}
+
 

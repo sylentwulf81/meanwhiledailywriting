@@ -45,7 +45,7 @@ final class WritingEntry: Identifiable, Codable, Equatable, Hashable {
     private(set) var wordCount: Int
     var isFavorite: Bool
     var writingMode: WritingMode
-    var genre: String?
+    var genre1: String?
     var isEditable: Bool { writingMode == .storyteller || writingMode == .freewrite }
     
     init(id: UUID = UUID(),
@@ -54,18 +54,17 @@ final class WritingEntry: Identifiable, Codable, Equatable, Hashable {
          content: String,
          isFavorite: Bool = false,
          writingMode: WritingMode = .dailyHabit,
-         genre: String? = nil) {
+         genre1: String? = nil) {
         self.id = id
         self.date = date
         self.prompt = prompt
-        self.content = content
-        // Simplified initial word count, didSet will calculate correctly
+        // Initialize wordCount to 0 first
         self.wordCount = 0
         self.isFavorite = isFavorite
         self.writingMode = writingMode
-        self.genre = genre
-        // Call didSet manually after initialization
-        self.content = content 
+        self.genre1 = genre1
+        // Set content last so didSet can properly calculate word count
+        self.content = content
     }
     
     // Initialize from CloudKit record
@@ -87,7 +86,7 @@ final class WritingEntry: Identifiable, Codable, Equatable, Hashable {
         self.wordCount = wordCount
         self.isFavorite = isFavorite
         self.writingMode = WritingMode(rawValue: writingModeString) ?? .dailyHabit
-        self.genre = record["genre"] as? String
+        self.genre1 = record["genre1"] as? String
         // No super.init() needed as we don't inherit from NSObject anymore
     }
     
@@ -104,6 +103,12 @@ final class WritingEntry: Identifiable, Codable, Equatable, Hashable {
     // Get display name for the writing mode tag
     func writingModeDisplayName() -> String {
         return writingMode.displayName
+    }
+    
+    // Method to recalculate word count (useful for fixing existing entries)
+    func recalculateWordCount() {
+        let components = content.components(separatedBy: .whitespacesAndNewlines)
+        self.wordCount = components.filter { !$0.isEmpty }.count
     }
     
     // Equatable conformance (synthesized by Swift)

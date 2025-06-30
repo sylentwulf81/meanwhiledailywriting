@@ -9,7 +9,7 @@ enum MilestoneCategory: String, CaseIterable, Codable {
 }
 
 // Struct to define a milestone
-struct WritingMilestone: Identifiable, Codable, CaseIterable {
+struct WritingMilestone: Identifiable, Codable, CaseIterable, Hashable {
     let id: String
     let name: String
     let description: String
@@ -99,12 +99,13 @@ struct WritingMilestone: Identifiable, Codable, CaseIterable {
             // Achieved if user has written for 7 consecutive days at least 3 times
             return await habits.numberOf7DayStreaks >= 3
         case "early_adopter":
-            // Achieved if user started writing on or before app launch date (assuming stored in habits)
-            if let firstWritingDate = await habits.firstWritingDate {
-                let appLaunchDate = DateComponents(calendar: Calendar.current, year: 2023, month: 1, day: 1).date!
-                return firstWritingDate <= appLaunchDate
+            // Achieved if user has any Legacy entries (entries without genre1 assigned)
+            // This indicates they were writing before the genre system was introduced
+            let entryStore = EntryStore.shared
+            let allEntries = await entryStore.entries
+            return allEntries.contains { entry in
+                entry.genre1 == nil || entry.genre1?.isEmpty == true
             }
-            return false
         default:
             // Unknown special milestone id: default to false
             return false
@@ -372,3 +373,4 @@ extension WritingMilestone {
         return unachievedMilestones.min(by: { $0.requirement < $1.requirement })
     }
 }
+

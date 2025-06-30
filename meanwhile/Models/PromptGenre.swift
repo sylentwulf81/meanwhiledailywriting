@@ -11,6 +11,11 @@ enum PromptGenre: String, CaseIterable, Identifiable {
     
     var id: String { self.rawValue }
     
+    /// User-friendly display name
+    var displayName: String {
+        return self.rawValue
+    }
+    
     /// The high-level instruction given to the language model.
     var metaPrompt: String {
         switch self {

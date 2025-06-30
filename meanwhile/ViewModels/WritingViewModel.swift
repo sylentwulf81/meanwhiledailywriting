@@ -21,6 +21,10 @@ class WritingViewModel: ObservableObject {
     @AppStorage("useCloudStorage") private var _useCloudStorage: Bool = true
     // Preview mode removed
     @AppStorage("disableWritingLockout") private var disableWritingLockout: Bool = false
+    @AppStorage("enableSeedContent") private var _enableSeedContent: Bool = false
+    
+    // Store original user entries when demo mode is enabled
+    @AppStorage("originalUserEntries") private var originalUserEntriesData: Data = Data()
     
     // Public computed property providing a binding
     public var useCloudSyncBinding: Binding<Bool> {
@@ -33,6 +37,23 @@ class WritingViewModel: ObservableObject {
     // Public simple getter
     public var useCloudSync: Bool {
         _useCloudStorage
+    }
+    
+    // Public accessor for seed content
+    public var enableSeedContent: Bool {
+        get { _enableSeedContent }
+        set { 
+            if newValue != _enableSeedContent {
+                if newValue {
+                    // Enabling demo mode - save current user data
+                    saveOriginalUserData()
+                } else {
+                    // Disabling demo mode - restore original user data
+                    restoreOriginalUserData()
+                }
+                _enableSeedContent = newValue
+            }
+        }
     }
     
     // Dependencies - marked private let
@@ -119,6 +140,18 @@ class WritingViewModel: ObservableObject {
                 await checkForCloudData()
             } else {
                 print("📱 Cloud sync disabled or no local data, skipping iCloud operations")
+            }
+            
+            // Check if seed content should be generated (only if no entries exist)
+            if _enableSeedContent && entries.isEmpty {
+                print("🌱 Seed content enabled and no entries found, generating demo content...")
+                await generateSeedContent()
+            }
+            
+            // If demo mode is enabled but we have entries, replace them with demo content
+            if _enableSeedContent && !entries.isEmpty {
+                print("🌱 Demo mode enabled with existing entries, replacing with demo content...")
+                await generateSeedContent()
             }
         }
     }
@@ -427,6 +460,69 @@ class WritingViewModel: ObservableObject {
         entries = [] 
     }
     
+    // Generate seed content for demo purposes
+    func generateSeedContent() async {
+        // Clear existing entries first
+        await clearEntries()
+        
+        // Create entries from sample data
+        for sampleEntry in SampleData.entries {
+            let date = Calendar.current.date(byAdding: .day, value: -sampleEntry.daysAgo, to: Date()) ?? Date()
+            
+            let entry = WritingEntry(
+                date: date,
+                prompt: sampleEntry.prompt,
+                content: sampleEntry.content,
+                isFavorite: sampleEntry.isFavorite,
+                writingMode: sampleEntry.writingMode,
+                genre1: sampleEntry.genre,
+            )
+            
+            try? await addEntry(entry)
+        }
+        
+        print("✅ Generated \(SampleData.entries.count) seed entries for demo")
+    }
+    
+    // Save original user data before enabling demo mode
+    private func saveOriginalUserData() {
+        do {
+            let encoder = JSONEncoder()
+            let data = try encoder.encode(entries)
+            originalUserEntriesData = data
+            print("💾 Saved \(entries.count) original user entries")
+        } catch {
+            print("❌ Failed to save original user data: \(error.localizedDescription)")
+        }
+    }
+    
+    // Restore original user data when disabling demo mode
+    private func restoreOriginalUserData() {
+        guard !originalUserEntriesData.isEmpty else {
+            print("ℹ️ No original user data to restore")
+            return
+        }
+        
+        do {
+            let decoder = JSONDecoder()
+            let originalEntries = try decoder.decode([WritingEntry].self, from: originalUserEntriesData)
+            
+            Task { @MainActor in
+                // Clear current entries (demo content)
+                await clearEntries()
+                
+                // Restore original entries
+                for entry in originalEntries {
+                    try? await addEntry(entry)
+                }
+                
+                print("✅ Restored \(originalEntries.count) original user entries")
+            }
+        } catch {
+            print("❌ Failed to restore original user data: \(error.localizedDescription)")
+        }
+    }
+    
     // Method to refresh entries from the entry store
     func refreshEntries() async throws {
         entries = entryStore.entries
@@ -644,6 +740,10 @@ class WritingViewModel: ObservableObject {
     /// Regenerate all prompts for today using the PromptManager
     func regenerateAllPromptsForToday() async {
         promptManager.regeneratePromptsForToday()
-        print("✅ All prompts for today have been regenerated")
+        
+        // Sync the updated prompt cache to iCloud
+        await promptManager.syncPromptCacheToCloud()
+        
+        print("✅ All prompts for today have been regenerated and synced to iCloud")
     }
 }

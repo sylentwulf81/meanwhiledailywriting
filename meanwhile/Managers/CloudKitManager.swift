@@ -5,7 +5,7 @@ class CloudKitManager: ObservableObject {
     static let shared = CloudKitManager()
     private let container: CKContainer
     private let database: CKDatabase
-    private let publicDatabase: CKDatabase
+    let publicDatabase: CKDatabase
     
     @AppStorage("useCloudStorage") var useCloudStorage: Bool = true
     // Preview mode removed
@@ -142,6 +142,11 @@ class CloudKitManager: ObservableObject {
         record["isFavorite"] = entry.isFavorite as CKRecordValue
         record["writingMode"] = entry.writingMode.rawValue as CKRecordValue
         record["isEditable"] = entry.isEditable as CKRecordValue
+        if let genre1 = entry.genre1 {
+            record["genre1"] = genre1 as CKRecordValue
+        } else {
+            record["genre1"] = nil
+        }
         
         do {
             let savedRecord = try await database.save(record)
@@ -211,6 +216,11 @@ class CloudKitManager: ObservableObject {
             existingRecord["isFavorite"] = entry.isFavorite as CKRecordValue
             existingRecord["writingMode"] = entry.writingMode.rawValue as CKRecordValue
             existingRecord["isEditable"] = entry.isEditable as CKRecordValue
+            if let genre1 = entry.genre1 {
+                existingRecord["genre1"] = genre1 as CKRecordValue
+            } else {
+                existingRecord["genre1"] = nil
+            }
             
             // Save the updated record
             try await database.save(existingRecord)

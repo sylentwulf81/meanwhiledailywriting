@@ -36,6 +36,7 @@ struct SettingsView: View {
     @State private var showRestoreError = false
     @State private var backupSuccessMessage = ""
     @State private var restoreErrorMessage = ""
+    @State private var showAppleIntelligenceAlert = false
 
     var body: some View {
         NavigationStack {
@@ -46,236 +47,52 @@ struct SettingsView: View {
                         .font(.headline)
                         .foregroundColor(themeManager.effectiveTheme.title)
                         .padding(.horizontal)
-                    VStack(spacing: 0) {
-                        // Daily Writing Unlock Indicator
-                        HStack {
-                            Text("Daily Writing Unlock:")
-                                .foregroundColor(themeManager.effectiveTheme.text)
-                            Spacer()
-                            Text(dailyWritingUnlockText)
-                                .foregroundColor(dailyWritingUnlockColor)
-                                .fontWeight(.medium)
-                        }
-                        .padding()
-                        
-                        Divider()
-                        
-                        Toggle("Enable Daily Reminder", isOn: $reminderEnabled)
-                            .tint(themeManager.effectiveTheme.accent)
-                            .padding()
-                        if reminderEnabled {
-                            Divider()
-                            DatePicker("Reminder Time", selection: $reminderTimeDate, displayedComponents: .hourAndMinute)
-                                .padding()
-                        }
-                    }
-                    .background(themeManager.effectiveTheme.elementBackground)
-                    .cornerRadius(12)
-                    .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
-                    .padding(.horizontal)
+                    SettingsWritingSectionView(
+                        reminderEnabled: $reminderEnabled,
+                        reminderTimeDate: $reminderTimeDate,
+                        dailyWritingUnlockText: dailyWritingUnlockText,
+                        dailyWritingUnlockColor: dailyWritingUnlockColor,
+                        themeManager: themeManager
+                    )
+                    .environmentObject(themeManager)
 
                     // Appearance Section
                     Text("Appearance")
                         .font(.headline)
                         .foregroundColor(themeManager.effectiveTheme.title)
                         .padding(.horizontal)
-                    VStack(spacing: 0) {
-                        NavigationLink(destination: ThemeSelectionView().environmentObject(themeManager)) {
-                            HStack {
-                                Text("Theme")
-                                    .foregroundColor(themeManager.effectiveTheme.text)
-                                Spacer()
-                                Text(themeManager.currentTheme.displayName)
-                                    .foregroundColor(themeManager.effectiveTheme.accent)
-                            }
-                            .padding()
-                        }
-                    }
-                    .background(themeManager.effectiveTheme.elementBackground)
-                    .cornerRadius(12)
-                    .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
-                    .padding(.horizontal)
+                    SettingsAppearanceSectionView()
+                        .environmentObject(themeManager)
 
                     // iCloud Section
                     Text("iCloud")
                         .font(.headline)
                         .foregroundColor(themeManager.effectiveTheme.title)
                         .padding(.horizontal)
-                    VStack(spacing: 0) {
-                        Toggle("Use iCloud Sync", isOn: viewModel.useCloudSyncBinding)
-                            .tint(themeManager.effectiveTheme.accent)
-                            .padding()
-                        Divider()
-                        NavigationLink(destination: CloudDetailsView().environmentObject(themeManager).environmentObject(viewModel)) {
-                            HStack {
-                                Text("View iCloud Details")
-                                    .foregroundColor(themeManager.effectiveTheme.text)
-                                Spacer()
-                            }
-                            .padding()
-                        }
-                        Divider()
-                        Button(action: {
-                            isBackingUp = true
-                            Task {
-                                await viewModel.backupToCloud()
-                                isBackingUp = false
-                            }
-                        }) {
-                            HStack {
-                                if isBackingUp {
-                                    ProgressView()
-                                        .progressViewStyle(.circular)
-                                        .padding(.trailing, 8)
-                                }
-                                Text("Backup to iCloud")
-                                    .foregroundColor(themeManager.effectiveTheme.accent)
-                                Spacer()
-                            }
-                            .padding()
-                        }
-                        .disabled(isBackingUp || isRestoring)
-                        Divider()
-                        Button(action: {
-                            isRestoring = true
-                            Task {
-                                await viewModel.restoreFromCloud()
-                                isRestoring = false
-                            }
-                        }) {
-                            HStack {
-                                if isRestoring {
-                                    ProgressView()
-                                        .progressViewStyle(.circular)
-                                        .padding(.trailing, 8)
-                                }
-                                Text("Restore from iCloud")
-                                    .foregroundColor(themeManager.effectiveTheme.accent)
-                                Spacer()
-                            }
-                            .padding()
-                        }
-                        .disabled(isBackingUp || isRestoring)
-                    }
-                    .background(themeManager.effectiveTheme.elementBackground)
-                    .cornerRadius(12)
-                    .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
-                    .padding(.horizontal)
+                    SettingsICloudSectionView(
+                        isBackingUp: $isBackingUp,
+                        isRestoring: $isRestoring,
+                        viewModel: viewModel,
+                        themeManager: themeManager
+                    )
+                    .environmentObject(themeManager)
+                    .environmentObject(viewModel)
 
                     // Information Section
                     Text("Information")
                         .font(.headline)
                         .foregroundColor(themeManager.effectiveTheme.title)
                         .padding(.horizontal)
-                    VStack(spacing: 0) {
-                        NavigationLink(destination: CreditsView().environmentObject(themeManager)) {
-                            HStack {
-                                Text("Credits")
-                                    .foregroundColor(themeManager.effectiveTheme.text)
-                                Spacer()
-                            }
-                            .padding()
-                        }
-                        Divider()
-                        NavigationLink(destination: PrivacyPolicyView().environmentObject(themeManager)) {
-                            HStack {
-                                Text("Privacy Policy")
-                                    .foregroundColor(themeManager.effectiveTheme.text)
-                                Spacer()
-                            }
-                            .padding()
-                        }
-                        Divider()
-                        NavigationLink(destination: TermsOfServiceView().environmentObject(themeManager)) {
-                            HStack {
-                                Text("Terms of Service")
-                                    .foregroundColor(themeManager.effectiveTheme.text)
-                                Spacer()
-                            }
-                            .padding()
-                        }
-                        Divider()
-                        NavigationLink(destination: AboutInspirationView().environmentObject(themeManager)) {
-                            HStack {
-                                Text("About Inspiration")
-                                    .foregroundColor(themeManager.effectiveTheme.text)
-                                Spacer()
-                            }
-                            .padding()
-                        }
-                    }
-                    .background(themeManager.effectiveTheme.elementBackground)
-                    .cornerRadius(12)
-                    .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
-                    .padding(.horizontal)
+                    SettingsInformationSectionView()
+                        .environmentObject(themeManager)
 
                     // Testing Section (Debug builds only)
                     if Bundle.main.isDebugBuild {
-                        Text("Testing")
-                            .font(.headline)
-                            .foregroundColor(themeManager.effectiveTheme.title)
-                            .padding(.horizontal)
-                        VStack(spacing: 0) {
-                            if #available(iOS 26.0, *) {
-                                NavigationLink(destination: PromptGenerationTestView().environmentObject(themeManager)) {
-                                    HStack {
-                                        Text("LLM Prompt Testing")
-                                            .foregroundColor(themeManager.effectiveTheme.text)
-                                        Spacer()
-                                    }
-                                    .padding()
-                                }
-                                Divider()
-                                
-                                NavigationLink(destination: PromptCacheView().environmentObject(themeManager)) {
-                                    HStack {
-                                        Text("View Daily Prompts")
-                                            .foregroundColor(themeManager.effectiveTheme.text)
-                                        Spacer()
-                                    }
-                                    .padding()
-                                }
-                                Divider()
-                            } else {
-                                HStack {
-                                    Text("LLM Prompt Testing")
-                                        .foregroundColor(.secondary)
-                                    Spacer()
-                                    Text("iOS 26+ required")
-                                        .font(.caption)
-                                        .foregroundColor(.secondary)
-                                }
-                                .padding()
-                                Divider()
-                                
-                                HStack {
-                                    Text("View Daily Prompts")
-                                        .foregroundColor(.secondary)
-                                    Spacer()
-                                    Text("iOS 26+ required")
-                                        .font(.caption)
-                                        .foregroundColor(.secondary)
-                                }
-                                .padding()
-                                Divider()
-                            }
-                            Button(action: {
-                                Task {
-                                    await viewModel.regenerateAllPromptsForToday()
-                                }
-                            }) {
-                                HStack {
-                                    Text("Regenerate All Prompts for Today")
-                                        .foregroundColor(themeManager.effectiveTheme.accent)
-                                    Spacer()
-                                }
-                                .padding()
-                            }
-                        }
-                        .background(themeManager.effectiveTheme.elementBackground)
-                        .cornerRadius(12)
-                        .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
-                        .padding(.horizontal)
+                        SettingsTestingSectionView(
+                            showAppleIntelligenceAlert: $showAppleIntelligenceAlert
+                        )
+                        .environmentObject(themeManager)
+                        .environmentObject(viewModel)
                     }
                 }
                 .padding(.vertical, 24)
@@ -287,6 +104,48 @@ struct SettingsView: View {
             }
             .onDisappear {
                 // No longer need to stop timer
+            }
+            .onChange(of: reminderEnabled) { oldValue, newValue in
+                // Immediately schedule or cancel notifications when toggle changes
+                Task {
+                    if newValue {
+                        // Check if we have notification permissions
+                        NotificationManager.shared.checkAuthorizationStatus { isAuthorized in
+                            if !isAuthorized {
+                                // Request permissions if not authorized
+                                NotificationManager.shared.requestAuthorization()
+                            }
+                        }
+                        
+                        // Schedule notification for the current reminder time
+                        await NotificationManager.shared.scheduleDailyReminder(
+                            at: reminderTimeDate,
+                            enabled: true
+                        )
+                    } else {
+                        // Cancel notifications
+                        await NotificationManager.shared.scheduleDailyReminder(
+                            at: reminderTimeDate,
+                            enabled: false
+                        )
+                    }
+                }
+            }
+            .onChange(of: reminderTimeDate) { oldValue, newValue in
+                // Update notification time if reminders are enabled
+                if reminderEnabled {
+                    Task {
+                        await NotificationManager.shared.scheduleDailyReminder(
+                            at: newValue,
+                            enabled: true
+                        )
+                    }
+                }
+            }
+            .alert("Requires Apple Intelligence", isPresented: $showAppleIntelligenceAlert) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("LLM Prompt Testing requires Apple Intelligence, which is available on devices running iOS 26 or later with on-device Foundation Models support.")
             }
         }
     }

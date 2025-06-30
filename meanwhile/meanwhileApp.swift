@@ -10,21 +10,6 @@ import UserNotifications
 import CloudKit
 import UIKit
 
-// A hidden view to pre-warm the keyboard system
-struct KeyboardWarmupView: UIViewRepresentable {
-    func makeUIView(context: Context) -> UITextField {
-        let field = UITextField(frame: .zero)
-        field.isHidden = true
-        field.isUserInteractionEnabled = false
-        DispatchQueue.main.async {
-            field.becomeFirstResponder()
-            field.resignFirstResponder()
-        }
-        return field
-    }
-    func updateUIView(_ uiView: UITextField, context: Context) {}
-}
-
 class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil) -> Bool {
         // Request notification permissions
@@ -216,8 +201,11 @@ struct meanwhileApp: App {
     
     // Placeholder for setupPrompts async function
     private func setupPrompts() async {
-        // No initialization needed - prompts are generated on-demand from HandwrittenPrompts
-        // Each genre gets a daily prompt that's cached and consistent across app launches
+        // Restore prompt cache from iCloud if available
+        await PromptManager.shared.restorePromptCacheFromCloud()
+        
+        // Check if we need to sync current prompt cache to iCloud
+        await PromptManager.shared.checkAndSyncPromptCache()
     }
 }
 
