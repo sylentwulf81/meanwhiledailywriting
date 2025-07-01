@@ -4,7 +4,7 @@ struct SettingsICloudSectionView: View {
     @Binding var isBackingUp: Bool
     @Binding var isRestoring: Bool
     var viewModel: WritingViewModel
-    var themeManager: ThemeManager
+    @EnvironmentObject var themeManager: ThemeManager
     
     var body: some View {
         VStack(spacing: 0) {

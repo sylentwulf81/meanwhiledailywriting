@@ -21,10 +21,6 @@ class WritingViewModel: ObservableObject {
     @AppStorage("useCloudStorage") private var _useCloudStorage: Bool = true
     // Preview mode removed
     @AppStorage("disableWritingLockout") private var disableWritingLockout: Bool = false
-    @AppStorage("enableSeedContent") private var _enableSeedContent: Bool = false
-    
-    // Store original user entries when demo mode is enabled
-    @AppStorage("originalUserEntries") private var originalUserEntriesData: Data = Data()
     
     // Public computed property providing a binding
     public var useCloudSyncBinding: Binding<Bool> {
@@ -37,23 +33,6 @@ class WritingViewModel: ObservableObject {
     // Public simple getter
     public var useCloudSync: Bool {
         _useCloudStorage
-    }
-    
-    // Public accessor for seed content
-    public var enableSeedContent: Bool {
-        get { _enableSeedContent }
-        set { 
-            if newValue != _enableSeedContent {
-                if newValue {
-                    // Enabling demo mode - save current user data
-                    saveOriginalUserData()
-                } else {
-                    // Disabling demo mode - restore original user data
-                    restoreOriginalUserData()
-                }
-                _enableSeedContent = newValue
-            }
-        }
     }
     
     // Dependencies - marked private let
@@ -140,18 +119,6 @@ class WritingViewModel: ObservableObject {
                 await checkForCloudData()
             } else {
                 print("📱 Cloud sync disabled or no local data, skipping iCloud operations")
-            }
-            
-            // Check if seed content should be generated (only if no entries exist)
-            if _enableSeedContent && entries.isEmpty {
-                print("🌱 Seed content enabled and no entries found, generating demo content...")
-                await generateSeedContent()
-            }
-            
-            // If demo mode is enabled but we have entries, replace them with demo content
-            if _enableSeedContent && !entries.isEmpty {
-                print("🌱 Demo mode enabled with existing entries, replacing with demo content...")
-                await generateSeedContent()
             }
         }
     }
@@ -336,31 +303,18 @@ class WritingViewModel: ObservableObject {
     
     @MainActor
     func addEntry(_ entry: WritingEntry) async throws {
-        // Uses self.entryStore
+        // Persist entry as normal
         entryStore.saveEntry(entry)
-
-        // 2. Directly update the @Published entries array
-        // Check if entry already exists (e.g., from a rapid double-save attempt)
         if !entries.contains(where: { $0.id == entry.id }) {
-            // Insert at the beginning assuming descending sort
             entries.insert(entry, at: 0)
-            // Ensure the list remains sorted (optional, if insertion logic guarantees order)
-            // entries.sort { $0.date > $1.date }
-        } else {
-            // Optionally update the existing entry in the array if needed
-            if let index = entries.firstIndex(where: { $0.id == entry.id }) {
-                entries[index] = entry
-            }
+        } else if let index = entries.firstIndex(where: { $0.id == entry.id }) {
+            entries[index] = entry
         }
-        
-        // Notify observers that entries have been refreshed after adding a new entry
+        print("📝 [User] Added entry and persisted")
         NotificationCenter.default.post(name: Notification.Name("EntriesShouldRefresh"), object: nil)
-
-        // 3. Sync to CloudKit (background)
         if useCloudSync && shouldSyncToCloud() {
-            Task { // CloudKit sync in background
+            Task {
                 do {
-                    // Uses self.cloudKitManager
                     try await cloudKitManager.saveEntry(entry)
                     markCloudSynced()
                     print("✅ Synced to CloudKit (with lockout)")
@@ -421,8 +375,8 @@ class WritingViewModel: ObservableObject {
     
     @MainActor // Ensure UI/state updates are on main thread
     func deleteEntry(_ entry: WritingEntry) async throws {
-        // Add await back as entryStore.deleteEntry is async
-        await entryStore.deleteEntry(entry) // Added await back
+        // Call entryStore.deleteEntry synchronously
+        entryStore.deleteEntry(entry)
         
         let loaded = await Task.detached { await self.entryStore.entries.sorted { $0.date > $1.date } }.value
         await MainActor.run { self.entries = loaded }
@@ -454,73 +408,12 @@ class WritingViewModel: ObservableObject {
     
     // Mark function as async and add await to the async call
     func clearEntries() async { 
-        // Call entryStore.clearEntries asynchronously
-        await entryStore.clearEntries()
+        print("🗑️ Clearing entries...")
+        // Call entryStore.clearEntries synchronously
+        entryStore.clearEntries()
         // Update local state (this part is synchronous)
         entries = [] 
-    }
-    
-    // Generate seed content for demo purposes
-    func generateSeedContent() async {
-        // Clear existing entries first
-        await clearEntries()
-        
-        // Create entries from sample data
-        for sampleEntry in SampleData.entries {
-            let date = Calendar.current.date(byAdding: .day, value: -sampleEntry.daysAgo, to: Date()) ?? Date()
-            
-            let entry = WritingEntry(
-                date: date,
-                prompt: sampleEntry.prompt,
-                content: sampleEntry.content,
-                isFavorite: sampleEntry.isFavorite,
-                writingMode: sampleEntry.writingMode,
-                genre1: sampleEntry.genre,
-            )
-            
-            try? await addEntry(entry)
-        }
-        
-        print("✅ Generated \(SampleData.entries.count) seed entries for demo")
-    }
-    
-    // Save original user data before enabling demo mode
-    private func saveOriginalUserData() {
-        do {
-            let encoder = JSONEncoder()
-            let data = try encoder.encode(entries)
-            originalUserEntriesData = data
-            print("💾 Saved \(entries.count) original user entries")
-        } catch {
-            print("❌ Failed to save original user data: \(error.localizedDescription)")
-        }
-    }
-    
-    // Restore original user data when disabling demo mode
-    private func restoreOriginalUserData() {
-        guard !originalUserEntriesData.isEmpty else {
-            print("ℹ️ No original user data to restore")
-            return
-        }
-        
-        do {
-            let decoder = JSONDecoder()
-            let originalEntries = try decoder.decode([WritingEntry].self, from: originalUserEntriesData)
-            
-            Task { @MainActor in
-                // Clear current entries (demo content)
-                await clearEntries()
-                
-                // Restore original entries
-                for entry in originalEntries {
-                    try? await addEntry(entry)
-                }
-                
-                print("✅ Restored \(originalEntries.count) original user entries")
-            }
-        } catch {
-            print("❌ Failed to restore original user data: \(error.localizedDescription)")
-        }
+        print("🗑️ Cleared \(entries.count) entries from ViewModel")
     }
     
     // Method to refresh entries from the entry store
@@ -581,13 +474,13 @@ class WritingViewModel: ObservableObject {
     }
     
     func getDailyHabitEntries() async -> [WritingEntry] {
-        // Add await as entryStore.getDailyHabitEntries is async
-        return await entryStore.getDailyHabitEntries() // Added await
+        // Call entryStore.getDailyHabitEntries asynchronously
+        return await entryStore.getDailyHabitEntries()
     }
     
     func getStorytellerEntries() async -> [WritingEntry] {
-        // Add await as entryStore.getStorytellerEntries is async
-        return await entryStore.getStorytellerEntries() // Added await
+        // Call entryStore.getStorytellerEntries asynchronously
+        return await entryStore.getStorytellerEntries()
     }
     
     private func getCurrentDate() -> Date {

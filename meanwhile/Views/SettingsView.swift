@@ -72,8 +72,7 @@ struct SettingsView: View {
                     SettingsICloudSectionView(
                         isBackingUp: $isBackingUp,
                         isRestoring: $isRestoring,
-                        viewModel: viewModel,
-                        themeManager: themeManager
+                        viewModel: viewModel
                     )
                     .environmentObject(themeManager)
                     .environmentObject(viewModel)

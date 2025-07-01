@@ -164,35 +164,6 @@ struct DevelopmentView: View {
                     .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
                     .padding(.horizontal)
                 }
-                
-                // Demo Content Section
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Demo Content")
-                        .font(.headline)
-                        .foregroundColor(themeManager.effectiveTheme.title)
-                        .padding(.horizontal)
-                    
-                    VStack(spacing: 0) {
-                        Toggle("Enable Demo Mode", isOn: Binding(
-                            get: { viewModel.enableSeedContent },
-                            set: { newValue in
-                                viewModel.enableSeedContent = newValue
-                            }
-                        ))
-                        .tint(themeManager.effectiveTheme.accent)
-                        .padding()
-                        
-                        Text("When enabled, your current entries are saved and replaced with demo content. Toggle off to restore your original entries.")
-                            .font(.caption)
-                            .foregroundColor(themeManager.effectiveTheme.subtitle)
-                            .padding(.horizontal)
-                            .padding(.bottom, 8)
-                    }
-                    .background(themeManager.effectiveTheme.elementBackground)
-                    .cornerRadius(12)
-                    .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
-                    .padding(.horizontal)
-                }
             }
             .padding(.vertical, 24)
         }
