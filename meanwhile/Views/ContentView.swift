@@ -108,15 +108,11 @@ struct ContentView: View {
                                 .foregroundColor(themeManager.effectiveTheme.accent)
                                 .background(
                                     Group {
-                                        if #available(iOS 26.0, *) {
-                                            Capsule()
-                                                .fill(.ultraThinMaterial)
-                                                //.glassEffect(.regular.interactive()) // iOS 26+ only: Uncomment when iOS 26 is available
-                                        } else {
-                                            Capsule()
-                                                .fill(.ultraThinMaterial)
-                                                .shadow(color: themeManager.effectiveTheme.accent.opacity(0.15), radius: 8, y: 2)
-                                        }
+                                        // Temporarily removed iOS 26 availability check for development
+                                        Capsule()
+                                            .fill(.ultraThinMaterial)
+                                            .shadow(color: themeManager.effectiveTheme.accent.opacity(0.15), radius: 8, y: 2)
+                                        //.glassEffect(.regular.interactive()) // iOS 26+ only: Uncomment when iOS 26 is available
                                     }
                                 )
                         }
@@ -162,24 +158,18 @@ struct ContentView: View {
 // Custom view modifier to apply .tabBarMinimizeBehavior(.onScrollDown) on iOS 26+
 struct TabBarMinimizeBehaviorModifier: ViewModifier {
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            //content.tabBarMinimizeBehavior(.onScrollDown) // iOS 26+ only: Uncomment when iOS 26 is available
-            content // fallback for pre-iOS 26
-        } else {
-            content
-        }
+        // Temporarily removed iOS 26 availability check for development
+        //content.tabBarMinimizeBehavior(.onScrollDown) // iOS 26+ only: Uncomment when iOS 26 is available
+        content // fallback for pre-iOS 26
     }
 }
 
 // Custom view modifier to apply .glassEffect(.regular.interactive()) on iOS 26+
 struct GlassEffectModifier: ViewModifier {
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            //content.glassEffect(.regular.interactive()) // iOS 26+ only: Uncomment when iOS 26 is available
-            content // fallback for pre-iOS 26
-        } else {
-            content
-        }
+        // Temporarily removed iOS 26 availability check for development
+        //content.glassEffect(.regular.interactive()) // iOS 26+ only: Uncomment when iOS 26 is available
+        content // fallback for pre-iOS 26
     }
 }
 

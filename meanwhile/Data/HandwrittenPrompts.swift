@@ -27,7 +27,9 @@ struct HandwrittenPrompts {
         "Describe a moment you felt powerful without doing anything at all.",
         "What's something you dread? Why do you dread it?",
         "What's a memory that makes you ache with nostalgia in the best way?",
-        "Write about a version of yourself that no one else really knew.",
+        "Write about a version of yourself that no one else really knows.",
+        "What's something you wish you could tell people about yourself?",
+        "Write a letter to yourself twenty years ago. What would you want to tell yourself, if you could?",
         "What's a moment you wish you could relive—not to change it, just to feel it again?",
         "Describe a belief or value that has stayed with you your whole life.",
         "What is something you quietly long for, but never talk about?",
@@ -37,12 +39,15 @@ struct HandwrittenPrompts {
         "What's a question you wish you could ask someone but have never been able to?",
         "If your heart were a room, what would it look like right now? How would it be decorated? What would be in it? What would be missing?",
         "What's a memory that makes you ache with nostalgia in the best way?",
-        "Write about a version of yourself that no one else really knew.",
+        "Write about a version of yourself that no one else really knows.",
         "What's a moment you wish you could relive...not to change it, just to feel it exactly the same way again?",
         "Describe a single belief or value that has stayed with you your whole life, without saying the actual belief or value explicitly.",
         "What is something you quietly long for, but never talk about?",
         "Write about a time you chose to walk away from something or someone. What did that decision cost or give you?",
-        "Describe the last thing that made you cry."
+        "Describe the last thing that made you cry.",
+        "Write about the person you care about most in the world. What makes them special to you?",
+        "Describe someone in your life using nature metaphors.",
+        "Without saying their name or using any gender-specific language, write a love letter to your crush."
     ]
 
 static let mystery: [String] = [
@@ -91,9 +96,59 @@ static let mystery: [String] = [
     "Every Tuesday, someone leaves a new riddle in my mailbox. Yesterday's led to a buried clue.",
     "There's a new face in the retirement village — and an old crime no one talks about.",
     "The library is haunted, or someone really doesn't want that banned book found."
-
-
 ]
+    
+    static let poetry: [String] = [
+        "Describe a moment when you felt like your life transformed.",
+        "Describe a moment of transformation using only colors and light.",
+        "Describe the ocean.",
+        "Write about a vehicle."
+    ]
+    
+    static let letters: [String] = [
+        "e",
+        "a",
+        "r",
+        "i",
+        "o",
+        "t",
+        "n",
+        "s",
+        "l",
+        "c"
+    ]
+    
+    static var poetryCaveats: [String] = {
+        
+        var caveats = [
+            "Each word in a sentence cannot start with a letter that another word has already started with.",
+            "You cannot use the letter 'e'.",
+            "You cannot write the words I, me, or myself.",
+            "You must use every letter in your name as the first letter of a line, at least once, in order.",
+            "You cannot use any proper nouns.",
+            "Your poem must be exactly fifty syllables and use five syllables per line.",
+            "You must use iambic pentameter.",
+            "You cannot use any words that describe a physical property.",
+            "You cannot use any adjectives.",
+            "You cannot use any adverbs.",
+            "You cannot use any nouns.",
+            "You cannot use any pronouns.",
+            "You cannot write more than ten lines."
+        ]
+        
+        var randomLetter = letters.randomElement() ?? "y"
+        caveats.append("You cannot use the letter \(randomLetter).")
+        caveats.append("Whenever you write a word with the letter \(randomLetter), start a new line immediately afterwards.")
+        
+        return caveats
+    }()
+    
+    // Test function for poetry prompts
+    static func testPoetryPrompt() -> String {
+        let prompt = poetry.randomElement() ?? "Write a poem."
+        let caveat = poetryCaveats.randomElement() ?? ""
+        return "\(prompt) \(caveat)"
+    }
 
     static let sciFi: [String] = [
         "On the distant planet of Zorath, the people were all made of light, and communication was done through telepathy. An astronaut from Earth is sent to make contact with them.",
@@ -104,22 +159,21 @@ static let mystery: [String] = [
         "You pick up the phone to hear a woman's voice. The voice says your name, over and over. It says nothing else. You've never heard the voice before.",
         "A shadow moves in the corner of your eye, but when you turn to look, it's gone.",
         "A feeling of deja vu haunts you, but you've never been here before. The place is odd and unfamiliar, but everyone seems to know you personally and seems fond of you. When you try to explain, they just laugh it off.",
-        "An alien race reproduces by blending their conciouness with the conciousness of a third being, and the result is a new being with the combined memories and experiences of the three original beings. Two members of this race have asked you, a human, to help.",
+        "An alien race reproduces by blending their minds together along with the mind of another being, and the result is a new being with the combined memories and experiences of the three original beings. Two members of this race have asked you, a human, to help.",
         "There's the old saying - men are from Mars, women are from Venus. However, in this world...it's literally true.",
         "She wrote a letter that was not to be opened until 200 years after she died, and tucked it into a desk drawer. A week later, she opened the drawer to find the letter was gone, and in its place was a response.",
-        "The "
     ]
     
     static let fantasy: [String] = [
     "One morning, the sun didn't rise. The astrologers had no answers, so the hero set off to solve the mystery.",
-    "Every hundred years, the trees of the forest wake, and walk. This year, they headed straight for the throne room...",
+    "Every one hundred years, the trees of the forest wake, and walk. This year, they headed straight for the throne room...",
     "You have inherited a cursed sword, forged by a powerful demon. The prophecy is that once it slays its 999th victim, the wielder's soul will be consumed, but there's no way to know how many it has already felled.",
     "You are the last of the dreamwalkers, and the king has come to you with a dilemma - his daughter has fallen into a deep slumber and will not wake.",
     "After ten years abroad, a noble knight returned to his king, without having aged a day.",
     "The former king is dead. His ghost attends every council meeting, and he and his successor have very different ideas about how to rule the kingdom.",
     "Your city floats in the sky, high above the clouds. You had never seen the ground until today.",
     "You fall through a mirror and land in a kingdom where everyone seems to your name, and think you're some great hero.",
-    "Every lie you tell becomes true, one way or another.",
+    "In this world, every lie you tell becomes true, one way or another...",
     "The queen is also a powerful sorceress, and believes a prophecy that her usurper will be born on the 7th day of the 7th month. She has hunted down every child that fits the prophecy and executed all of them...except you.",
     "A powerful geomancer can talk to the land and hear what it says back. One day, the geomancer says that the land has stopped speaking and refuses to respond.",
     "Once every century, the rivers stop running for one day. It is said on that day the spirits can walk freely in the land of the living. This morning, the rivers stopped.",
@@ -134,7 +188,7 @@ static let mystery: [String] = [
     "You are the reincarnation of a forgotten god. Your memories have begun to return slowly.",
     "All the dragons died centuries ago — except the one in your cellar, newly hatched.",
     "The spirits of the forest steal away the young people of the village with whispered promises.",
-    "You’re a librarian in a city where every book is alive and wants its story to be heard.",
+    "You're a librarian in a city where every book is alive and wants its story to be heard.",
     "Every decade, a comet passes over the village, and on that evening, everyone switches bodies with their worst enemy.",
     "The castle was grown from a single seed, and fire has been banned within the kingdom.",
     "You break a cursed crown and unleash a kingdom that was trapped inside.",

@@ -61,7 +61,7 @@ struct UserProgressView: View {
                 case .insights:
                     WritingInsightsView()
                 case .milestones:
-                    MilestonesView()
+                    MilestonesView() // <-- No binding
                 }
             }
         }

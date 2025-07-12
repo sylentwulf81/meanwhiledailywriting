@@ -147,7 +147,6 @@ struct WritingView: View {
     // MARK: - Subviews
     private var promptSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            // Wrap the prompt in a scroll view to handle long prompts
             ScrollView {
                 Text(currentPrompt)
                     .font(.body)
@@ -155,7 +154,7 @@ struct WritingView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
             }
-            .frame(minHeight: 60) // Ensure it has a reasonable minimum height
+            .frame(minHeight: 60) 
             
             Text(selectedGenre.displayName)
                 .font(.caption)
@@ -204,16 +203,12 @@ struct WritingView: View {
             .padding(.vertical, 3)
             .background(
                 Group {
-                    if #available(iOS 26.0, *) {
-                        Capsule()
-                            .fill(themeManager.effectiveTheme.elementBackground)
-                            .overlay(Capsule().stroke(themeManager.effectiveTheme.accent, lineWidth: 1))
-                            //.glassEffect(.regular.interactive())
-                    } else {
-                        Capsule()
-                            .fill(themeManager.effectiveTheme.elementBackground)
-                            .overlay(Capsule().stroke(themeManager.effectiveTheme.accent, lineWidth: 1))
-                    }
+                    // Temporarily removed iOS 26 availability check for development
+                    // TODO: Add iOS 26 styling and logic when iOS 26 is available
+                    Capsule()
+                        .fill(themeManager.effectiveTheme.elementBackground)
+                        .overlay(Capsule().stroke(themeManager.effectiveTheme.accent, lineWidth: 1))
+                    //.glassEffect(.regular.interactive()) // iOS 26+ only: Uncomment when iOS 26 is available
                 }
             )
             .foregroundColor(themeManager.effectiveTheme.text)

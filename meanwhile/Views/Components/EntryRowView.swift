@@ -6,7 +6,7 @@ private struct WritingModeIndicator: View {
     var body: some View {
         Text(entry.writingModeDisplayName())
             .font(.caption2.weight(.semibold))
-            .foregroundColor(.white)
+            .foregroundColor(textColor)
             .padding(.horizontal, 8)
             .padding(.vertical, 2)
             .background(
@@ -18,11 +18,20 @@ private struct WritingModeIndicator: View {
     private var modeColor: Color {
         switch entry.writingMode {
         case .dailyHabit:
-            return themeManager.currentTheme.accent
+            return Color(hex: "#084708") // Static green for Daily Habit
         case .storyteller:
             return .orange
         case .freewrite:
             return .purple
+        }
+    }
+    
+    private var textColor: Color {
+        switch entry.writingMode {
+        case .dailyHabit:
+            return .white // Always white text for Daily Habit
+        default:
+            return themeManager.currentTheme.text
         }
     }
 }

@@ -4,7 +4,7 @@ import SwiftUI
 import FoundationModels
 #endif
 
-@available(iOS 26.0, *) // Fictional OS version based on user context
+// Temporarily removed @available(iOS 26.0, *) for development testing
 struct PromptGenerationTestView: View {
     @EnvironmentObject var themeManager: ThemeManager
     @State private var generatedPrompt: String = ""
@@ -80,11 +80,8 @@ struct PromptGenerationTestView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
 #if canImport(FoundationModels)
-            if #available(iOS 26.0, *) {
-                checkSystemAvailability()
-            } else {
-                systemStatus = "❌ Foundation Models require iOS 26 or later"
-            }
+            // Temporarily removed iOS 26 availability check for development
+            checkSystemAvailability()
 #else
             systemStatus = "❌ Foundation Models unavailable"
 #endif
@@ -118,52 +115,49 @@ struct PromptGenerationTestView: View {
     
     private func generatePrompt() {
 #if canImport(FoundationModels)
-        if #available(iOS 26.0, *) {
-            isGenerating = true
-            errorMessage = nil
-            
-            Task {
-                // Double-check availability before attempting to use
-                let systemModel = SystemLanguageModel.default
-                guard systemModel.isAvailable else {
-                    await MainActor.run {
-                        self.errorMessage = "Foundation Models not available. Check system status above."
-                        self.isGenerating = false
-                    }
-                    return
-                }
-                
-                do {
-                    let session = LanguageModelSession()
-                    let stream = session.streamResponse(to: selectedGenre.metaPrompt)
-                    
-                    // Clear the previous prompt
-                    await MainActor.run {
-                        self.generatedPrompt = ""
-                    }
-                    
-                    for try await partialResponse in stream {
-                        await MainActor.run {
-                            self.generatedPrompt = partialResponse
-                        }
-                    }
-                } catch {
-                    await MainActor.run {
-                        // Provide more detailed error messages
-                        if error.localizedDescription.contains("voucher_get_current_persona_originator_info") {
-                            self.errorMessage = "System error: Please ensure Apple Intelligence is enabled in Settings and try restarting the app."
-                        } else {
-                            self.errorMessage = "Error: \(error.localizedDescription)"
-                        }
-                    }
-                }
-                
+        // Temporarily removed iOS 26 availability check for development
+        isGenerating = true
+        errorMessage = nil
+        
+        Task {
+            // Double-check availability before attempting to use
+            let systemModel = SystemLanguageModel.default
+            guard systemModel.isAvailable else {
                 await MainActor.run {
+                    self.errorMessage = "Foundation Models not available. Check system status above."
                     self.isGenerating = false
                 }
+                return
             }
-        } else {
-            errorMessage = "Prompt generation requires iOS 26 or later."
+            
+            do {
+                let session = LanguageModelSession()
+                let stream = session.streamResponse(to: selectedGenre.metaPrompt)
+                
+                // Clear the previous prompt
+                await MainActor.run {
+                    self.generatedPrompt = ""
+                }
+                
+                for try await partialResponse in stream {
+                    await MainActor.run {
+                        self.generatedPrompt = partialResponse
+                    }
+                }
+            } catch {
+                await MainActor.run {
+                    // Provide more detailed error messages
+                    if error.localizedDescription.contains("voucher_get_current_persona_originator_info") {
+                        self.errorMessage = "System error: Please ensure Apple Intelligence is enabled in Settings and try restarting the app."
+                    } else {
+                        self.errorMessage = "Error: \(error.localizedDescription)"
+                    }
+                }
+            }
+            
+            await MainActor.run {
+                self.isGenerating = false
+            }
         }
 #else
         errorMessage = "Prompt generation is not supported on this device/iOS version."
@@ -175,10 +169,7 @@ struct PromptGenerationTestView: View {
     // This preview will not work unless the FoundationModels framework is available
     // and correctly configured in the project.
     NavigationView {
-        if #available(iOS 26.0, *) {
-            PromptGenerationTestView()
-        } else {
-            Text("This view requires iOS 26 or later.")
-        }
+        // Temporarily removed iOS 26 availability check for development
+        PromptGenerationTestView()
     }
 } 

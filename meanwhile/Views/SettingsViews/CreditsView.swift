@@ -67,12 +67,15 @@ struct CreditsView: View {
                     .padding(.bottom)
 
                 // Created and Developed By
-                Text("Created and Developed by")
+                Text("Studio")
                     .font(.title2)
                     .fontWeight(.semibold)
                     .foregroundColor(themeManager.effectiveTheme.title)
-                Text("Infinity Trigger, Japan")
+                Text("Infinity Trigger")
                     .foregroundColor(themeManager.effectiveTheme.text)
+                Text("Made with ❤️ in Nagano Prefecture, Japan")
+                    .foregroundColor(themeManager.effectiveTheme.subtitle)
+                Text("Visit our website: InfinityTrigger.com")
                     .padding(.bottom)
 
                 // Development Team

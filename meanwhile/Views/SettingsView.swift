@@ -21,131 +21,196 @@ enum TestDestination: Hashable {
 struct SettingsView: View {
     @EnvironmentObject var themeManager: ThemeManager
     @EnvironmentObject var viewModel: WritingViewModel
+    
+    // Writing settings
     @AppStorage("reminderEnabled") private var reminderEnabled = false
     @AppStorage("reminderTime") private var reminderTimeString = "19:00"
-    @AppStorage("showDebugSection") private var showDebugSection = false
     @State private var reminderTimeDate: Date = {
         let formatter = DateFormatter()
         formatter.dateFormat = "HH:mm"
         return formatter.date(from: UserDefaults.standard.string(forKey: "reminderTime") ?? "19:00") ?? Date()
     }()
-    @State private var showCloudWarning = false
+    
+    // iCloud settings
     @State private var isBackingUp = false
     @State private var isRestoring = false
+    @State private var showCloudWarning = false
     @State private var showBackupSuccess = false
     @State private var showRestoreError = false
     @State private var backupSuccessMessage = ""
     @State private var restoreErrorMessage = ""
+    
+    // Alerts
     @State private var showAppleIntelligenceAlert = false
+    @State private var showOnboardingResetAlert = false
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    // Writing Section
+        ZStack {
+            themeManager.effectiveTheme.background.ignoresSafeArea()
+            Form {
+                // Writing Section
+                Section {
+                    // Daily Writing Unlock
+                    HStack {
+                        Image(systemName: "info.circle")
+                            .foregroundColor(themeManager.effectiveTheme.accent)
+                        Text("Daily Writing Unlock:")
+                            .foregroundColor(themeManager.effectiveTheme.text)
+                        Spacer()
+                        Text(dailyWritingUnlockText)
+                            .foregroundColor(dailyWritingUnlockColor)
+                            .fontWeight(.medium)
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        showAppleIntelligenceAlert = true
+                    }
+                    
+                    // Reminder Toggle
+                    Toggle("Enable Daily Reminder", isOn: $reminderEnabled)
+                        .tint(themeManager.effectiveTheme.accent)
+                    
+                    // Reminder Time Picker
+                    if reminderEnabled {
+                        DatePicker("Reminder Time", selection: $reminderTimeDate, displayedComponents: .hourAndMinute)
+                    }
+                } header: {
                     Text("Writing")
-                        .font(.headline)
-                        .foregroundColor(themeManager.effectiveTheme.title)
-                        .padding(.horizontal)
-                    SettingsWritingSectionView(
-                        reminderEnabled: $reminderEnabled,
-                        reminderTimeDate: $reminderTimeDate,
-                        dailyWritingUnlockText: dailyWritingUnlockText,
-                        dailyWritingUnlockColor: dailyWritingUnlockColor,
-                        themeManager: themeManager
-                    )
-                    .environmentObject(themeManager)
-
-                    // Appearance Section
-                    Text("Appearance")
-                        .font(.headline)
-                        .foregroundColor(themeManager.effectiveTheme.title)
-                        .padding(.horizontal)
-                    SettingsAppearanceSectionView()
-                        .environmentObject(themeManager)
-
-                    // iCloud Section
-                    Text("iCloud")
-                        .font(.headline)
-                        .foregroundColor(themeManager.effectiveTheme.title)
-                        .padding(.horizontal)
-                    SettingsICloudSectionView(
-                        isBackingUp: $isBackingUp,
-                        isRestoring: $isRestoring,
-                        viewModel: viewModel
-                    )
-                    .environmentObject(themeManager)
-                    .environmentObject(viewModel)
-
-                    // Information Section
-                    Text("Information")
-                        .font(.headline)
-                        .foregroundColor(themeManager.effectiveTheme.title)
-                        .padding(.horizontal)
-                    SettingsInformationSectionView()
-                        .environmentObject(themeManager)
-
-                    // Testing Section (Debug builds only)
-                    if Bundle.main.isDebugBuild {
-                        SettingsTestingSectionView(
-                            showAppleIntelligenceAlert: $showAppleIntelligenceAlert
-                        )
-                        .environmentObject(themeManager)
-                        .environmentObject(viewModel)
-                    }
+                } footer: {
+                    Text("Daily Habit mode gives you one unique prompt per day. Once you complete your daily writing, the next prompt will unlock tomorrow. This helps you build a consistent writing habit and avoid prompt overload.")
                 }
-                .padding(.vertical, 24)
-            }
-            .background(themeManager.effectiveTheme.background.ignoresSafeArea())
-            .navigationTitle("Settings")
-            .onAppear {
-                // No longer need timer or refresh calls
-            }
-            .onDisappear {
-                // No longer need to stop timer
-            }
-            .onChange(of: reminderEnabled) { oldValue, newValue in
-                // Immediately schedule or cancel notifications when toggle changes
-                Task {
-                    if newValue {
-                        // Check if we have notification permissions
-                        NotificationManager.shared.checkAuthorizationStatus { isAuthorized in
-                            if !isAuthorized {
-                                // Request permissions if not authorized
-                                NotificationManager.shared.requestAuthorization()
-                            }
+                .listRowBackground(themeManager.effectiveTheme.elementBackground)
+                
+                // Appearance Section
+                Section("Appearance") {
+                    NavigationLink {
+                        ThemeSelectionView()
+                            .environmentObject(themeManager)
+                    } label: {
+                        HStack {
+                            Text("Theme")
+                            Spacer()
+                            Text(themeManager.currentTheme.displayName)
+                                .foregroundColor(themeManager.effectiveTheme.accent)
                         }
-                        
-                        // Schedule notification for the current reminder time
-                        await NotificationManager.shared.scheduleDailyReminder(
-                            at: reminderTimeDate,
-                            enabled: true
-                        )
-                    } else {
-                        // Cancel notifications
-                        await NotificationManager.shared.scheduleDailyReminder(
-                            at: reminderTimeDate,
-                            enabled: false
-                        )
                     }
                 }
-            }
-            .onChange(of: reminderTimeDate) { oldValue, newValue in
-                // Update notification time if reminders are enabled
-                if reminderEnabled {
-                    Task {
-                        await NotificationManager.shared.scheduleDailyReminder(
-                            at: newValue,
-                            enabled: true
-                        )
+                .listRowBackground(themeManager.effectiveTheme.elementBackground)
+                
+                // iCloud Section
+                Section("iCloud") {
+                    Toggle("Use iCloud Sync", isOn: viewModel.useCloudSyncBinding)
+                        .tint(themeManager.effectiveTheme.accent)
+                    
+                    NavigationLink("View iCloud Details") {
+                        CloudDetailsView()
+                            .environmentObject(themeManager)
+                            .environmentObject(viewModel)
+                    }
+                    
+                    Button("Backup to iCloud") {
+                        isBackingUp = true
+                        Task {
+                            await viewModel.backupToCloud()
+                            isBackingUp = false
+                        }
+                    }
+                    .disabled(isBackingUp || isRestoring)
+                    
+                    Button("Restore from iCloud") {
+                        isRestoring = true
+                        Task {
+                            await viewModel.restoreFromCloud()
+                            isRestoring = false
+                        }
+                    }
+                    .disabled(isBackingUp || isRestoring)
+                }
+                .listRowBackground(themeManager.effectiveTheme.elementBackground)
+                
+                // Information Section
+                Section("Information") {
+                    NavigationLink("About") {
+                        AboutInspirationView()
+                            .environmentObject(themeManager)
+                    }
+                    
+                    NavigationLink("Privacy Policy") {
+                        PrivacyPolicyView()
+                            .environmentObject(themeManager)
+                    }
+                    
+                    NavigationLink("Terms of Service") {
+                        TermsOfServiceView()
+                            .environmentObject(themeManager)
+                    }
+                    
+                    NavigationLink("Credits") {
+                        CreditsView()
+                            .environmentObject(themeManager)
                     }
                 }
+                .listRowBackground(themeManager.effectiveTheme.elementBackground)
+                
+                // Development Section (Debug builds only)
+                if Bundle.main.isDebugBuild {
+                    Section("Development") {
+                        NavigationLink("Development") {
+                            DevelopmentView()
+                                .environmentObject(themeManager)
+                                .environmentObject(viewModel)
+                        }
+                    }
+                    .listRowBackground(themeManager.effectiveTheme.elementBackground)
+                }
             }
-            .alert("Requires Apple Intelligence", isPresented: $showAppleIntelligenceAlert) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text("LLM Prompt Testing requires Apple Intelligence, which is available on devices running iOS 26 or later with on-device Foundation Models support.")
+            .scrollContentBackground(.hidden)
+        }
+        .navigationTitle("Settings")
+        .navigationBarTitleDisplayMode(.inline)
+        .tint(themeManager.effectiveTheme.accent)
+        .onChange(of: reminderEnabled) { oldValue, newValue in
+            // Immediately schedule or cancel notifications when toggle changes
+            // TODO: Add push notification functionality
+            Task {
+                if newValue {
+                    // Check if we have notification permissions
+                    NotificationManager.shared.checkAuthorizationStatus { isAuthorized in
+                        if !isAuthorized {
+                            // Request permissions if not authorized
+                            NotificationManager.shared.requestAuthorization()
+                        }
+                    }
+                    
+                    // Schedule notification for the current reminder time
+                    NotificationManager.shared.scheduleDailyReminder(
+                        at: reminderTimeDate,
+                        enabled: true
+                    )
+                } else {
+                    // Cancel notifications
+                    NotificationManager.shared.scheduleDailyReminder(
+                        at: reminderTimeDate,
+                        enabled: false
+                    )
+                }
             }
+        }
+        .onChange(of: reminderTimeDate) { oldValue, newValue in
+            // Update notification time if reminders are enabled
+            if reminderEnabled {
+                Task {
+                    NotificationManager.shared.scheduleDailyReminder(
+                        at: newValue,
+                        enabled: true
+                    )
+                }
+            }
+        }
+        .alert("Daily Habit Writing", isPresented: $showAppleIntelligenceAlert) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Daily Habit mode gives you one unique prompt per day. Once you complete your daily writing, the next prompt will unlock tomorrow. This helps you build a consistent writing habit and avoid prompt overload.")
         }
     }
     

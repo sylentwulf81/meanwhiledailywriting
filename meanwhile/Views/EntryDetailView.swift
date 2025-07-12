@@ -43,7 +43,7 @@ private struct WritingModeTag: View {
     var body: some View {
         Text(entry.writingModeDisplayName())
             .font(.subheadline.weight(.semibold))
-            .foregroundColor(.white)
+            .foregroundColor(textColor)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background(
@@ -55,11 +55,20 @@ private struct WritingModeTag: View {
     private var modeColor: Color {
         switch entry.writingMode {
         case .dailyHabit:
-            return themeManager.currentTheme.accent
+            return Color(hex: "#084708") // Static green for Daily Habit
         case .storyteller:
             return .orange
         case .freewrite:
             return .purple
+        }
+    }
+    
+    private var textColor: Color {
+        switch entry.writingMode {
+        case .dailyHabit:
+            return .white // Always white text for Daily Habit
+        default:
+            return themeManager.currentTheme.text
         }
     }
 }
@@ -124,7 +133,7 @@ private struct EntryWordCount: View {
     
     var body: some View {
         Text("Word count: \(count)")
-            .foregroundColor(themeManager.currentTheme.text)
+            .foregroundColor(textColor)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background(
@@ -136,11 +145,20 @@ private struct EntryWordCount: View {
     private var modeColor: Color {
         switch entry.writingMode {
         case .dailyHabit:
-            return themeManager.currentTheme.accent
+            return Color(hex: "#084708") // Static green for Daily Habit
         case .storyteller:
             return .orange
         case .freewrite:
             return .purple
+        }
+    }
+    
+    private var textColor: Color {
+        switch entry.writingMode {
+        case .dailyHabit:
+            return .white // Always white text for Daily Habit
+        default:
+            return themeManager.currentTheme.text
         }
     }
 }
@@ -243,51 +261,118 @@ struct EntryDetailView: View {
     }
     
     var body: some View {
-        let a = ZStack {
+        ZStack(alignment: .topTrailing) {
             themeManager.effectiveTheme.background
             
             VStack(alignment: .leading, spacing: 0) {
-                DragIndicatorBar()
-                
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        EntryHeaderView(entry: entry)
-                        EntryPromptSection(prompt: entry.prompt)
-                        ContentSectionView(entry: entry)
-                        EntryWordCount(entry: entry, count: recalculatedWordCount)
-                        
-                        Spacer(minLength: 32)
+                // Mac-specific: Close button in top right, matching Milestone modal
+                #if os(macOS) || targetEnvironment(macCatalyst)
+                HStack {
+                    Spacer()
+                    Button(action: { dismiss() }) {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 28))
+                            .foregroundColor(themeManager.currentTheme.subtitle.opacity(0.6))
+                            .background(Circle().fill(themeManager.currentTheme.background.opacity(0.6)))
                     }
-                    .padding(.top, 24)
-                    .padding(.horizontal)
-                    .padding(.bottom, 32)
+                    .padding()
                 }
+                .padding(.top, 12)
+                #endif
+                
+                // Remove handlebar (drag indicator) for Mac
+                #if !(os(macOS) || targetEnvironment(macCatalyst))
+                DragIndicatorBar()
+                #endif
+                
+                VStack(alignment: .leading, spacing: 12) {
+                    EntryHeaderView(entry: entry)
+                    EntryPromptSection(prompt: entry.prompt)
+                    ContentSectionView(entry: entry)
+                    // Move Word Count pill to the right
+                    HStack {
+                        Spacer()
+                        EntryWordCount(entry: entry, count: recalculatedWordCount)
+                    }
+                    Spacer(minLength: 32)
+                }
+                .padding(.top, 24)
+                .padding(.horizontal)
+                .padding(.bottom, 32)
+                
+                #if os(macOS) || targetEnvironment(macCatalyst)
+                // Mac: Control bar as bottom row
+                HStack(spacing: 24) {
+                    Button(action: { showDeleteAlert = true }) {
+                        Image(systemName: "trash")
+                            .foregroundColor(.red)
+                    }
+                    Button(action: { isSharePresented = true }) {
+                        Image(systemName: "square.and.arrow.up")
+                            .foregroundColor(themeManager.currentTheme.accent)
+                    }
+                    Button(action: { isFavorite.toggle(); Task { try? await viewModel.toggleFavorite(for: entry) } }) {
+                        Image(systemName: isFavorite ? "star.fill" : "star")
+                            .foregroundColor(isFavorite ? .yellow : themeManager.currentTheme.subtitle)
+                    }
+                    if entry.canEdit() {
+                        Button(action: {
+                            viewModel.setEditingEntry(entry)
+                            showEditView = true
+                        }) {
+                            Image(systemName: "pencil")
+                                .foregroundColor(themeManager.currentTheme.accent)
+                        }
+                    }
+                    Spacer()
+                }
+                .padding(.horizontal)
+                .padding(.bottom, 16)
+                #else
+                // iOS: Floating control bar overlay
+                Spacer()
+                #endif
             }
-            
+        }
+        #if !(os(macOS) || targetEnvironment(macCatalyst))
+        // iOS: Floating control bar overlay
+        .overlay(
             VStack {
                 Spacer()
-                FloatingActionToolbar(
-                    entry: entry,
-                    isFavorite: $isFavorite,
-                    isSharePresented: $isSharePresented,
-                    showDeleteAlert: $showDeleteAlert
-                )
-                .environmentObject(themeManager)
-                .environmentObject(viewModel)
-                .padding(.bottom, 24)
-            }
-        }
-        .toolbar {
-            if showEditButton {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Edit") {
-                        viewModel.setEditingEntry(entry)
-                        showEditView = true
+                HStack(spacing: 24) {
+                    Button(action: { showDeleteAlert = true }) {
+                        Image(systemName: "trash")
+                            .foregroundColor(.red)
+                    }
+                    Button(action: { isSharePresented = true }) {
+                        Image(systemName: "square.and.arrow.up")
+                            .foregroundColor(themeManager.currentTheme.accent)
+                    }
+                    Button(action: { isFavorite.toggle(); Task { try? await viewModel.toggleFavorite(for: entry) } }) {
+                        Image(systemName: isFavorite ? "star.fill" : "star")
+                            .foregroundColor(isFavorite ? .yellow : themeManager.currentTheme.subtitle)
+                    }
+                    if entry.canEdit() {
+                        Button(action: {
+                            viewModel.setEditingEntry(entry)
+                            showEditView = true
+                        }) {
+                            Image(systemName: "pencil")
+                                .foregroundColor(themeManager.currentTheme.accent)
+                        }
                     }
                 }
+                .padding(.horizontal, 32)
+                .padding(.vertical, 18)
+                .background(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(themeManager.currentTheme.elementBackground)
+                        .shadow(color: .black.opacity(0.12), radius: 12, y: 2)
+                )
+                .padding(.bottom, 24)
             }
-        }
-        .edgesIgnoringSafeArea(.bottom)
+        )
+        #endif
         .sheet(isPresented: $isSharePresented) {
             let itemSource = EntryItemSource(
                 title: "A 'meanwhile' entry from \(entry.date.formatted(date: .long, time: .omitted))",
@@ -304,28 +389,23 @@ struct EntryDetailView: View {
         } message: {
             Text("Are you sure you want to delete this entry? This action cannot be undone.")
         }
-
-        if #available(iOS 26.0, *) {
-            a.fullScreenCover(isPresented: $showEditView) {
-                if let editingEntry = viewModel.editingEntry {
-                    NavigationStack {
-                        WritingView(
-                            prompt: editingEntry.prompt,
-                            content: editingEntry.content,
-                            onSave: { updatedEntry in
-                                Task {
-                                    try? await viewModel.updateEntry(entry: editingEntry, newContent: updatedEntry.content)
-                                    showEditView = false
-                                }
+        .fullScreenCover(isPresented: $showEditView) {
+            if let editingEntry = viewModel.editingEntry {
+                NavigationStack {
+                    WritingView(
+                        prompt: editingEntry.prompt,
+                        content: editingEntry.content,
+                        onSave: { updatedEntry in
+                            Task {
+                                try? await viewModel.updateEntry(entry: editingEntry, newContent: updatedEntry.content)
+                                showEditView = false
                             }
-                        )
-                        .environmentObject(themeManager)
-                        .environmentObject(viewModel)
-                    }
+                        }
+                    )
+                    .environmentObject(themeManager)
+                    .environmentObject(viewModel)
                 }
             }
-        } else {
-            a
         }
     }
     

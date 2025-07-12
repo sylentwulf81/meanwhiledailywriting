@@ -17,35 +17,34 @@ struct DevelopmentView: View {
                         .padding(.horizontal)
                     
                     VStack(spacing: 0) {
-                        if #available(iOS 26.0, *) {
-                            NavigationLink(destination: PromptGenerationTestView().environmentObject(themeManager)) {
-                                HStack {
-                                    Text("LLM Prompt Testing")
-                                        .foregroundColor(themeManager.effectiveTheme.text)
-                                    Spacer()
-                                    Image(systemName: "chevron.right")
-                                        .foregroundColor(themeManager.effectiveTheme.subtitle)
-                                        .font(.caption)
-                                }
-                                .padding()
-                            }
-                            Divider()
-                        } else {
+                        // Temporarily removed iOS 26 availability check for development testing
+                        NavigationLink(destination: PromptGenerationTestView().environmentObject(themeManager)) {
                             HStack {
                                 Text("LLM Prompt Testing")
-                                    .foregroundColor(.secondary)
+                                    .foregroundColor(themeManager.effectiveTheme.text)
                                 Spacer()
-                                Button(action: {
-                                    showAppleIntelligenceAlert = true
-                                }) {
-                                    Image(systemName: "info.circle")
-                                        .foregroundColor(themeManager.effectiveTheme.accent)
-                                        .font(.caption)
-                                }
+                                Image(systemName: "chevron.right")
+                                    .foregroundColor(themeManager.effectiveTheme.subtitle)
+                                    .font(.caption)
                             }
                             .padding()
-                            Divider()
                         }
+                        Divider()
+                        
+                        HStack {
+                            Text("LLM Prompt Testing")
+                                .foregroundColor(.secondary)
+                            Spacer()
+                            Button(action: {
+                                showAppleIntelligenceAlert = true
+                            }) {
+                                Image(systemName: "info.circle")
+                                    .foregroundColor(themeManager.effectiveTheme.accent)
+                                    .font(.caption)
+                            }
+                        }
+                        .padding()
+                        Divider()
                         
                         NavigationLink(destination: PromptCacheView().environmentObject(themeManager)) {
                             HStack {

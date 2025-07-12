@@ -194,7 +194,7 @@ public struct InlandEmpireTheme: ThemeProtocol {
     public var subtitle: Color = Color(hex: "#BDC3C7")
     public var bullet: Color = Color(hex: "#E74C3C")
     public var bodytext: Color = Color(hex: "#ECF0F1")
-    public var button: Color = Color(hex: "#E74C3C")
+    public var button: Color = Color(hex: "#691515")
     public var buttonelement: Color = Color(hex: "#FFFFFF")
     public var callout: Color = Color(hex: "#34495E")
     public var shadow: Color = Color.black.opacity(0.5) 
@@ -202,7 +202,6 @@ public struct InlandEmpireTheme: ThemeProtocol {
     public var preferredColorScheme: ColorScheme? = .dark
 }
 
-// Re-add Burbank theme
 public struct BurbankTheme: ThemeProtocol {
     public init() {}
     
@@ -212,12 +211,12 @@ public struct BurbankTheme: ThemeProtocol {
     public var background: Color = Color(hex: "#2F4F4F") 
     public var elementBackground: Color = Color(hex: "#3D6E70")
     public var text: Color = Color(hex: "#FFFFFF")
-    public var accent: Color = Color(hex: "#8a2521")
+    public var accent: Color = Color(hex: "#9FF8F7")
     public var title: Color = Color(hex: "#FFFFFF")
     public var subtitle: Color = Color(hex: "#CCCCCC")
-    public var bullet: Color = Color(hex: "#8a2521")
-    public var bodytext: Color = Color(hex: "#FFFFFF")
-    public var button: Color = Color(hex: "#8a2521")
+    public var bullet: Color = Color(hex: "#8A2521")
+    public var bodytext: Color = Color(hex: "#DFDFDF")
+    public var button: Color = Color(hex: "#8A2A3A")
     public var buttonelement: Color = Color(hex: "#FFFFFF")
     public var callout: Color = Color(hex: "#3D6E70")
     public var shadow: Color = Color.black.opacity(0.5)
@@ -225,7 +224,6 @@ public struct BurbankTheme: ThemeProtocol {
     public var preferredColorScheme: ColorScheme? = .dark
 }
 
-// Re-add Champernowne theme
 public struct ChampernowneTheme: ThemeProtocol {
     public init() {}
     
@@ -248,7 +246,6 @@ public struct ChampernowneTheme: ThemeProtocol {
     public var preferredColorScheme: ColorScheme? = .light
 }
 
-// Re-add Pop Star theme
 struct PopStarTheme: ThemeProtocol {
     var id: String = "popstar"
     var displayName: String = "Pop Star"
@@ -269,7 +266,6 @@ struct PopStarTheme: ThemeProtocol {
     var preferredColorScheme: ColorScheme? = .dark
 }
 
-// Re-add This Is The Girl theme
 struct ThisIsTheGirlTheme: ThemeProtocol {
     var id: String = "thisisthegirl"
     var displayName: String = "This Is The Girl"
