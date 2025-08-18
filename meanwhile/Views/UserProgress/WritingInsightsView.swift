@@ -222,6 +222,11 @@ struct WritingInsightsView: View {
             startDate = nil
         }
         
+        // Normalize start date to beginning of day for consistent filtering
+        if let date = startDate {
+            startDate = calendar.startOfDay(for: date)
+        }
+        
         // Fetch data from HabitsManager using await where needed
         let totalWordCount = await habitsManager.getTotalWordCount(since: startDate)
         let totalSessions = await habitsManager.getTotalSessions(since: startDate)

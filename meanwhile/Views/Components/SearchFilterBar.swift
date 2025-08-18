@@ -4,6 +4,7 @@ struct SearchFilterBar: View {
     @EnvironmentObject var themeManager: ThemeManager
     @Binding var searchText: String
     @Binding var selectedFilter: EntryFilter
+    @Binding var isFavoritedOnly: Bool
     let isVisible: Bool
     
     var body: some View {
@@ -71,6 +72,23 @@ struct SearchFilterBar: View {
                     RoundedRectangle(cornerRadius: 10)
                         .stroke(themeManager.currentTheme.subtitle.opacity(0.15), lineWidth: 0.5)
                 )
+            }
+            
+            // Favorited toggle
+            Button(action: {
+                isFavoritedOnly.toggle()
+            }) {
+                Image(systemName: isFavoritedOnly ? "star.fill" : "star")
+                    .foregroundColor(isFavoritedOnly ? themeManager.currentTheme.accent : themeManager.currentTheme.subtitle)
+                    .font(.system(size: 18, weight: .semibold))
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, 10)
+                    .background(.ultraThinMaterial)
+                    .cornerRadius(10)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10)
+                            .stroke(themeManager.currentTheme.subtitle.opacity(0.15), lineWidth: 0.5)
+                    )
             }
         }
         .padding(.horizontal)

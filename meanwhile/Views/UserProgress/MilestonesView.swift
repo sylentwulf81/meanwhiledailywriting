@@ -29,9 +29,7 @@ struct MilestonesView: View {
                     ForEach(WritingMilestone.milestones(for: selectedCategory)) { milestone in
                         MilestoneCard(milestone: milestone)
                             .onTapGesture {
-                                withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
-                                    showingMilestoneDetail = milestone
-                                }
+                                showingMilestoneDetail = milestone
                             }
                     }
                 }
@@ -41,10 +39,11 @@ struct MilestonesView: View {
             }
             .id(selectedCategory) // Force view redraw on category change
         }
-        .fullScreenCover(item: $showingMilestoneDetail) { milestone in
+        .sheet(item: $showingMilestoneDetail) { milestone in
             MilestoneDetailModal(milestone: milestone) {
                 showingMilestoneDetail = nil
             }
+            .environmentObject(themeManager)
         }
         .animation(.easeInOut, value: selectedCategory)
     }
@@ -154,6 +153,60 @@ struct MilestoneCard: View {
     }
 }
 
+class MilestoneModalViewModel: ObservableObject {
+    @Published var isLoading: Bool = true
+    @Published var isAchieved: Bool = false
+    @Published var progress: Double = 0
+    @Published var showQuote: Bool = false
+    @Published var error: Error? = nil
+    let milestone: WritingMilestone
+    
+    init(milestone: WritingMilestone) {
+        self.milestone = milestone
+        load()
+    }
+    
+    func load() {
+        isLoading = true
+        showQuote = false
+        error = nil
+        Task { @MainActor in
+            if AchievementsManager.shared.unlockedAchievements.contains(milestone.id) {
+                isAchieved = true
+                progress = 1.0
+                isLoading = false
+                showQuote = true // Instantly show quote
+            } else {
+                do {
+                    let habits = HabitsManager.shared
+                    let current: Double
+                    switch milestone.category {
+                    case .streaks:
+                        current = Double(habits.currentStreak)
+                    case .lifetime:
+                        current = Double(habits.lifetimeWritingDays)
+                    case .special:
+                        current = 0
+                    }
+                    isAchieved = try await milestone.isAchieved()
+                    if milestone.requirement > 0 {
+                        progress = min(current / Double(milestone.requirement), 1.0)
+                    } else {
+                        progress = isAchieved ? 1.0 : 0.0
+                    }
+                    isLoading = false
+                    if isAchieved {
+                        showQuote = true // Instantly show quote
+                    }
+                } catch {
+                    self.error = error
+                    isLoading = false
+                }
+            }
+        }
+    }
+}
+
 struct MilestoneDetailModal: View {
     @EnvironmentObject var themeManager: ThemeManager
     let milestone: WritingMilestone
@@ -163,89 +216,103 @@ struct MilestoneDetailModal: View {
     @State private var isAchieved: Bool = false
     @State private var showQuote: Bool = false
     @State private var error: Error?
+    @State private var isLoading: Bool = false // Default to false
     
     var body: some View {
-        ZStack(alignment: .top) {
+        ZStack(alignment: .topLeading) {
             // Background that fills the entire screen
             themeManager.currentTheme.background.edgesIgnoringSafeArea(.all)
 
-            VStack(spacing: 20) {
-                // Icon
-                Image(systemName: milestone.iconName)
-                    .font(.system(size: 60))
-                    .foregroundColor(isAchieved ? themeManager.currentTheme.accent : .gray)
-                    .opacity(isAchieved ? 1 : 0.5)
-                    .padding(.top, 60) // Add padding to push content down from top
-                
-                // Title
-                Text(milestone.name)
-                    .font(.largeTitle)
-                    .fontWeight(.bold)
-                    .foregroundColor(themeManager.currentTheme.text)
-                    .multilineTextAlignment(.center)
-                
-                // Description
-                Text(milestone.description)
-                    .font(.body)
-                    .foregroundColor(themeManager.currentTheme.subtitle)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal)
-                
-                // Status Section
-                VStack(spacing: 8) {
-                    Text(isAchieved ? "Achieved!" : "In Progress")
-                        .font(.headline)
-                        .fontWeight(.semibold)
-                        .foregroundColor(isAchieved ? themeManager.currentTheme.accent : themeManager.currentTheme.text)
+            if isLoading {
+                ProgressView()
+                    .scaleEffect(1.5)
+                    .progressViewStyle(CircularProgressViewStyle(tint: themeManager.currentTheme.accent))
+            } else {
+                VStack(spacing: 20) {
+                    // Icon
+                    Image(systemName: milestone.iconName)
+                        .font(.system(size: 60))
+                        .foregroundColor(isAchieved ? themeManager.currentTheme.accent : .gray)
+                        .opacity(isAchieved ? 1 : 0.5)
+                        .padding(.top, 60)
                     
-                    if !isAchieved {
-                        ProgressView(value: progress)
-                            .tint(themeManager.currentTheme.accent)
-                            .padding(.horizontal, 40)
+                    // Title
+                    Text(milestone.name)
+                        .font(.largeTitle)
+                        .fontWeight(.bold)
+                        .foregroundColor(themeManager.currentTheme.text)
+                        .multilineTextAlignment(.center)
+                    
+                    // Description
+                    Text(milestone.description)
+                        .font(.body)
+                        .foregroundColor(themeManager.currentTheme.subtitle)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal)
+                    
+                    // Status Section
+                    VStack(spacing: 8) {
+                        Text(isAchieved ? "Achieved!" : "In Progress")
+                            .font(.headline)
+                            .fontWeight(.semibold)
+                            .foregroundColor(isAchieved ? themeManager.currentTheme.accent : themeManager.currentTheme.text)
                         
-                        Text("\(Int(progress * 100))% Complete")
-                            .font(.subheadline)
-                            .foregroundColor(themeManager.currentTheme.subtitle)
+                        if !isAchieved {
+                            ProgressView(value: progress)
+                                .tint(themeManager.currentTheme.accent)
+                                .padding(.horizontal, 40)
+                            
+                            Text("\(Int(progress * 100))% Complete")
+                                .font(.subheadline)
+                                .foregroundColor(themeManager.currentTheme.subtitle)
+                        }
                     }
-                }
-                .padding(.vertical, 12)
-                
-                Spacer()
-                
-                // Quote Card
-                if isAchieved && showQuote {
-                    let (quote, attribution) = getQuoteForMilestone(milestone)
-                    QuoteCardView(quote: quote, attribution: attribution)
-                        .padding(.top, 8)
-                        .transition(.opacity.animation(.easeIn(duration: 0.4)))
-                }
-                
-                Spacer()
-            }
-            .padding()
-            
-            // Close Button
-            HStack {
-                Spacer()
-                Button(action: dismissAction) {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 28))
-                        .foregroundColor(themeManager.currentTheme.subtitle.opacity(0.6))
-                        .background(Circle().fill(themeManager.currentTheme.background.opacity(0.6)))
+                    .padding(.vertical, 12)
+                    
+                    Spacer()
+                    
+                    // Quote Card - no animation, just show if achieved
+                    if isAchieved {
+                        let (quote, attribution) = getQuoteForMilestone(milestone)
+                        QuoteCardView(quote: quote, attribution: attribution)
+                            .padding(.top, 8)
+                    }
+                    
+                    Spacer()
                 }
                 .padding()
+                
+                // Close Button
+                HStack {
+                    Spacer()
+                    Button(action: dismissAction) {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 28))
+                            .foregroundColor(themeManager.currentTheme.subtitle.opacity(0.6))
+                            .background(Circle().fill(themeManager.currentTheme.background.opacity(0.6)))
+                    }
+                    .padding()
+                }
             }
         }
-        .onAppear {
-            // Wait for modal animation to complete before showing quote
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                withAnimation {
+        .task(id: milestone.id) {
+            // Reset state for new modal presentation
+            error = nil
+            // If achievement is already unlocked locally, skip loading
+            if AchievementsManager.shared.unlockedAchievements.contains(milestone.id) {
+                isAchieved = true
+                progress = 1.0
+                isLoading = false
+                showQuote = true
+            } else {
+                isLoading = true
+                showQuote = false
+                await updateProgress()
+                isLoading = false
+                if isAchieved {
                     showQuote = true
                 }
             }
-        }
-        .task {
-            await updateProgress()
         }
     }
     
@@ -274,61 +341,6 @@ struct MilestoneDetailModal: View {
         } catch {
             self.error = error
             print("Error updating milestone progress: \(error)")
-        }
-    }
-    
-    private func getQuoteForMilestone(_ milestone: WritingMilestone) -> (String, String) {
-        switch milestone.id {
-        case "streak_1":
-            return ("The journey of a thousand miles begins with one step.", "Lao Tzu")
-        case "streak_3":
-            return ("The scariest moment is always just before you start.", "Stephen King")
-        case "streak_7":
-            return ("You can't wait for inspiration. You have to go after it with a club.", "Jack London")
-        case "streak_14":
-            return ("If you want to be a writer, you must do two things above all others: read a lot and write a lot.", "Stephen King")
-        case "streak_30":
-            return ("I write to discover what I know.", "Flannery O'Connor")
-        case "streak_50":
-            return ("Write hard and clear about what hurts.", "Ernest Hemingway")
-        case "streak_100":
-            return ("Start writing, no matter what. The water does not flow until the faucet is turned on.", "Louis L'Amour")
-        case "streak_365":
-            return ("A year from now you may wish you had started today.", "Karen Lamb")
-        case "lifetime_1":
-            return ("The first draft is just you telling yourself the story.", "Terry Pratchett")
-        case "lifetime_10":
-            return ("A professional writer is an amateur who didn't quit.", "Richard Bach")
-        case "lifetime_25":
-            return ("There is no greater agony than bearing an untold story inside you.", "Maya Angelou")
-        case "lifetime_50":
-            return ("If there's a book that you want to read, but it hasn't been written yet, then you must write it.", "Toni Morrison")
-        case "lifetime_100":
-            return ("A word after a word after a word is power.", "Margaret Atwood")
-        case "lifetime_250":
-            return ("You can always edit a bad page. You can't edit a blank page.", "Jodi Picoult")
-        case "lifetime_500":
-            return ("The purpose of a writer is to keep civilization from destroying itself.", "Albert Camus")
-        case "lifetime_1000":
-            return ("A thousand words a day is a book a year.", "Stephen King")
-        case "early_bird":
-            return ("The first sign of a writer's block is staring at the blinking cursor.", "Haruki Murakami")
-        case "night_owl":
-            return ("Night is the time to listen to the whispering of your own heart.", "Katherine Center")
-        case "weekend_warrior":
-            return ("Weekends are a bit like rainbows; they look good from a distance but disappear when you get up close to them.", "John Shirley")
-        case "perfect_week":
-            return ("A week is a long time in writing.", "Adapted from Harold Wilson")
-        case "monthly_master":
-            return ("Thirty days hath September, April, June, and November.", "Traditional Rhyme")
-        case "seasonal_scribe":
-            return ("To everything there is a season, and a time to every purpose under the heaven.", "Ecclesiastes 3:1")
-        case "comeback_king":
-            return ("It's never too late to be what you might have been.", "George Eliot")
-        case "double_session":
-            return ("Two for the price of one.", "Stephen King")
-        default:
-            return ("The only way to do great work is to love what you do.", "Steve Jobs")
         }
     }
 }
@@ -361,6 +373,45 @@ struct QuoteCardView: View {
         .padding(EdgeInsets(top: 16, leading: 20, bottom: 16, trailing: 20))
         .background(themeManager.currentTheme.elementBackground.opacity(0.7))
         .cornerRadius(16)
+    }
+}
+
+fileprivate func getQuoteForMilestone(_ milestone: WritingMilestone) -> (String, String) {
+    switch milestone.id {
+    case "streak_1":
+        return ("The journey of a thousand miles begins with one step.", "Lao Tzu")
+    case "streak_3":
+        return ("The scariest moment is always just before you start.", "Stephen King")
+    case "streak_7":
+        return ("You can't wait for inspiration. You have to go after it with a club.", "Jack London")
+    case "streak_14":
+        return ("If you want to be a writer, you must do two things above all others: read a lot and write a lot.", "Stephen King")
+    case "streak_30":
+        return ("I write to discover what I know.", "Flannery O'Connor")
+    case "streak_50":
+        return ("Write hard and clear about what hurts.", "Ernest Hemingway")
+    case "streak_100":
+        return ("Start writing, no matter what. The water does not flow until the faucet is turned on.", "Louis L'Amour")
+    case "streak_365":
+        return ("A year from now you may wish you had started today.", "Karen Lamb")
+    case "lifetime_1":
+        return ("The first draft is just you telling yourself the story.", "Terry Pratchett")
+    case "lifetime_10":
+        return ("A professional writer is an amateur who didn't quit.", "Richard Bach")
+    case "lifetime_25":
+        return ("There is no greater agony than bearing an untold story inside you.", "Maya Angelou")
+    case "lifetime_50":
+        return ("If there's a book that you want to read, but it hasn't been written yet, then you must write it.", "Toni Morrison")
+    case "lifetime_100":
+        return ("A word after a word after a word is power.", "Margaret Atwood")
+    case "lifetime_250":
+        return ("You can always edit a bad page. You can't edit a blank page.", "Jodi Picoult")
+    case "lifetime_500":
+        return ("Don't tell me the moon is shining; show me the glint of light on broken glass.", "Anton Chekhov")
+    case "lifetime_1000":
+        return ("The purpose of a writer is to keep civilization from destroying itself.", "Albert Camus")
+    default:
+        return ("Keep writing. Your story matters.", "Meanwhile")
     }
 }
 

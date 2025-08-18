@@ -43,13 +43,33 @@ private struct WritingModeTag: View {
     var body: some View {
         Text(entry.writingModeDisplayName())
             .font(.subheadline.weight(.semibold))
-            .foregroundColor(.white)
+            .foregroundColor(textColor)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background(
                 Capsule()
-                    .fill(entry.writingMode == .dailyHabit ? themeManager.currentTheme.accent : .orange)
+                    .fill(modeColor)
             )
+    }
+    
+    private var modeColor: Color {
+        switch entry.writingMode {
+        case .dailyHabit:
+            return Color(hex: "#084708") // Static green for Daily Habit
+        case .storyteller:
+            return .orange
+        case .freewrite:
+            return .purple
+        }
+    }
+    
+    private var textColor: Color {
+        switch entry.writingMode {
+        case .dailyHabit:
+            return .white // Always white text for Daily Habit
+        default:
+            return themeManager.currentTheme.text
+        }
     }
 }
 
@@ -70,6 +90,10 @@ private struct EntryPromptSection: View {
                 .background(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .fill(themeManager.currentTheme.elementBackground)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .stroke(themeManager.currentTheme.accent, lineWidth: 1)
+                        )
                 )
         }
     }
@@ -92,6 +116,10 @@ private struct ContentSectionView: View {
                 .background(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .fill(themeManager.currentTheme.elementBackground)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .stroke(themeManager.currentTheme.accent, lineWidth: 1)
+                        )
                 )
         }
     }
@@ -105,18 +133,38 @@ private struct EntryWordCount: View {
     
     var body: some View {
         Text("Word count: \(count)")
-            .foregroundColor(themeManager.currentTheme.text)
+            .foregroundColor(textColor)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background(
                 Capsule()
-                    .fill(entry.writingMode == .dailyHabit ? themeManager.currentTheme.accent : .orange)
+                    .fill(modeColor)
             )
+    }
+    
+    private var modeColor: Color {
+        switch entry.writingMode {
+        case .dailyHabit:
+            return Color(hex: "#084708") // Static green for Daily Habit
+        case .storyteller:
+            return .orange
+        case .freewrite:
+            return .purple
+        }
+    }
+    
+    private var textColor: Color {
+        switch entry.writingMode {
+        case .dailyHabit:
+            return .white // Always white text for Daily Habit
+        default:
+            return themeManager.currentTheme.text
+        }
     }
 }
 
-// MARK: - Action Buttons
-private struct ActionButtonsView: View {
+// MARK: - Floating Action Toolbar
+private struct FloatingActionToolbar: View {
     let entry: WritingEntry
     @Binding var isFavorite: Bool
     @Binding var isSharePresented: Bool
@@ -125,31 +173,40 @@ private struct ActionButtonsView: View {
     @EnvironmentObject var viewModel: WritingViewModel
     
     var body: some View {
-        HStack(spacing: 30) {
+        HStack(spacing: 0) {
+            // Delete button
             Button(action: {
                 print("Delete button tapped")
                 showDeleteAlert = true
             }) {
-                ActionButtonContent(
-                    imageName: "trash",
-                    text: "Delete",
-                    color: .red
-                )
-                .environmentObject(themeManager)
+                Image(systemName: "trash")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundColor(.red)
+                    .frame(width: 44, height: 44)
             }
             
+            // Divider
+            Rectangle()
+                .fill(themeManager.currentTheme.subtitle.opacity(0.2))
+                .frame(width: 1, height: 24)
+            
+            // Share button
             Button(action: {
                 print("Share button tapped")
                 isSharePresented = true
             }) {
-                ActionButtonContent(
-                    imageName: "square.and.arrow.up",
-                    text: "Share",
-                    color: themeManager.currentTheme.accent
-                )
-                .environmentObject(themeManager)
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundColor(themeManager.currentTheme.accent)
+                    .frame(width: 44, height: 44)
             }
             
+            // Divider
+            Rectangle()
+                .fill(themeManager.currentTheme.subtitle.opacity(0.2))
+                .frame(width: 1, height: 24)
+            
+            // Favorite button
             Button(action: {
                 Task {
                     do {
@@ -160,43 +217,21 @@ private struct ActionButtonsView: View {
                     }
                 }
             }) {
-                ActionButtonContent(
-                    imageName: isFavorite ? "star.fill" : "star",
-                    text: "Favorite",
-                    color: isFavorite ? .yellow : themeManager.currentTheme.subtitle
-                )
-                .environmentObject(themeManager)
+                Image(systemName: isFavorite ? "star.fill" : "star")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundColor(isFavorite ? .yellow : themeManager.currentTheme.subtitle)
+                    .frame(width: 44, height: 44)
             }
         }
-    }
-}
-
-// MARK: - Action Button Content
-private struct ActionButtonContent: View {
-    let imageName: String
-    let text: String
-    let color: Color
-    
-    @EnvironmentObject var themeManager: ThemeManager
-    
-    var body: some View {
-        VStack(spacing: 3) {
-            Image(systemName: imageName)
-                .frame(height: 22)
-                .foregroundColor(color)
-            Text(text)
-                .foregroundColor(color)
-        }
-        .padding(.horizontal, 15)
-        .padding(.vertical, 10)
         .background(
             Capsule()
-                .fill(themeManager.currentTheme.background)
+                .fill(.ultraThinMaterial)
                 .overlay(
                     Capsule()
-                        .stroke(themeManager.currentTheme.accent, lineWidth: 1)
+                        .stroke(themeManager.currentTheme.accent.opacity(0.2), lineWidth: 1)
                 )
         )
+        .shadow(color: .black.opacity(0.1), radius: 8, y: 4)
     }
 }
 
@@ -226,51 +261,118 @@ struct EntryDetailView: View {
     }
     
     var body: some View {
-        let a = ZStack {
+        ZStack(alignment: .topTrailing) {
             themeManager.effectiveTheme.background
             
             VStack(alignment: .leading, spacing: 0) {
-                DragIndicatorBar()
-                
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        EntryHeaderView(entry: entry)
-                        EntryPromptSection(prompt: entry.prompt)
-                        ContentSectionView(entry: entry)
-                        EntryWordCount(entry: entry, count: recalculatedWordCount)
-                        
-                        Spacer(minLength: 32)
+                // Mac-specific: Close button in top right, matching Milestone modal
+                #if os(macOS) || targetEnvironment(macCatalyst)
+                HStack {
+                    Spacer()
+                    Button(action: { dismiss() }) {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 28))
+                            .foregroundColor(themeManager.currentTheme.subtitle.opacity(0.6))
+                            .background(Circle().fill(themeManager.currentTheme.background.opacity(0.6)))
                     }
-                    .padding(.top, 24)
-                    .padding(.horizontal)
-                    .padding(.bottom, 32)
+                    .padding()
                 }
+                .padding(.top, 12)
+                #endif
+                
+                // Remove handlebar (drag indicator) for Mac
+                #if !(os(macOS) || targetEnvironment(macCatalyst))
+                DragIndicatorBar()
+                #endif
+                
+                VStack(alignment: .leading, spacing: 12) {
+                    EntryHeaderView(entry: entry)
+                    EntryPromptSection(prompt: entry.prompt)
+                    ContentSectionView(entry: entry)
+                    // Move Word Count pill to the right
+                    HStack {
+                        Spacer()
+                        EntryWordCount(entry: entry, count: recalculatedWordCount)
+                    }
+                    Spacer(minLength: 32)
+                }
+                .padding(.top, 24)
+                .padding(.horizontal)
+                .padding(.bottom, 32)
+                
+                #if os(macOS) || targetEnvironment(macCatalyst)
+                // Mac: Control bar as bottom row
+                HStack(spacing: 24) {
+                    Button(action: { showDeleteAlert = true }) {
+                        Image(systemName: "trash")
+                            .foregroundColor(.red)
+                    }
+                    Button(action: { isSharePresented = true }) {
+                        Image(systemName: "square.and.arrow.up")
+                            .foregroundColor(themeManager.currentTheme.accent)
+                    }
+                    Button(action: { isFavorite.toggle(); Task { try? await viewModel.toggleFavorite(for: entry) } }) {
+                        Image(systemName: isFavorite ? "star.fill" : "star")
+                            .foregroundColor(isFavorite ? .yellow : themeManager.currentTheme.subtitle)
+                    }
+                    if entry.canEdit() {
+                        Button(action: {
+                            viewModel.setEditingEntry(entry)
+                            showEditView = true
+                        }) {
+                            Image(systemName: "pencil")
+                                .foregroundColor(themeManager.currentTheme.accent)
+                        }
+                    }
+                    Spacer()
+                }
+                .padding(.horizontal)
+                .padding(.bottom, 16)
+                #else
+                // iOS: Floating control bar overlay
+                Spacer()
+                #endif
             }
-            
+        }
+        #if !(os(macOS) || targetEnvironment(macCatalyst))
+        // iOS: Floating control bar overlay
+        .overlay(
             VStack {
                 Spacer()
-                ActionButtonsView(
-                    entry: entry,
-                    isFavorite: $isFavorite,
-                    isSharePresented: $isSharePresented,
-                    showDeleteAlert: $showDeleteAlert
-                )
-                .environmentObject(themeManager)
-                .environmentObject(viewModel)
-                .padding(.bottom, 24)
-            }
-        }
-        .toolbar {
-            if showEditButton {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Edit") {
-                        viewModel.setEditingEntry(entry)
-                        showEditView = true
+                HStack(spacing: 24) {
+                    Button(action: { showDeleteAlert = true }) {
+                        Image(systemName: "trash")
+                            .foregroundColor(.red)
+                    }
+                    Button(action: { isSharePresented = true }) {
+                        Image(systemName: "square.and.arrow.up")
+                            .foregroundColor(themeManager.currentTheme.accent)
+                    }
+                    Button(action: { isFavorite.toggle(); Task { try? await viewModel.toggleFavorite(for: entry) } }) {
+                        Image(systemName: isFavorite ? "star.fill" : "star")
+                            .foregroundColor(isFavorite ? .yellow : themeManager.currentTheme.subtitle)
+                    }
+                    if entry.canEdit() {
+                        Button(action: {
+                            viewModel.setEditingEntry(entry)
+                            showEditView = true
+                        }) {
+                            Image(systemName: "pencil")
+                                .foregroundColor(themeManager.currentTheme.accent)
+                        }
                     }
                 }
+                .padding(.horizontal, 32)
+                .padding(.vertical, 18)
+                .background(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(themeManager.currentTheme.elementBackground)
+                        .shadow(color: .black.opacity(0.12), radius: 12, y: 2)
+                )
+                .padding(.bottom, 24)
             }
-        }
-        .edgesIgnoringSafeArea(.bottom)
+        )
+        #endif
         .sheet(isPresented: $isSharePresented) {
             let itemSource = EntryItemSource(
                 title: "A 'meanwhile' entry from \(entry.date.formatted(date: .long, time: .omitted))",
@@ -287,28 +389,23 @@ struct EntryDetailView: View {
         } message: {
             Text("Are you sure you want to delete this entry? This action cannot be undone.")
         }
-
-        if #available(iOS 26.0, *) {
-            a.fullScreenCover(isPresented: $showEditView) {
-                if let editingEntry = viewModel.editingEntry {
-                    NavigationStack {
-                        WritingView(
-                            prompt: editingEntry.prompt,
-                            content: editingEntry.content,
-                            onSave: { updatedEntry in
-                                Task {
-                                    try? await viewModel.updateEntry(entry: editingEntry, newContent: updatedEntry.content)
-                                    showEditView = false
-                                }
+        .fullScreenCover(isPresented: $showEditView) {
+            if let editingEntry = viewModel.editingEntry {
+                NavigationStack {
+                    WritingView(
+                        prompt: editingEntry.prompt,
+                        content: editingEntry.content,
+                        onSave: { updatedEntry in
+                            Task {
+                                try? await viewModel.updateEntry(entry: editingEntry, newContent: updatedEntry.content)
+                                showEditView = false
                             }
-                        )
-                        .environmentObject(themeManager)
-                        .environmentObject(viewModel)
-                    }
+                        }
+                    )
+                    .environmentObject(themeManager)
+                    .environmentObject(viewModel)
                 }
             }
-        } else {
-            a
         }
     }
     

@@ -6,12 +6,87 @@ private struct WritingModeIndicator: View {
     var body: some View {
         Text(entry.writingModeDisplayName())
             .font(.caption2.weight(.semibold))
-            .foregroundColor(.white)
+            .foregroundColor(textColor)
             .padding(.horizontal, 8)
             .padding(.vertical, 2)
             .background(
                 Capsule()
-                    .fill(entry.writingMode == .dailyHabit ? themeManager.currentTheme.accent : .orange)
+                    .fill(modeColor)
+            )
+    }
+    
+    private var modeColor: Color {
+        switch entry.writingMode {
+        case .dailyHabit:
+            return Color(hex: "#084708") // Static green for Daily Habit
+        case .storyteller:
+            return .orange
+        case .freewrite:
+            return .purple
+        }
+    }
+    
+    private var textColor: Color {
+        switch entry.writingMode {
+        case .dailyHabit:
+            return .white // Always white text for Daily Habit
+        default:
+            return themeManager.currentTheme.text
+        }
+    }
+}
+
+private struct GenreIndicator: View {
+    let entry: WritingEntry
+    @EnvironmentObject var themeManager: ThemeManager
+    
+    private var displayGenre: String {
+        if let genreString = entry.genre1, let genre = PromptGenre(rawValue: genreString) {
+            return genre.displayName
+        } else {
+            return "Legacy"
+        }
+    }
+    
+    var body: some View {
+        Text(displayGenre)
+            .font(.caption2.weight(.semibold))
+            .foregroundColor(themeManager.currentTheme.text)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 2)
+            .background(
+                Capsule()
+                    .fill(themeManager.currentTheme.elementBackground)
+                    .overlay(
+                        Capsule()
+                            .stroke(themeManager.currentTheme.accent.opacity(0.3), lineWidth: 1)
+                    )
+            )
+    }
+}
+
+private struct WordCountIndicator: View {
+    let entry: WritingEntry
+    @EnvironmentObject var themeManager: ThemeManager
+    
+    private var calculatedWordCount: Int {
+        let components = entry.content.components(separatedBy: .whitespacesAndNewlines)
+        return components.filter { !$0.isEmpty }.count
+    }
+    
+    var body: some View {
+        Text("\(calculatedWordCount) words")
+            .font(.caption2.weight(.semibold))
+            .foregroundColor(themeManager.currentTheme.text)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 2)
+            .background(
+                Capsule()
+                    .fill(themeManager.currentTheme.elementBackground)
+                    .overlay(
+                        Capsule()
+                            .stroke(themeManager.currentTheme.accent.opacity(0.3), lineWidth: 1)
+                    )
             )
     }
 }
@@ -34,7 +109,7 @@ struct EntryRowView: View {
                 .background(themeManager.currentTheme.subtitle.opacity(0.2))
                 .padding(.vertical, 4)
             
-            // Preview of content (now more prominent)
+            // Preview of content (keep this)
             let previewText = entry.content.prefix(100).trimmingCharacters(in: .whitespacesAndNewlines)
             if !previewText.isEmpty {
                 Text(previewText)
@@ -43,11 +118,12 @@ struct EntryRowView: View {
                     .lineLimit(2)
             }
             
-            // Prompt row (now less prominent)
-            Text(entry.prompt)
-                .font(.subheadline)
-                .foregroundColor(themeManager.currentTheme.subtitle)
-                .lineLimit(2)
+            // Three pills row: Genre and Word Count
+            HStack(spacing: 8) {
+                GenreIndicator(entry: entry)
+                WordCountIndicator(entry: entry)
+                Spacer()
+            }
         }
         .padding(.vertical, 12)
         .padding(.horizontal, 16)
@@ -66,5 +142,5 @@ struct EntryRowView: View {
 }
 
 #Preview {
-    EntryRowView(entry: WritingEntry(date: Date(), prompt: "Sample Prompt", content: "This is a sample entry content. This is what a prompt might look like when viewed in the live app"))
+    EntryRowView(entry: WritingEntry(date: Date(), prompt: "Sample Prompt", content: "This is a sample entry content. This is what a prompt might look like when viewed in the live app", genre1: "Personal"))
 }

@@ -1,24 +1,28 @@
 import SwiftUI
 
-private enum TestingDestination: Hashable, Identifiable {
+extension Bundle {
+    var isDebugBuild: Bool {
+        #if DEBUG
+        return true
+        #else
+        return false
+        #endif
+    }
+}
+
+#if DEBUG
+enum TestDestination: Hashable {
     case promptGeneration
     case cachedPrompts
-    case safeAreaTest
-    
-    var id: Self { self }
+    case safeArea
 }
+#endif
 
 struct SettingsView: View {
     @EnvironmentObject var themeManager: ThemeManager
     @EnvironmentObject var viewModel: WritingViewModel
-    @AppStorage("writingMode") private var writingMode = WritingEntry.WritingMode.dailyHabit
-    @AppStorage("maxWordCount") private var maxWordCount: Int = 100
-    @State private var showModeChangeToast = false
-    @State private var toastMessage = ""
-    @State private var showModeExplanationSheet = false
-    @AppStorage("hasSeenModeExplanation") private var hasSeenModeExplanation = false
     
-    // Reminder state
+    // Writing settings
     @AppStorage("reminderEnabled") private var reminderEnabled = false
     @AppStorage("reminderTime") private var reminderTimeString = "19:00"
     @State private var reminderTimeDate: Date = {
@@ -27,534 +31,230 @@ struct SettingsView: View {
         return formatter.date(from: UserDefaults.standard.string(forKey: "reminderTime") ?? "19:00") ?? Date()
     }()
     
-    // Reset data alert state
-    @State private var showResetDataAlert = false
-    
-    // iCloud Section States
+    // iCloud settings
     @State private var isBackingUp = false
     @State private var isRestoring = false
     @State private var showCloudWarning = false
-    @State private var showCloudDetails = false
+    @State private var showBackupSuccess = false
+    @State private var showRestoreError = false
+    @State private var backupSuccessMessage = ""
+    @State private var restoreErrorMessage = ""
+    
+    // Alerts
+    @State private var showAppleIntelligenceAlert = false
+    @State private var showOnboardingResetAlert = false
 
-    #if DEBUG
-    @State private var testingDestination: TestingDestination?
-    #endif
-
-    var writingSection: some View {
-        WritingSectionView(
-            writingMode: $writingMode,
-            maxWordCount: $maxWordCount,
-            hasSeenModeExplanation: $hasSeenModeExplanation,
-            showModeExplanationSheet: $showModeExplanationSheet,
-            showToast: showToast
-        )
-        .environmentObject(themeManager)
-    }
-    
-    var reminderSection: some View {
-        ReminderSectionView(
-            reminderEnabled: $reminderEnabled,
-            reminderTimeDate: $reminderTimeDate,
-            reminderTimeString: $reminderTimeString
-        )
-        .environmentObject(themeManager)
-        .listRowInsets(EdgeInsets())
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
-    }
-    
-    var appearanceSection: some View {
-        AppearanceSectionView()
-            .environmentObject(themeManager)
-    }
-    
-    var mergedICloudSection: some View {
-        Section {
-            VStack(spacing: 12) {
-                ICloudSectionView(
-                    useCloudStorage: viewModel.useCloudSyncBinding,
-                    showCloudWarning: $showCloudWarning,
-                    isBackingUp: $isBackingUp,
-                    isRestoring: $isRestoring,
-                    backupAction: {
-                        Task { await viewModel.backupToCloud() }
-                    },
-                    restoreAction: {
-                        Task { await viewModel.restoreFromCloud() }
-                    }
-                )
-                .environmentObject(themeManager)
-                .environmentObject(viewModel)
-                .padding()
-                .background(themeManager.effectiveTheme.elementBackground)
-                .cornerRadius(10)
-                .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
-                
-                Button(action: { showCloudDetails = true }) {
+    var body: some View {
+        ZStack {
+            themeManager.effectiveTheme.background.ignoresSafeArea()
+            Form {
+                // Writing Section
+                Section {
+                    // Daily Writing Unlock
                     HStack {
-                        Image(systemName: "icloud")
+                        Image(systemName: "info.circle")
                             .foregroundColor(themeManager.effectiveTheme.accent)
-                        Text("iCloud Details")
+                        Text("Daily Writing Unlock:")
                             .foregroundColor(themeManager.effectiveTheme.text)
                         Spacer()
-                        Image(systemName: "chevron.right")
-                            .foregroundColor(themeManager.effectiveTheme.subtitle)
+                        Text(dailyWritingUnlockText)
+                            .foregroundColor(dailyWritingUnlockColor)
+                            .fontWeight(.medium)
                     }
-                    .padding()
-                    .background(themeManager.effectiveTheme.elementBackground)
-                    .cornerRadius(10)
-                    .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        showAppleIntelligenceAlert = true
+                    }
+                    
+                    // Reminder Toggle
+                    Toggle("Enable Daily Reminder", isOn: $reminderEnabled)
+                        .tint(themeManager.effectiveTheme.accent)
+                    
+                    // Reminder Time Picker
+                    if reminderEnabled {
+                        DatePicker("Reminder Time", selection: $reminderTimeDate, displayedComponents: .hourAndMinute)
+                    }
+                } header: {
+                    Text("Writing")
+                } footer: {
+                    Text("Daily Habit mode gives you one unique prompt per day. Once you complete your daily writing, the next prompt will unlock tomorrow. This helps you build a consistent writing habit and avoid prompt overload.")
                 }
-            }
-            .padding(.vertical, 4)
-        } header: {
-            HStack {
-                Spacer()
-                Text("Data & iCloud")
-                    .font(.headline)
-                    .padding(.vertical, 4)
-                    .padding(.horizontal, 12)
-                    .background(themeManager.effectiveTheme.elementBackground)
-                    .clipShape(Capsule())
-                    .foregroundColor(themeManager.effectiveTheme.title)
-                Spacer()
-            }
-            .padding(.bottom, 8)
-        }
-        .listRowInsets(EdgeInsets())
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
-    }
-    
-    #if DEBUG
-    var testingSection: some View {
-        TestingSectionView(destination: $testingDestination)
-            .environmentObject(themeManager)
-    }
-    #endif
-    
-    var informationSection: some View {
-        InformationSectionView()
-            .environmentObject(viewModel)
-            .environmentObject(themeManager)
-    }
-    
-    var body: some View {
-        NavigationStack {
-            List {
-                writingSection
-                reminderSection
-                appearanceSection
-                mergedICloudSection
-                #if DEBUG
-                testingSection
-                #endif
-                informationSection
+                .listRowBackground(themeManager.effectiveTheme.elementBackground)
+                
+                // Appearance Section
+                Section("Appearance") {
+                    NavigationLink {
+                        ThemeSelectionView()
+                            .environmentObject(themeManager)
+                    } label: {
+                        HStack {
+                            Text("Theme")
+                            Spacer()
+                            Text(themeManager.currentTheme.displayName)
+                                .foregroundColor(themeManager.effectiveTheme.accent)
+                        }
+                    }
+                }
+                .listRowBackground(themeManager.effectiveTheme.elementBackground)
+                
+                // iCloud Section
+                Section("iCloud") {
+                    Toggle("Use iCloud Sync", isOn: viewModel.useCloudSyncBinding)
+                        .tint(themeManager.effectiveTheme.accent)
+                    
+                    NavigationLink("View iCloud Details") {
+                        CloudDetailsView()
+                            .environmentObject(themeManager)
+                            .environmentObject(viewModel)
+                    }
+                    
+                    Button("Backup to iCloud") {
+                        isBackingUp = true
+                        Task {
+                            await viewModel.backupToCloud()
+                            isBackingUp = false
+                        }
+                    }
+                    .disabled(isBackingUp || isRestoring)
+                    
+                    Button("Restore from iCloud") {
+                        isRestoring = true
+                        Task {
+                            await viewModel.restoreFromCloud()
+                            isRestoring = false
+                        }
+                    }
+                    .disabled(isBackingUp || isRestoring)
+                }
+                .listRowBackground(themeManager.effectiveTheme.elementBackground)
+                
+                // Information Section
+                Section("Information") {
+                    NavigationLink("About") {
+                        AboutInspirationView()
+                            .environmentObject(themeManager)
+                    }
+                    
+                    NavigationLink("Privacy Policy") {
+                        PrivacyPolicyView()
+                            .environmentObject(themeManager)
+                    }
+                    
+                    NavigationLink("Terms of Service") {
+                        TermsOfServiceView()
+                            .environmentObject(themeManager)
+                    }
+                    
+                    NavigationLink("Credits") {
+                        CreditsView()
+                            .environmentObject(themeManager)
+                    }
+                }
+                .listRowBackground(themeManager.effectiveTheme.elementBackground)
+                
+                // Development Section (Debug builds only)
+                if Bundle.main.isDebugBuild {
+                    Section("Development") {
+                        NavigationLink("Development") {
+                            DevelopmentView()
+                                .environmentObject(themeManager)
+                                .environmentObject(viewModel)
+                        }
+                    }
+                    .listRowBackground(themeManager.effectiveTheme.elementBackground)
+                }
             }
             .scrollContentBackground(.hidden)
-            .listStyle(.grouped)
-            .background(themeManager.effectiveTheme.background)
-            .navigationTitle("Settings")
-            .navigationDestination(isPresented: $showCloudDetails) {
-                CloudDetailsView()
-                    .environmentObject(themeManager)
-                    .environmentObject(viewModel)
-            }
-            .navigationDestination(item: $testingDestination) { destination in
-                switch destination {
-                case .promptGeneration:
-                    if #available(iOS 26.0, *) {
-                        PromptGenerationTestView()
-                    } else {
-                        Text("Requires iOS 26 or later.")
-                    }
-                case .cachedPrompts:
-                    CachedPromptsDebugView()
-                        .environmentObject(themeManager)
-                case .safeAreaTest:
-                    SafeAreaTestView()
-                        .environmentObject(themeManager)
-                }
-            }
         }
-        .alert(toastMessage, isPresented: $showModeChangeToast) {
-            Button("OK", role: .cancel) { }
-        }
-        .sheet(isPresented: $showModeExplanationSheet, onDismiss: {
-            hasSeenModeExplanation = true
-            showToast(message: "Writing mode changed to \(writingMode.displayName)")
-        }) {
-            ModeExplanationView()
-        }
-        .alert("Reset All Data?", isPresented: $showResetDataAlert, actions: {
-            Button("Cancel", role: .cancel) { }
-            Button("Reset", role: .destructive) {
-                Task {
-                    await viewModel.clearEntries()
-                }
-            }
-        }, message: {
-            Text("This will permanently delete all entries, settings, and progress. This action cannot be undone.")
-        })
-        .onAppear {
-            reminderTimeDate = getReminderTimeDate()
-        }
-        .onChange(of: reminderTimeDate) { _, newDate in
-            setReminderTime(newDate)
-        }
-        .onChange(of: reminderEnabled) { _, isEnabled in
-            setReminderTime(reminderTimeDate)
-            if isEnabled {
-                NotificationManager.shared.requestAuthorization()
-            }
-        }
-    }
-
-    // MARK: - Helper Methods
-
-    private func showToast(message: String) {
-        self.toastMessage = message
-        self.showModeChangeToast = true
-    }
-    
-    private func getReminderTimeDate() -> Date {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm"
-        return formatter.date(from: reminderTimeString) ?? Date()
-    }
-
-    private func setReminderTime(_ date: Date) {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm"
-        reminderTimeString = formatter.string(from: date)
-        NotificationManager.shared.scheduleDailyReminder(at: date, enabled: reminderEnabled)
-    }
-}
-
-// MARK: - Section Views
-
-private struct AppearanceSectionView: View {
-    @EnvironmentObject var themeManager: ThemeManager
-    
-    var body: some View {
-        Section {
-            NavigationLink {
-                ThemeSelectionView()
-                    .environmentObject(themeManager)
-            } label: {
-                HStack {
-                    Text("Theme")
-                        .foregroundColor(themeManager.effectiveTheme.text)
-                    Spacer()
-                    Text(themeManager.currentTheme.displayName)
-                        .foregroundColor(themeManager.effectiveTheme.subtitle)
-                        .font(.caption)
-                }
-            }
-            .padding()
-            .background(themeManager.effectiveTheme.elementBackground)
-            .cornerRadius(10)
-            .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
-        } header: {
-            HStack {
-                Spacer()
-                Text("Appearance")
-                    .font(.headline)
-                    .padding(.vertical, 4)
-                    .padding(.horizontal, 12)
-                    .background(themeManager.effectiveTheme.elementBackground)
-                    .clipShape(Capsule())
-                    .foregroundColor(themeManager.effectiveTheme.title)
-                Spacer()
-            }
-            .padding(.bottom, 8)
-        }
-        .listRowInsets(EdgeInsets())
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
-    }
-}
-
-#if DEBUG
-private struct TestingSectionView: View {
-    @EnvironmentObject var themeManager: ThemeManager
-    @Binding var destination: TestingDestination?
-    @State private var showingClearCacheAlert = false
-    @State private var alertMessage = ""
-    
-    var body: some View {
-        Section {
-            VStack(alignment: .leading, spacing: 0) {
-                Button(action: { destination = .promptGeneration }) {
-                    HStack {
-                        Text("Prompt Generation Test")
-                        Spacer()
-                    }
-                    .padding()
-                    .contentShape(Rectangle())
-                }
-                
-                Divider()
-                    .padding(.horizontal)
-                
-                Button(action: { destination = .cachedPrompts }) {
-                    HStack {
-                        Text("View Cached Prompts")
-                        Spacer()
-                    }
-                    .padding()
-                    .contentShape(Rectangle())
-                }
-                
-                Divider()
-                    .padding(.horizontal)
-                
-                Button(action: { destination = .safeAreaTest }) {
-                    HStack {
-                        Text("Safe Area Test")
-                        Spacer()
-                    }
-                    .padding()
-                    .contentShape(Rectangle())
-                }
-                
-                Divider()
-                    .padding(.horizontal)
-                
-                Button(action: {
-                    PromptManager.shared.clearAllPrompts()
-                    alertMessage = "All cached prompts have been cleared."
-                    showingClearCacheAlert = true
-                }) {
-                    HStack {
-                        Text("Clear All Cached Prompts")
-                            .foregroundColor(.red)
-                        Spacer()
-                    }
-                    .padding()
-                    .contentShape(Rectangle())
-                }
-            }
-            .buttonStyle(PlainButtonStyle())
-            .background(themeManager.effectiveTheme.elementBackground)
-            .cornerRadius(10)
-            .shadow(color: .black.opacity(0.05), radius: 3, y: 2)
-            
-        } header: {
-            HStack {
-                Spacer()
-                Text("Testing")
-                    .font(.headline)
-                    .padding(.vertical, 4)
-                    .padding(.horizontal, 12)
-                    .background(themeManager.effectiveTheme.elementBackground)
-                    .clipShape(Capsule())
-                    .foregroundColor(themeManager.effectiveTheme.title)
-                Spacer()
-            }
-            .padding(.bottom, 8)
-        }
-        .listRowInsets(EdgeInsets())
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
-        .foregroundColor(themeManager.effectiveTheme.text)
-        .alert("Cache Cleared", isPresented: $showingClearCacheAlert) {
-            Button("OK", role: .cancel) { }
-        } message: {
-            Text(alertMessage)
-        }
-    }
-}
-
-private struct SafeAreaTestView: View {
-    @EnvironmentObject var themeManager: ThemeManager
-    @State private var testMode = 0
-    
-    var body: some View {
-        Group {
-            switch testMode {
-            case 0:
-                // Original approach
-                ZStack {
-                    Color.red
-                        .ignoresSafeArea(.all)
-                    
-                    VStack {
-                        Text("Test Mode 0: Original")
-                            .font(.title)
-                            .foregroundColor(.white)
-                        
-                        Text("Basic ignoresSafeArea(.all)")
-                            .foregroundColor(.white)
-                            .padding()
-                    }
-                }
-                
-            case 1:
-                // Try with explicit edges
-                ZStack {
-                    Color.blue
-                        .ignoresSafeArea(.all, edges: .all)
-                    
-                    VStack {
-                        Text("Test Mode 1: Explicit Edges")
-                            .font(.title)
-                            .foregroundColor(.white)
-                        
-                        Text("ignoresSafeArea(.all, edges: .all)")
-                            .foregroundColor(.white)
-                            .padding()
-                    }
-                }
-                
-            case 2:
-                // Try without navigation
-                Color.green
-                    .ignoresSafeArea(.all)
-                    .overlay(
-                        VStack {
-                            Text("Test Mode 2: No Navigation")
-                                .font(.title)
-                                .foregroundColor(.white)
-                            
-                            Text("Removed ZStack, using overlay")
-                                .foregroundColor(.white)
-                                .padding()
-                        }
-                    )
-                
-            case 3:
-                // Try with frame
-                Color.purple
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .ignoresSafeArea(.all)
-                    .overlay(
-                        VStack {
-                            Text("Test Mode 3: With Frame")
-                                .font(.title)
-                                .foregroundColor(.white)
-                            
-                            Text("Added explicit frame before ignoresSafeArea")
-                                .foregroundColor(.white)
-                                .padding()
-                        }
-                    )
-            case 4:
-                // Try with deprecated edgesIgnoringSafeArea
-                ZStack {
-                    Color.orange
-                        .edgesIgnoringSafeArea(.all)
-                    
-                    VStack {
-                        Text("Test Mode 4: Legacy API")
-                            .font(.title)
-                            .foregroundColor(.white)
-                        
-                        Text("Using deprecated .edgesIgnoringSafeArea(.all)")
-                            .foregroundColor(.white)
-                            .padding()
-                    }
-                }
-                
-            default:
-                // Fallback
-                Color.gray
-                    .ignoresSafeArea(.all)
-                    .overlay(
-                        Text("Unknown test mode")
-                            .foregroundColor(.white)
-                    )
-            }
-        }
-        .navigationTitle("Safe Area Test")
+        .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                Button("Next (\(testMode))") {
-                    testMode = (testMode + 1) % 5
+        .tint(themeManager.effectiveTheme.accent)
+        .onChange(of: reminderEnabled) { oldValue, newValue in
+            // Immediately schedule or cancel notifications when toggle changes
+            // TODO: Add push notification functionality
+            Task {
+                if newValue {
+                    // Check if we have notification permissions
+                    NotificationManager.shared.checkAuthorizationStatus { isAuthorized in
+                        if !isAuthorized {
+                            // Request permissions if not authorized
+                            NotificationManager.shared.requestAuthorization()
+                        }
+                    }
+                    
+                    // Schedule notification for the current reminder time
+                    NotificationManager.shared.scheduleDailyReminder(
+                        at: reminderTimeDate,
+                        enabled: true
+                    )
+                } else {
+                    // Cancel notifications
+                    NotificationManager.shared.scheduleDailyReminder(
+                        at: reminderTimeDate,
+                        enabled: false
+                    )
                 }
-                .foregroundColor(.white)
             }
         }
+        .onChange(of: reminderTimeDate) { oldValue, newValue in
+            // Update notification time if reminders are enabled
+            if reminderEnabled {
+                Task {
+                    NotificationManager.shared.scheduleDailyReminder(
+                        at: newValue,
+                        enabled: true
+                    )
+                }
+            }
+        }
+        .alert("Daily Habit Writing", isPresented: $showAppleIntelligenceAlert) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Daily Habit mode gives you one unique prompt per day. Once you complete your daily writing, the next prompt will unlock tomorrow. This helps you build a consistent writing habit and avoid prompt overload.")
+        }
     }
-}
-#endif
-
-// MARK: - Debug Views
-
-#if DEBUG
-private struct CachedPromptsDebugView: View {
-    @EnvironmentObject var themeManager: ThemeManager
-    @StateObject private var promptManager = PromptManager.shared
     
-    var body: some View {
-        List {
-            ForEach(PromptGenre.allCases) { genre in
-                Section(genre.rawValue) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Cached Prompt:")
-                            .font(.caption)
-                            .foregroundColor(themeManager.effectiveTheme.subtitle)
-                        
-                        Text(promptManager.getPrompt(for: genre))
-                            .font(.body)
-                            .foregroundColor(themeManager.effectiveTheme.text)
-                            .padding(12)
-                            .background(themeManager.effectiveTheme.elementBackground)
-                            .cornerRadius(8)
-                        
-                        Text("Fallback Prompt:")
-                            .font(.caption)
-                            .foregroundColor(themeManager.effectiveTheme.subtitle)
-                            .padding(.top, 4)
-                        
-                        Text(genre.fallbackPrompt)
-                            .font(.body)
-                            .foregroundColor(themeManager.effectiveTheme.subtitle)
-                            .italic()
-                            .padding(12)
-                            .background(themeManager.effectiveTheme.background)
-                            .cornerRadius(8)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 8)
-                                    .stroke(themeManager.effectiveTheme.subtitle.opacity(0.3), lineWidth: 1)
-                            )
-                        
-                        Text("Meta Prompt (AI Instruction):")
-                            .font(.caption)
-                            .foregroundColor(themeManager.effectiveTheme.subtitle)
-                            .padding(.top, 4)
-                        
-                        Text(genre.metaPrompt)
-                            .font(.caption)
-                            .foregroundColor(themeManager.effectiveTheme.subtitle)
-                            .padding(8)
-                            .background(themeManager.effectiveTheme.background)
-                            .cornerRadius(6)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 6)
-                                    .stroke(themeManager.effectiveTheme.subtitle.opacity(0.2), lineWidth: 1)
-                            )
-                    }
-                    .padding(.vertical, 4)
-                }
-            }
+    // MARK: - Computed Properties
+    
+    private var dailyWritingUnlockText: String {
+        let hasWritten = viewModel.hasWrittenToday
+        
+        if !hasWritten {
+            return "Available Now"
+        } else {
+            return timeUntilNextDay
         }
-        .scrollContentBackground(.hidden)
-        .background(themeManager.effectiveTheme.background)
-        .navigationTitle("Cached Prompts")
-        .navigationBarTitleDisplayMode(.large)
-        .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                Button("Refresh") {
-                    Task {
-                        await promptManager.generateDailyPromptsIfNeeded()
-                    }
-                }
-                .foregroundColor(themeManager.effectiveTheme.accent)
-            }
+    }
+    
+    private var dailyWritingUnlockColor: Color {
+        if viewModel.hasWrittenToday {
+            return themeManager.effectiveTheme.accent
+        } else {
+            return themeManager.effectiveTheme.subtitle
+        }
+    }
+    
+    private var timeUntilNextDay: String {
+        let calendar = Calendar.current
+        let now = Date()
+        
+        // Get tomorrow at midnight
+        guard let tomorrow = calendar.date(byAdding: .day, value: 1, to: now),
+              let tomorrowMidnight = calendar.date(bySettingHour: 0, minute: 0, second: 0, of: tomorrow) else {
+            return "Available"
+        }
+        
+        let timeInterval = tomorrowMidnight.timeIntervalSince(now)
+        let hours = Int(timeInterval) / 3600
+        let minutes = Int(timeInterval) % 3600 / 60
+        
+        if hours > 0 {
+            return "in \(hours) hour\(hours == 1 ? "" : "s")"
+        } else if minutes > 0 {
+            return "in \(minutes) minute\(minutes == 1 ? "" : "s")"
+        } else {
+            return "Available"
         }
     }
 }
-#endif
 

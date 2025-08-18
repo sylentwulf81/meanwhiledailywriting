@@ -29,6 +29,7 @@ public class ThemeManager: ObservableObject {
         let twinPeaksTheme = TwinPeaksTheme()
         let mulhollandTheme = MulhollandTheme()
         let pacificTheme = PacificTheme()
+        let blueVelvetTheme = BlueVelvetTheme()
         
         themes[systemTheme.id] = systemTheme
         themes[meanwhileTheme.id] = meanwhileTheme
@@ -41,6 +42,7 @@ public class ThemeManager: ObservableObject {
         themes[twinPeaksTheme.id] = twinPeaksTheme
         themes[mulhollandTheme.id] = mulhollandTheme
         themes[pacificTheme.id] = pacificTheme
+        themes[blueVelvetTheme.id] = blueVelvetTheme
         
         // Initialize currentTheme with a default
         self.currentTheme = systemTheme

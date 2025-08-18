@@ -10,21 +10,6 @@ import UserNotifications
 import CloudKit
 import UIKit
 
-// A hidden view to pre-warm the keyboard system
-struct KeyboardWarmupView: UIViewRepresentable {
-    func makeUIView(context: Context) -> UITextField {
-        let field = UITextField(frame: .zero)
-        field.isHidden = true
-        field.isUserInteractionEnabled = false
-        DispatchQueue.main.async {
-            field.becomeFirstResponder()
-            field.resignFirstResponder()
-        }
-        return field
-    }
-    func updateUIView(_ uiView: UITextField, context: Context) {}
-}
-
 class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil) -> Bool {
         // Request notification permissions
@@ -68,10 +53,22 @@ struct meanwhileApp: App {
                 .environmentObject(networkMonitor) // Make network status available to all views
                 .preferredColorScheme(themeManager.colorScheme)
                 .onAppear {
+                    // Reset daily habit cache on app launch to ensure fresh state
+                    UserDefaults.standard.removeObject(forKey: "hasDailyHabitEntryForToday")
+                    
+                    // Refresh the daily habit status in the view model
+                    viewModel.refreshDailyHabitStatus()
+                    
                     setupApp()
                 }
                 .onChange(of: scenePhase) { oldPhase, newPhase in
                     guard newPhase == .active else { return }
+                    
+                    // Reset daily habit cache when app becomes active to detect new days
+                    UserDefaults.standard.removeObject(forKey: "hasDailyHabitEntryForToday")
+                    
+                    // Refresh the daily habit status in the view model
+                    viewModel.refreshDailyHabitStatus()
                     
                     if remindersNeedUpdate() {
                         setupNotifications()
@@ -85,31 +82,49 @@ struct meanwhileApp: App {
     }
     
     private func setupApp() {
-        // First, sync habits data as it's the foundation of the app
-        // Use a high priority task to ensure it gets processed quickly
+        // First, check if we have local data before doing any cloud operations
         Task(priority: .high) {
             print("🚀 App initialization started")
             
-            do {
-                print("🔄 Starting initial habits sync...")
-                // Force a habits sync first
-                try await HabitsManager.forceFullSync()
-                print("✅ Initial habits sync completed")
-                
-                // Then sync achievements
-                print("🏆 Syncing achievements...")
-                await AchievementsManager.shared.syncWithCloud()
-                
-                // Clear notification badge
-                NotificationManager.shared.clearBadgeCount()
-                
-                // Post notification to update UI components
-                await MainActor.run {
-                    NotificationCenter.default.post(name: Notification.Name("HabitsDataReset"), object: nil)
-                    print("📱 Notified UI to refresh with synced data")
+            // Check if we have local entries before doing cloud operations
+            let localEntryCount = viewModel.entries.count
+            print("📱 Found \(localEntryCount) entries in local storage")
+            
+            if localEntryCount > 0 {
+                print("📱 Local data exists, skipping initial cloud sync to avoid unnecessary iCloud calls")
+                // Still sync habits and achievements as they're separate from entries
+                do {
+                    print("🔄 Syncing habits data...")
+                    try await HabitsManager.forceFullSync()
+                    print("✅ Habits sync completed")
+                    
+                    print("🏆 Syncing achievements...")
+                    await AchievementsManager.shared.syncWithCloud()
+                } catch {
+                    print("⚠️ Habits sync error: \(error.localizedDescription)")
                 }
-            } catch {
-                print("⚠️ Initial habits sync error: \(error.localizedDescription)")
+            } else {
+                print("📱 No local data found, performing full initialization...")
+                // Only do full cloud sync if we have no local data
+                do {
+                    print("🔄 Starting initial habits sync...")
+                    try await HabitsManager.forceFullSync()
+                    print("✅ Initial habits sync completed")
+                    
+                    print("🏆 Syncing achievements...")
+                    await AchievementsManager.shared.syncWithCloud()
+                } catch {
+                    print("⚠️ Initial habits sync error: \(error.localizedDescription)")
+                }
+            }
+            
+            // Clear notification badge
+            NotificationManager.shared.clearBadgeCount()
+            
+            // Post notification to update UI components
+            await MainActor.run {
+                NotificationCenter.default.post(name: Notification.Name("HabitsDataReset"), object: nil)
+                print("📱 Notified UI to refresh with synced data")
             }
         }
         
@@ -186,9 +201,11 @@ struct meanwhileApp: App {
     
     // Placeholder for setupPrompts async function
     private func setupPrompts() async {
-        if #available(iOS 26.0, *) {
-            await PromptManager.shared.generateDailyPromptsIfNeeded()
-        }
+        // Restore prompt cache from iCloud if available
+        await PromptManager.shared.restorePromptCacheFromCloud()
+        
+        // Check if we need to sync current prompt cache to iCloud
+        await PromptManager.shared.checkAndSyncPromptCache()
     }
 }
 

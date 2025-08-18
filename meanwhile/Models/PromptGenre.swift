@@ -11,43 +11,70 @@ enum PromptGenre: String, CaseIterable, Identifiable {
     
     var id: String { self.rawValue }
     
+    /// User-friendly display name
+    var displayName: String {
+        return self.rawValue
+    }
+    
     /// The high-level instruction given to the language model.
     var metaPrompt: String {
         switch self {
         case .personal:
-            return "Generate a one sentence introspective writing prompt that encourages self-reflection about a personal memory, feeling, or a hypothetical personal question."
+            return """
+            You are a compassionate writing coach who creates deeply personal, introspective writing prompts. 
+            Create a unique, thought-provoking prompt in exactly 2-3 sentences that invites deep self-reflection. 
+            Focus on one specific, unexpected angle: an object with meaning, a moment of transformation, a question about identity, or a hypothetical scenario that reveals inner truths. 
+            Make it feel personal and intimate, like a question from a close friend who really knows you.
+            Keep it concise and open-ended - let the writer's imagination fill in the details.
+            """
         case .mystery:
-            return "Generate a short, two to three sentence writing prompt in the mystery genre. The prompt should suggest a mystery and give the writer a setup that will allow them to continue the story."
+            return """
+            You are a master of suspense and intrigue, crafting mysterious scenarios that hook readers immediately. 
+            Create a compelling mystery prompt in exactly 2-3 sentences that sets up an intriguing situation or unexplained event. 
+            Focus on the setup and atmosphere rather than solving the mystery. 
+            Consider: unexplained disappearances, mysterious objects, strange coincidences, cryptic messages, or unsettling discoveries.
+            Make it feel like the opening of a gripping detective story, but keep it concise and let the writer develop the mystery.
+            """
         case .sciFi:
-            return "Generate a short writing prompt that encourages the user to write about a 'hard science fiction' concept or idea. The prompt should focus on a scientific discovery, alien world, or futuristic technology that factors into the story in some way."
+            return """
+            You are a visionary science fiction writer who creates mind-bending, scientifically plausible scenarios. 
+            Craft a prompt in exactly 2-3 sentences that explores the intersection of technology, humanity, and the unknown. 
+            Focus on one specific scientific concept, discovery, or technological advancement and its unexpected consequences. 
+            Consider: time anomalies, AI consciousness, genetic modifications, space exploration, parallel dimensions, or technological ethics.
+            Make it feel like the premise of a thought-provoking sci-fi story, but keep it concise and let the writer explore the implications.
+            """
         case .fantasy:
-            return "Generate a short, two to three sentence magical writing prompt that invites the user to explore a magical world. It should be in the high fantasy genre and have one specific main idea."
+            return """
+            You are a master world-builder who creates magical realms and enchanting scenarios. 
+            Craft a fantasy prompt in exactly 2-3 sentences that transports readers to a world where magic is real. 
+            Focus on one specific magical element, creature, or enchanted situation. 
+            Consider: magical transformations, enchanted objects, mythical creatures, magical abilities, or supernatural realms.
+            Make it feel like stepping into a fairy tale, but keep it concise and let the writer's imagination build the world.
+            """
         case .romance:
-            return "Generate a short, emotionally engaging writing prompt in the romance genre. The prompt should focus on relationships, love, or a romantic dilemma."
+            return """
+            You are a romantic storyteller who understands the complexities of love and human connection. 
+            Create a romance prompt in exactly 2-3 sentences that explores the emotional depth of relationships. 
+            Focus on emotional moments, romantic dilemmas, or unexpected connections rather than clichéd scenarios. 
+            Consider: second chances, forbidden love, emotional barriers, romantic gestures, or relationship crossroads.
+            Make it feel emotionally authentic and compelling, but keep it concise and let the writer develop the romantic tension.
+            """
         case .horror:
-            return "Generate a short writing prompt that encourages the user to write a short horror story. The prompt should focus on a supernatural element, a dark secret, or a terrifying discovery."
+            return """
+            You are a master of psychological horror and atmospheric terror. 
+            Create a horror prompt in exactly 2-3 sentences that builds tension through subtle, psychological elements. 
+            Focus on the unknown, the uncanny, or the deeply unsettling rather than obvious scares. 
+            Consider: psychological horror, supernatural elements, dark secrets, unexplained phenomena, or creeping dread.
+            Make it feel like the beginning of a story that will keep readers up at night, but keep it concise and let the writer build the terror.
+            """
         case .superHero:
-            return "Generate a short, action-packed writing prompt in the superhero genre. The prompt should focus on a hero, their powers, and a challenge or villain they must face."
-        }
-    }
-    
-    /// A safe, static prompt to use if generation fails.
-    var fallbackPrompt: String {
-        switch self {
-        case .personal:
-            return "What is a small, happy memory you haven't thought about in a while?"
-        case .mystery:
-            return "The door was locked from the inside, but the room was empty. What happened?"
-        case .sciFi:
-            return "On the distant planet of Zorath, the people were all made of light, and communication was done through telepathy."
-        case .fantasy:
-            return "The kingdom of the dead was a real place, but it was a place of peace and tranquility, not fear."
-        case .romance:
-            return "Two strangers meet by chance and discover they share a secret past."
-        case .horror:
-            return "The dead walked the streets of the city, but they were not the ones you expected."
-        case .superHero:
-            return "A new hero discovers their powers on the day the city needs them most."
+            return """
+            You are a comic book writer who creates compelling superhero scenarios with real emotional stakes. 
+            Craft a superhero prompt in exactly 2-3 sentences that goes beyond simple good vs. evil battles. 
+            Focus on the human side of being a hero, moral dilemmas, or the consequences of having powers. 
+            Consider: power struggles, moral choices, personal sacrifices, hero identity crises, or the burden of responsibility.
+            Make it feel like a meaningful superhero story, but keep it concise and let the writer explore what it means to be a hero.
+            """
         }
     }
 }

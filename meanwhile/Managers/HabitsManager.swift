@@ -230,7 +230,7 @@ class HabitsManager {
 
     func getTotalWordCount(since startDate: Date? = nil) async -> Int {
         let filteredEntries = await getFilteredEntries(since: startDate)
-        return filteredEntries.reduce(0) { $0 + $1.wordCount }
+        return filteredEntries.reduce(0) { $0 + calculateWordCount($1.content) }
     }
 
     func getTotalSessions(since startDate: Date? = nil) async -> Int {
@@ -242,7 +242,7 @@ class HabitsManager {
         let filteredEntries = await getFilteredEntries(since: startDate)
         let totalSessions = filteredEntries.count
         guard totalSessions > 0 else { return 0 }
-        let totalWordCount = filteredEntries.reduce(0) { $0 + $1.wordCount }
+        let totalWordCount = filteredEntries.reduce(0) { $0 + calculateWordCount($1.content) }
         return totalWordCount / totalSessions
     }
 
@@ -268,8 +268,15 @@ class HabitsManager {
         guard let startDate = startDate else {
             return allEntries // No filter, return all
         }
-        
-        return allEntries.filter { $0.date >= startDate }
+        let calendar = Calendar.current
+        let normalizedStart = calendar.startOfDay(for: startDate)
+        return allEntries.filter { calendar.startOfDay(for: $0.date) >= normalizedStart }
+    }
+    
+    // Simple word count calculation
+    private func calculateWordCount(_ text: String) -> Int {
+        let components = text.components(separatedBy: .whitespacesAndNewlines)
+        return components.filter { !$0.isEmpty }.count
     }
     
     // MARK: - Private Helpers

@@ -20,7 +20,6 @@ struct LoadingSkeletons: View {
             .cornerRadius(8)
             .padding(.horizontal)
             .padding(.vertical, 4)
-            .shimmer(themeManager.currentTheme.accent.opacity(0.3))
         }
     }
 } 

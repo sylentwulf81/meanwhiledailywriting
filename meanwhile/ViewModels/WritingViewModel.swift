@@ -3,7 +3,6 @@
 import Foundation
 import SwiftUI
 import Combine
-import FoundationModels
 // Ensure PromptGenre.swift is included in your target.
 
 @MainActor
@@ -98,8 +97,9 @@ class WritingViewModel: ObservableObject {
             object: nil
         )
         
-        // Initial data loading
-        self.entries = entryStore.entries // Access nonisolated store is okay here
+        // Initial data loading - EntryStore now loads local data in init()
+        self.entries = entryStore.entries // This will now contain local data immediately
+        
         Task {
             // Load initial prompt
             do {
@@ -107,8 +107,19 @@ class WritingViewModel: ObservableObject {
             } catch {
                 print("Initial prompt load error: \(error.localizedDescription)")
             }
-            // Intentionally NOT syncing to CloudKit on launch to reduce server load and avoid throttling.
-            // Cloud sync should be triggered manually or by explicit user action.
+            
+            // Check if cloud sync is needed (only if we have local data and cloud is enabled)
+            if useCloudSync && !entries.isEmpty {
+                print("📱 Local data found (\(entries.count) entries), checking if cloud sync is needed...")
+                // Only sync if we have local data and cloud is enabled
+                // This prevents unnecessary iCloud calls on fresh installs
+            } else if useCloudSync && entries.isEmpty {
+                print("📱 No local data found, will check iCloud for existing entries...")
+                // Only check iCloud if we have no local data
+                await checkForCloudData()
+            } else {
+                print("📱 Cloud sync disabled or no local data, skipping iCloud operations")
+            }
         }
     }
     
@@ -131,8 +142,8 @@ class WritingViewModel: ObservableObject {
             return false
         }
         
-        // Check cached value
-        return UserDefaults.standard.bool(forKey: "hasDailyHabitEntryForToday") || hasDailyHabitEntryForToday()
+        // Always check the current date instead of relying on cached value
+        return hasDailyHabitEntryForToday()
     }
     
     private func loadPrompt() async throws {
@@ -145,14 +156,53 @@ class WritingViewModel: ObservableObject {
     
     // MARK: - Cloud Sync
     
+    /// Checks for cloud data only when local storage is empty
+    private func checkForCloudData() async {
+        guard useCloudSync && entries.isEmpty else {
+            print("📱 Skipping cloud data check - local data exists or cloud sync disabled")
+            return
+        }
+        
+        do {
+            print("📱 No local data found, checking iCloud for existing entries...")
+            let cloudEntries = try await cloudKitManager.fetchEntries()
+            
+            if !cloudEntries.isEmpty {
+                print("📱 Found \(cloudEntries.count) entries in iCloud, restoring to local storage")
+                await MainActor.run {
+                    self.entries = cloudEntries.sorted { $0.date > $1.date }
+                }
+                
+                // Save to local store
+                for entry in cloudEntries {
+                    entryStore.updateEntry(entry)
+                }
+                
+                print("✅ Successfully restored \(cloudEntries.count) entries from iCloud")
+            } else {
+                print("📱 No entries found in iCloud, starting with empty local storage")
+            }
+        } catch {
+            print("❌ Error checking iCloud data: \(error.localizedDescription)")
+            // Don't throw here - we want the app to work even if iCloud is unavailable
+        }
+    }
+    
     func syncWithCloud() async throws {
         guard useCloudSync else {
             print("ℹ️ Cloud sync skipped - cloud storage disabled")
             return
         }
         
+        // Check if we have local data first
+        if entries.isEmpty {
+            print("📱 No local data to sync, checking iCloud for existing entries...")
+            await checkForCloudData()
+            return
+        }
+        
         do {
-            print("📱 Starting cloud sync...")
+            print("📱 Starting cloud sync with \(entries.count) local entries...")
             let cloudEntries = try await cloudKitManager.fetchEntries()
             
             // Move merging, deduplication, and sorting off main thread to improve UI responsiveness
@@ -207,13 +257,6 @@ class WritingViewModel: ObservableObject {
                 // Capture new entry IDs after update
                 let newEntryIDs = Set(await MainActor.run { self.entries.map { $0.id } })
                 
-                // POSTING THE NOTIFICATION HERE WAS CAUSING AN INFINITE REFRESH LOOP.
-                // The UI already observes the @Published `entries` array, so this is not needed.
-                //
-                // if oldEntryIDs != newEntryIDs {
-                //     NotificationCenter.default.post(name: Notification.Name("EntriesShouldRefresh"), object: nil)
-                // }
-                
                 // Continue with updating local store and uploading new entries on main actor
                 await MainActor.run {
                     // Save to local store while avoiding duplicates
@@ -260,31 +303,18 @@ class WritingViewModel: ObservableObject {
     
     @MainActor
     func addEntry(_ entry: WritingEntry) async throws {
-        // Uses self.entryStore
+        // Persist entry as normal
         entryStore.saveEntry(entry)
-
-        // 2. Directly update the @Published entries array
-        // Check if entry already exists (e.g., from a rapid double-save attempt)
         if !entries.contains(where: { $0.id == entry.id }) {
-            // Insert at the beginning assuming descending sort
             entries.insert(entry, at: 0)
-            // Ensure the list remains sorted (optional, if insertion logic guarantees order)
-            // entries.sort { $0.date > $1.date }
-        } else {
-            // Optionally update the existing entry in the array if needed
-            if let index = entries.firstIndex(where: { $0.id == entry.id }) {
-                entries[index] = entry
-            }
+        } else if let index = entries.firstIndex(where: { $0.id == entry.id }) {
+            entries[index] = entry
         }
-        
-        // Notify observers that entries have been refreshed after adding a new entry
+        print("📝 [User] Added entry and persisted")
         NotificationCenter.default.post(name: Notification.Name("EntriesShouldRefresh"), object: nil)
-
-        // 3. Sync to CloudKit (background)
         if useCloudSync && shouldSyncToCloud() {
-            Task { // CloudKit sync in background
+            Task {
                 do {
-                    // Uses self.cloudKitManager
                     try await cloudKitManager.saveEntry(entry)
                     markCloudSynced()
                     print("✅ Synced to CloudKit (with lockout)")
@@ -345,8 +375,8 @@ class WritingViewModel: ObservableObject {
     
     @MainActor // Ensure UI/state updates are on main thread
     func deleteEntry(_ entry: WritingEntry) async throws {
-        // Add await back as entryStore.deleteEntry is async
-        await entryStore.deleteEntry(entry) // Added await back
+        // Call entryStore.deleteEntry synchronously
+        entryStore.deleteEntry(entry)
         
         let loaded = await Task.detached { await self.entryStore.entries.sorted { $0.date > $1.date } }.value
         await MainActor.run { self.entries = loaded }
@@ -378,10 +408,12 @@ class WritingViewModel: ObservableObject {
     
     // Mark function as async and add await to the async call
     func clearEntries() async { 
-        // Call entryStore.clearEntries asynchronously
-        await entryStore.clearEntries()
+        print("🗑️ Clearing entries...")
+        // Call entryStore.clearEntries synchronously
+        entryStore.clearEntries()
         // Update local state (this part is synchronous)
         entries = [] 
+        print("🗑️ Cleared \(entries.count) entries from ViewModel")
     }
     
     // Method to refresh entries from the entry store
@@ -391,6 +423,9 @@ class WritingViewModel: ObservableObject {
     }
     
     private func resetForNewDay() async throws {
+        // Clear the daily habit cache to ensure it's recalculated for the new day
+        UserDefaults.standard.removeObject(forKey: "hasDailyHabitEntryForToday")
+        
         try await loadPrompt()
     }
     
@@ -439,13 +474,13 @@ class WritingViewModel: ObservableObject {
     }
     
     func getDailyHabitEntries() async -> [WritingEntry] {
-        // Add await as entryStore.getDailyHabitEntries is async
-        return await entryStore.getDailyHabitEntries() // Added await
+        // Call entryStore.getDailyHabitEntries asynchronously
+        return await entryStore.getDailyHabitEntries()
     }
     
     func getStorytellerEntries() async -> [WritingEntry] {
-        // Add await as entryStore.getStorytellerEntries is async
-        return await entryStore.getStorytellerEntries() // Added await
+        // Call entryStore.getStorytellerEntries asynchronously
+        return await entryStore.getStorytellerEntries()
     }
     
     private func getCurrentDate() -> Date {
@@ -460,6 +495,15 @@ class WritingViewModel: ObservableObject {
         return entries.contains { entry in
             calendar.isDate(entry.date, inSameDayAs: today) && entry.writingMode == .dailyHabit
         }
+    }
+    
+    // Method to refresh the daily habit status and clear cache
+    func refreshDailyHabitStatus() {
+        // Clear the cache to force recalculation
+        UserDefaults.standard.removeObject(forKey: "hasDailyHabitEntryForToday")
+        
+        // Trigger UI update by accessing the computed property
+        objectWillChange.send()
     }
     
     // Rename this entry saving method and remove cache logic
@@ -489,57 +533,80 @@ class WritingViewModel: ObservableObject {
         return currentPrompt
     }
     
-    // backupToCloud is nonisolated - needs explicit await for manager access
-    nonisolated func backupToCloud() async {
-        // Switch to main actor for UI updates
-        await MainActor.run { isBackingUp = true }
-        let entriesToBackup = await MainActor.run { self.entries } // Get entries on main actor
-
-        let ckManager = CloudKitManager.shared // Await access to shared instance
-        var backupCount = 0
-        for entry in entriesToBackup {
-            do {
-                try await ckManager.updateEntry(entry) // Use awaited instance
-                print("Backed up entry: \(entry.id) - Favorite status: \(entry.isFavorite)")
-                backupCount += 1
-            } catch {
-                print("Error backing up entry \(entry.id): \(error.localizedDescription)")
-                // Optionally handle individual entry backup errors
-            }
-        }
-
-        let finalCount = backupCount
-        await MainActor.run {
-            backupSuccessMessage = "Successfully backed up \(finalCount) entries to iCloud."
-            showBackupSuccess = true
-            isBackingUp = false
-        }
+    // MARK: - Manual Cloud Operations
+    
+    /// Manual sync method that users can trigger explicitly
+    func manualSyncWithCloud() async throws {
+        print("📱 Manual cloud sync triggered by user")
+        try await syncWithCloud()
     }
-
-    // restoreFromCloud is nonisolated - needs explicit await for manager access
-    nonisolated func restoreFromCloud() async {
-        // Switch to main actor for UI updates
-        await MainActor.run { isRestoring = true }
+    
+    /// Backup current entries to iCloud
+    func backupToCloud() async {
+        guard useCloudSync else {
+            print("ℹ️ Cloud backup skipped - cloud storage disabled")
+            return
+        }
         
-        let ckManager = CloudKitManager.shared // Await access to shared instance
+        await MainActor.run {
+            isBackingUp = true
+        }
+        
         do {
-            let restoredEntries = try await ckManager.forceRestoreFromCloud() // Use awaited instance
-
-            // Process entries to ensure all properties are preserved
-            for entry in restoredEntries {
-                print("Restored entry: \(entry.id) - Favorite status: \(entry.isFavorite)")
+            print("📱 Starting manual backup to iCloud...")
+            var backupCount = 0
+            
+            for entry in entries {
+                try await cloudKitManager.updateEntry(entry)
+                backupCount += 1
             }
-
+            
             await MainActor.run {
-                // Update the main entries list
-                self.entries = restoredEntries.sorted { $0.date > $1.date } // Ensure sorting
-
-                // Also update the local store to ensure persistence
-                self.entryStore.setEntries(restoredEntries) // Use the new setEntries method
-
+                backupSuccessMessage = "Successfully backed up \(backupCount) entries to iCloud."
+                showBackupSuccess = true
+                isBackingUp = false
+            }
+            
+            print("✅ Manual backup completed: \(backupCount) entries")
+        } catch {
+            print("❌ Manual backup failed: \(error.localizedDescription)")
+            await MainActor.run {
+                restoreErrorMessage = error.localizedDescription
+                showRestoreError = true
                 isRestoring = false
             }
+        }
+    }
+    
+    /// Restore entries from iCloud
+    func restoreFromCloud() async {
+        guard useCloudSync else {
+            print("ℹ️ Cloud restore skipped - cloud storage disabled")
+            return
+        }
+        
+        await MainActor.run {
+            isRestoring = true
+        }
+        
+        do {
+            print("📱 Starting manual restore from iCloud...")
+            let cloudEntries = try await cloudKitManager.fetchEntries()
+            
+            await MainActor.run {
+                entries = cloudEntries.sorted { $0.date > $1.date }
+                
+                // Update local store
+                for entry in cloudEntries {
+                    entryStore.updateEntry(entry)
+                }
+                
+                isRestoring = false
+            }
+            
+            print("✅ Manual restore completed: \(cloudEntries.count) entries")
         } catch {
+            print("❌ Manual restore failed: \(error.localizedDescription)")
             await MainActor.run {
                 restoreErrorMessage = error.localizedDescription
                 showRestoreError = true
@@ -559,5 +626,17 @@ class WritingViewModel: ObservableObject {
                  try? await syncWithCloud()
             }
         }
+    }
+    
+    // MARK: - Prompt Management
+    
+    /// Regenerate all prompts for today using the PromptManager
+    func regenerateAllPromptsForToday() async {
+        promptManager.regeneratePromptsForToday()
+        
+        // Sync the updated prompt cache to iCloud
+        await promptManager.syncPromptCacheToCloud()
+        
+        print("✅ All prompts for today have been regenerated and synced to iCloud")
     }
 }

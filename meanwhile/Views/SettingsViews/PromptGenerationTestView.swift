@@ -1,17 +1,24 @@
+// import FoundationModels // TODO: Uncomment when FoundationModels becomes available
 import SwiftUI
-import FoundationModels // Assuming this is the correct framework name based on documentation
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
 
-@available(iOS 26.0, *) // Fictional OS version based on user context
+// Temporarily removed @available(iOS 26.0, *) for development testing
 struct PromptGenerationTestView: View {
-    
+    @EnvironmentObject var themeManager: ThemeManager
+    @State private var generatedPrompt: String = ""
+    @State private var isGenerating: Bool = false
     @State private var selectedGenre: PromptGenre = .personal
-    @State private var generatedPrompt: String = "Your generated prompt will appear here."
-    @State private var isLoading: Bool = false
-    @State private var errorMessage: String?
-    @State private var systemStatus: String = "Checking system availability..."
+    @State private var showAlert: Bool = false
+    @State private var alertMessage: String = ""
+    @State private var systemStatus: String = "Checking..."
+    @State private var errorMessage: String? = nil
     
-    // Hold a reference to the session
-    private let session = LanguageModelSession()
+    #if canImport(FoundationModels)
+    // TODO: Uncomment when FoundationModels becomes available
+    // private let session = LanguageModelSession()
+    #endif
     
     var body: some View {
         Form {
@@ -22,6 +29,7 @@ struct PromptGenerationTestView: View {
             }
             
             Section(header: Text("Prompt Generation")) {
+#if canImport(FoundationModels)
                 Picker("Genre", selection: $selectedGenre) {
                     ForEach(PromptGenre.allCases) { genre in
                         Text(genre.rawValue).tag(genre)
@@ -31,16 +39,21 @@ struct PromptGenerationTestView: View {
                 Button(action: generatePrompt) {
                     HStack {
                         Text("Generate Prompt")
-                        if isLoading {
+                        if isGenerating {
                             Spacer()
                             ProgressView()
                         }
                     }
                 }
-                .disabled(isLoading || !systemStatus.contains("Ready"))
+                .disabled(isGenerating || !systemStatus.contains("Ready"))
+#else
+                Text("Prompt generation is not supported on this device/iOS version.")
+                    .foregroundColor(.secondary)
+#endif
             }
             
             Section(header: Text("Result")) {
+#if canImport(FoundationModels)
                 if let errorMessage = errorMessage {
                     Text("Error: \(errorMessage)")
                         .foregroundColor(.red)
@@ -48,16 +61,35 @@ struct PromptGenerationTestView: View {
                     Text(generatedPrompt)
                         .foregroundColor(.secondary)
                 }
+#else
+                Text("Prompt generation is not supported on this device/iOS version.")
+                    .foregroundColor(.secondary)
+#endif
+            }
+            
+            Section(header: Text("Meta Prompt")) {
+                Text(selectedGenre.metaPrompt)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .padding(8)
+                    .background(Color.gray.opacity(0.1))
+                    .cornerRadius(6)
             }
         }
-        .navigationTitle("Prompt Generation Test")
+        .navigationTitle("LLM Prompt Testing")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
+#if canImport(FoundationModels)
+            // Temporarily removed iOS 26 availability check for development
             checkSystemAvailability()
+#else
+            systemStatus = "❌ Foundation Models unavailable"
+#endif
         }
     }
     
     private func checkSystemAvailability() {
+#if canImport(FoundationModels)
         Task {
             let systemModel = SystemLanguageModel.default
             
@@ -76,10 +108,15 @@ struct PromptGenerationTestView: View {
                 }
             }
         }
+#else
+        systemStatus = "❌ Foundation Models unavailable"
+#endif
     }
     
     private func generatePrompt() {
-        isLoading = true
+#if canImport(FoundationModels)
+        // Temporarily removed iOS 26 availability check for development
+        isGenerating = true
         errorMessage = nil
         
         Task {
@@ -88,13 +125,13 @@ struct PromptGenerationTestView: View {
             guard systemModel.isAvailable else {
                 await MainActor.run {
                     self.errorMessage = "Foundation Models not available. Check system status above."
-                    self.isLoading = false
+                    self.isGenerating = false
                 }
                 return
             }
             
             do {
-                // Use the correct LanguageModelSession API and stream the response.
+                let session = LanguageModelSession()
                 let stream = session.streamResponse(to: selectedGenre.metaPrompt)
                 
                 // Clear the previous prompt
@@ -107,7 +144,6 @@ struct PromptGenerationTestView: View {
                         self.generatedPrompt = partialResponse
                     }
                 }
-                
             } catch {
                 await MainActor.run {
                     // Provide more detailed error messages
@@ -120,9 +156,12 @@ struct PromptGenerationTestView: View {
             }
             
             await MainActor.run {
-                self.isLoading = false
+                self.isGenerating = false
             }
         }
+#else
+        errorMessage = "Prompt generation is not supported on this device/iOS version."
+#endif
     }
 }
 
@@ -130,10 +169,7 @@ struct PromptGenerationTestView: View {
     // This preview will not work unless the FoundationModels framework is available
     // and correctly configured in the project.
     NavigationView {
-        if #available(iOS 26.0, *) {
-            PromptGenerationTestView()
-        } else {
-            Text("This view requires iOS 26 or later.")
-        }
+        // Temporarily removed iOS 26 availability check for development
+        PromptGenerationTestView()
     }
 } 
