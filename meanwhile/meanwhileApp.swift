@@ -9,11 +9,14 @@ import SwiftUI
 import UserNotifications
 import CloudKit
 import UIKit
+import StoreKit
 
 class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil) -> Bool {
         // Request notification permissions
         UNUserNotificationCenter.current().delegate = self
+        // Register notification categories/actions
+        NotificationManager.shared.registerCategories()
         return true
     }
     
@@ -24,6 +27,33 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
     
     // Handle notification response
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
+        // Record notification tap for engagement tracking
+        NotificationManager.shared.recordNotificationTap()
+        
+        let category = response.notification.request.content.categoryIdentifier
+        let action = response.actionIdentifier
+
+        // Handle actions first
+        if action == "WRITE_NOW" || category == "WRITING_REMINDER" && action == UNNotificationDefaultActionIdentifier {
+            NotificationCenter.default.post(name: Notification.Name("OpenCompose"), object: nil)
+        } else if action == "SNOOZE_15" {
+            Task { await NotificationManager.shared.snoozeDailyReminder(minutes: 15) }
+        } else if action == "SNOOZE_60" {
+            Task { await NotificationManager.shared.snoozeDailyReminder(minutes: 60) }
+        } else if category == "REMEMBER_THIS" {
+            if let entryId = response.notification.request.content.userInfo["entryId"] as? String {
+                NotificationCenter.default.post(name: Notification.Name("OpenEntry"), object: nil, userInfo: ["entryId": entryId])
+            }
+        } else if category == "WRITING_PROMPT" || category == "WEEKLY_INACTIVITY" {
+            // Default tap opens compose
+            if action == UNNotificationDefaultActionIdentifier {
+                NotificationCenter.default.post(name: Notification.Name("OpenCompose"), object: nil)
+            }
+        } else if category == "MILESTONE" {
+            // Optionally route to insights later
+            print("🏆 User tapped milestone notification")
+        }
+        
         NotificationManager.shared.clearBadgeCount()
         completionHandler()
     }
@@ -53,6 +83,9 @@ struct meanwhileApp: App {
                 .environmentObject(networkMonitor) // Make network status available to all views
                 .preferredColorScheme(themeManager.colorScheme)
                 .onAppear {
+                    // Record app open for engagement tracking
+                    NotificationManager.shared.recordAppOpen()
+                    
                     // Reset daily habit cache on app launch to ensure fresh state
                     UserDefaults.standard.removeObject(forKey: "hasDailyHabitEntryForToday")
                     
@@ -179,6 +212,8 @@ struct meanwhileApp: App {
         content.title = "Writing Reminder"
         content.body = "It's time for your daily writing session!"
         content.sound = .default
+        content.badge = 1
+        content.categoryIdentifier = "WRITING_REMINDER"
         
         // Schedule notification at selected time
         var dateComponents = DateComponents()

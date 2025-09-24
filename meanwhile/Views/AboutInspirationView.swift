@@ -51,7 +51,7 @@ struct AboutInspirationView: View {
                         .frame(maxWidth: .infinity, alignment: .center)
                     
                     Divider()
-                        .background(themeManager.currentTheme.subtitle)
+                        .background(themeManager.currentTheme.accent)
                     
                     Text("Inspiration")
                         .font(.headline)
@@ -65,12 +65,12 @@ struct AboutInspirationView: View {
                         .foregroundColor(themeManager.currentTheme.text)
                         .padding(.horizontal)
                     
-                    Text("Lynch believed that having a daily practice is essential to leading a creative and fulfiling life. His daily practice was Transcendental Meditation. He would often say that his best ideas came to him while meditating - that deep in his subconcious he would catch ideas like fish, and bring them back up to the surface.")
+                    Text("David Lynch believed that having a daily practice of some kind is essential to leading a creative and fulfilling life. The daily practice he chose was Transcendental Meditation. He would often say that his best ideas came to him while meditating - that deep in his subconcious he would catch ideas like fish, and bring them back up to the surface.")
                         .font(.body)
                         .foregroundColor(themeManager.currentTheme.text)
                         .padding(.horizontal)
                     
-                    Text("In that spirit, we developed **Meanwhile...** in the hopes that it would encourage and inspire other creatives to develop a daily practice of writing.  ")
+                    Text("In that spirit, we developed **Meanwhile...** in the hopes that it would encourage and inspire other creatives to develop a daily practice of writing.")
                         .font(.body)
                         .foregroundColor(themeManager.currentTheme.text)
                         .padding(.horizontal)
@@ -86,10 +86,11 @@ struct AboutInspirationView: View {
                         .frame(maxWidth: .infinity, alignment: .center)
                     
                     Divider()
-                        .background(themeManager.currentTheme.subtitle)
+                        .background(themeManager.currentTheme.accent)
                     
                     VStack() {
-                        Text("_Meanwhile... is not directly or indirectly associated with David Lynch, The David Lynch Foundation, or any related entities. References to such do not imply affiliation or endorsement of this product._")
+                        Text("Meanwhile... is not directly or indirectly associated with David Lynch, The David Lynch Foundation, Asymmetrical Productions, or any related entities thereof. References to such do not imply affiliation or endorsement of this product by any of the aforementioned persons or organizations.")
+                            .italic()
                             .font(.caption)
                             .foregroundColor(themeManager.currentTheme.subtitle)
                     }
@@ -97,8 +98,9 @@ struct AboutInspirationView: View {
                 .padding()
             }
         }
-        .navigationTitle("Inspiration")
-        .navigationBarTitleDisplayMode(.automatic)
+        .background(themeManager.effectiveTheme.background)
+        .navigationTitle("Our Inspiration")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

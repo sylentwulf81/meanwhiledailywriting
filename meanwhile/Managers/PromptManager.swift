@@ -124,17 +124,25 @@ class PromptManager: ObservableObject {
         let today = calendar.startOfDay(for: Date())
         dailyPromptCache = [:]
         for genre in PromptGenre.allCases {
-            let prompts: [String]
+            let prompt: String
             switch genre {
-            case .personal: prompts = HandwrittenPrompts.personal
-            case .mystery: prompts = HandwrittenPrompts.mystery
-            case .sciFi: prompts = HandwrittenPrompts.sciFi
-            case .fantasy: prompts = HandwrittenPrompts.fantasy
-            case .romance: prompts = HandwrittenPrompts.romance
-            case .horror: prompts = HandwrittenPrompts.horror
-            case .superHero: prompts = HandwrittenPrompts.superHero
+            case .personal:
+                prompt = HandwrittenPrompts.personal.randomElement() ?? "Write something interesting."
+            case .mystery:
+                prompt = HandwrittenPrompts.mystery.randomElement() ?? "Write something interesting."
+            case .sciFi:
+                prompt = HandwrittenPrompts.sciFi.randomElement() ?? "Write something interesting."
+            case .fantasy:
+                prompt = HandwrittenPrompts.fantasy.randomElement() ?? "Write something interesting."
+            case .romance:
+                prompt = HandwrittenPrompts.romance.randomElement() ?? "Write something interesting."
+            case .horror:
+                prompt = HandwrittenPrompts.horror.randomElement() ?? "Write something interesting."
+            case .superHero:
+                prompt = HandwrittenPrompts.superHero.randomElement() ?? "Write something interesting."
+            case .poetry:
+                prompt = HandwrittenPrompts.testPoetryPrompt()
             }
-            let prompt = prompts.randomElement() ?? "Write something interesting."
             dailyPromptCache[genre] = CachedPrompt(prompt: prompt, timestamp: today)
         }
         saveDailyPromptCache()
@@ -317,17 +325,25 @@ class PromptManager: ObservableObject {
                 continue // Already have today's prompt
             }
             // Generate a new prompt for this genre
-            let prompts: [String]
+            let prompt: String
             switch genre {
-            case .personal: prompts = HandwrittenPrompts.personal
-            case .mystery: prompts = HandwrittenPrompts.mystery
-            case .sciFi: prompts = HandwrittenPrompts.sciFi
-            case .fantasy: prompts = HandwrittenPrompts.fantasy
-            case .romance: prompts = HandwrittenPrompts.romance
-            case .horror: prompts = HandwrittenPrompts.horror
-            case .superHero: prompts = HandwrittenPrompts.superHero
+            case .personal:
+                prompt = HandwrittenPrompts.personal.randomElement() ?? "Write something interesting."
+            case .mystery:
+                prompt = HandwrittenPrompts.mystery.randomElement() ?? "Write something interesting."
+            case .sciFi:
+                prompt = HandwrittenPrompts.sciFi.randomElement() ?? "Write something interesting."
+            case .fantasy:
+                prompt = HandwrittenPrompts.fantasy.randomElement() ?? "Write something interesting."
+            case .romance:
+                prompt = HandwrittenPrompts.romance.randomElement() ?? "Write something interesting."
+            case .horror:
+                prompt = HandwrittenPrompts.horror.randomElement() ?? "Write something interesting."
+            case .superHero:
+                prompt = HandwrittenPrompts.superHero.randomElement() ?? "Write something interesting."
+            case .poetry:
+                prompt = HandwrittenPrompts.testPoetryPrompt()
             }
-            let prompt = prompts.randomElement() ?? "Write something interesting."
             dailyPromptCache[genre] = CachedPrompt(prompt: prompt, timestamp: today)
             updated = true
         }

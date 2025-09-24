@@ -834,6 +834,185 @@ struct GuideData {
         ),
         
         GuideSection(
+            title: "Joy In The Doing",
+            introduction: "Learn to find joy in the creative process itself, not just the final result. Discover how embracing the journey can transform your creative practice and build sustainable creative habits.",
+            subsections: [
+                GuideSubsection(
+                    title: "Embracing the Process",
+                    heading: "Finding Joy in the Creative Journey",
+                    paragraphs: [
+                        GuideParagraph(
+                            text: "In our results-driven world, it's easy to focus solely on the final product. But the most fulfilling creative experiences come from embracing the journey itself. When we learn to find joy in the process, we unlock a deeper, more sustainable form of creativity."
+                        ),
+                        GuideParagraph(
+                            text: "Shift your focus from what you're creating to how you're creating. The process itself becomes the reward, leading to more authentic and fulfilling creative work.",
+                            callout: CalloutCard(
+                                text: "The journey is the destination. When we focus on the process, every moment becomes meaningful.",
+                                type: .insight
+                            )
+                        ),
+                        GuideParagraph(
+                            text: "Be fully present in each moment of your creative practice. Notice the sensations, thoughts, and emotions that arise during the creative process. This mindful awareness transforms routine activities into meaningful experiences."
+                        ),
+                        GuideParagraph(
+                            text: "Find joy in the small moments of your creative practice. The first stroke of a brush, the opening of a new document, the moment of inspiration—these are the building blocks of a fulfilling creative life."
+                        )
+                    ],
+                    bulletPoints: [
+                        BulletPoint(
+                            title: "Set Process-Based Goals",
+                            description: "Instead of focusing on outcomes, set goals around your creative process. For example, 'I will write for 30 minutes each day' rather than 'I will finish a novel.'"
+                        ),
+                        BulletPoint(
+                            title: "Practice Mindful Creation",
+                            description: "Bring awareness to each step of your creative process. Notice the feeling of your pen on paper, the sound of your keyboard, or the texture of your materials."
+                        ),
+                        BulletPoint(
+                            title: "Celebrate Small Moments",
+                            description: "Find joy in the small moments of your creative practice. The first stroke of a brush, the opening of a new document, the moment of inspiration."
+                        ),
+                        BulletPoint(
+                            title: "Reflect on Your Process",
+                            description: "What aspects of your creative process bring you the most joy? How can you shift your focus from outcomes to the process itself?"
+                        )
+                    ],
+                    conclusion: "When you learn to find joy in the process, creativity becomes a sustainable practice rather than a means to an end. The journey itself becomes the reward, leading to deeper fulfillment and more authentic creative work."
+                ),
+                
+                GuideSubsection(
+                    title: "Finding Your Creative Flow",
+                    heading: "Entering the Zone of Effortless Creation",
+                    paragraphs: [
+                        GuideParagraph(
+                            text: "Creative flow is that magical state where time seems to disappear and creativity flows effortlessly. It's not about waiting for inspiration to strike, but about creating the conditions that allow flow to emerge naturally."
+                        ),
+                        GuideParagraph(
+                            text: "Flow states occur when challenge and skill are perfectly balanced. Too much challenge creates anxiety, while too little creates boredom. Finding your sweet spot requires experimentation and self-awareness.",
+                            callout: CalloutCard(
+                                text: "Flow isn't about being in the zone—it's about creating the zone through intentional practice and preparation.",
+                                type: .insight
+                            )
+                        ),
+                        GuideParagraph(
+                            text: "Your environment plays a crucial role in facilitating flow. Create a space that supports your creative process, whether that's a quiet corner, a bustling café, or a dedicated studio. The key is consistency and intentionality."
+                        ),
+                        GuideParagraph(
+                            text: "Flow states are fragile and easily disrupted. Minimize interruptions, set clear boundaries, and communicate your creative time to others. Protect your flow time as you would any other important appointment."
+                        )
+                    ],
+                    bulletPoints: [
+                        BulletPoint(
+                            title: "Create Flow Triggers",
+                            description: "Develop consistent rituals that signal to your brain it's time to enter creative mode—specific music, scents, or physical movements."
+                        ),
+                        BulletPoint(
+                            title: "Balance Challenge and Skill",
+                            description: "Choose projects that stretch your abilities without overwhelming them. Growth happens at the edge of your comfort zone."
+                        ),
+                        BulletPoint(
+                            title: "Eliminate Distractions",
+                            description: "Create an environment that supports deep work. Turn off notifications, close unnecessary tabs, and set clear boundaries."
+                        ),
+                        BulletPoint(
+                            title: "Trust the Process",
+                            description: "Don't force flow—create the conditions for it to emerge. Sometimes the best way to find flow is to start working and let it find you."
+                        )
+                    ],
+                    conclusion: "Flow states are not reserved for the gifted few—they're available to anyone who creates the right conditions. By understanding and cultivating flow, you can access deeper levels of creativity and find greater joy in your creative practice."
+                ),
+                
+                GuideSubsection(
+                    title: "Mindful Creation",
+                    heading: "Bringing Awareness to Your Creative Practice",
+                    paragraphs: [
+                        GuideParagraph(
+                            text: "Mindful creation is about bringing full awareness to your creative process. It's the practice of being present with your thoughts, emotions, and physical sensations as you create, rather than operating on autopilot."
+                        ),
+                        GuideParagraph(
+                            text: "When you create mindfully, you become an observer of your own creative process. You notice patterns, preferences, and obstacles with greater clarity, leading to more intentional and effective creative work.",
+                            callout: CalloutCard(
+                                text: "Mindfulness in creativity isn't about being perfect—it's about being present with whatever arises during the creative process.",
+                                type: .insight
+                            )
+                        ),
+                        GuideParagraph(
+                            text: "Mindful creation helps you recognize and work with creative resistance rather than fighting against it. When you observe resistance with curiosity rather than judgment, it often dissolves or transforms into creative energy."
+                        ),
+                        GuideParagraph(
+                            text: "The practice of mindful creation extends beyond your formal creative sessions. It includes being aware of how daily experiences, emotions, and interactions influence your creative work and feed your imagination."
+                        )
+                    ],
+                    bulletPoints: [
+                        BulletPoint(
+                            title: "Start with Awareness",
+                            description: "Begin each creative session by checking in with yourself. How are you feeling? What's on your mind? What do you need right now?"
+                        ),
+                        BulletPoint(
+                            title: "Observe Without Judgment",
+                            description: "Notice your thoughts, emotions, and physical sensations during the creative process without trying to change them."
+                        ),
+                        BulletPoint(
+                            title: "Embrace Imperfection",
+                            description: "Let go of the need for perfection and embrace the messiness of the creative process. Every creation is an experiment."
+                        ),
+                        BulletPoint(
+                            title: "Practice Creative Meditation",
+                            description: "Set aside time to simply observe your creative thoughts without acting on them. This builds awareness and reduces creative pressure."
+                        )
+                    ],
+                    conclusion: "Mindful creation transforms your relationship with creativity from something you do to something you are. By bringing awareness to your creative process, you develop a deeper understanding of yourself and your creative potential."
+                ),
+                
+                GuideSubsection(
+                    title: "Building Sustainable Practices",
+                    heading: "Creating Lasting Creative Habits",
+                    paragraphs: [
+                        GuideParagraph(
+                            text: "Sustainable creative practices are those that nourish rather than deplete you. They're built on understanding your natural rhythms, respecting your limits, and creating systems that support long-term creative growth."
+                        ),
+                        GuideParagraph(
+                            text: "The most sustainable creative practices are those that align with your natural energy patterns. Some people are morning creators, others find their peak in the evening. Honor your natural rhythms rather than fighting against them.",
+                            callout: CalloutCard(
+                                text: "Sustainability in creativity isn't about consistency—it's about creating practices that can weather the ups and downs of life and creative energy.",
+                                type: .insight
+                            )
+                        ),
+                        GuideParagraph(
+                            text: "Sustainable practices include built-in flexibility. Life happens, energy fluctuates, and circumstances change. Your creative practice should be able to adapt without falling apart completely."
+                        ),
+                        GuideParagraph(
+                            text: "The goal is to create a creative practice that feels like coming home—something you look forward to rather than something you have to force yourself to do. This requires patience, experimentation, and self-compassion."
+                        )
+                    ],
+                    bulletPoints: [
+                        BulletPoint(
+                            title: "Start Small and Build Gradually",
+                            description: "Begin with practices so small they feel almost effortless, then gradually increase as your habit strengthens."
+                        ),
+                        BulletPoint(
+                            title: "Create Supportive Systems",
+                            description: "Design your environment and routines to make creative work easier and more enjoyable."
+                        ),
+                        BulletPoint(
+                            title: "Build in Flexibility",
+                            description: "Create practices that can adapt to changing circumstances rather than requiring rigid adherence."
+                        ),
+                        BulletPoint(
+                            title: "Practice Self-Compassion",
+                            description: "Be kind to yourself when you miss sessions or struggle. Creative practice is a journey, not a destination."
+                        ),
+                        BulletPoint(
+                            title: "Connect with Community",
+                            description: "Find or create communities of fellow creators who can support and inspire your practice."
+                        )
+                    ],
+                    conclusion: "Sustainable creative practices are built on self-knowledge, flexibility, and compassion. When you create practices that honor your natural rhythms and support your wellbeing, creativity becomes a source of joy rather than stress."
+                )
+            ],
+            isPremium: false
+        ),
+        
+        GuideSection(
             title: "Advanced Fiction Techniques",
             introduction: "While Fiction Fundamentals covers the essential building blocks of storytelling, these advanced techniques will help you elevate your fiction to new levels of complexity, impact, and artistry. These approaches are used by accomplished authors to create sophisticated, memorable work.",
             subsections: [

@@ -5,6 +5,7 @@ struct ContentView: View {
     @EnvironmentObject private var themeManager: ThemeManager
     @StateObject private var viewModel = WritingViewModel()
     @AppStorage("hasSeenOnboarding") private var hasSeenOnboarding = false
+    @AppStorage("hasSeenWordCountTip") private var hasSeenWordCountTip = false
     
     @State private var searchText: String = ""
     @State private var selectedFilter: EntryFilter = .all
@@ -13,6 +14,10 @@ struct ContentView: View {
     @State private var selectedTab: Int = 0
     @State private var showModeSelection = false
     @State private var selectedWritingMode: WritingEntry.WritingMode = .dailyHabit
+    @State private var showValidationError = false
+    @State private var validationErrorMessage = ""
+    @State private var showWordCountTip = false
+    @State private var deepLinkEntry: WritingEntry?
 
     var body: some View {
         ZStack {
@@ -76,7 +81,16 @@ struct ContentView: View {
                 NavigationStack {
                     WritingView(onSave: { newEntry in
                         Task {
-                            try await viewModel.addEntry(newEntry)
+                            do {
+                                try await viewModel.addEntry(newEntry)
+                            } catch let error as ValidationError {
+                                await MainActor.run {
+                                    validationErrorMessage = error.localizedDescription
+                                    showValidationError = true
+                                }
+                            } catch {
+                                print("Error saving entry: \(error)")
+                            }
                         }
                     })
                     .environmentObject(themeManager)
@@ -84,12 +98,29 @@ struct ContentView: View {
                     .onAppear {
                         // Set the writing mode for this session
                         UserDefaults.standard.set(selectedWritingMode.rawValue, forKey: "writingMode")
+                        
+                        // Show word count tip for existing users who haven't seen it
+                        if !hasSeenWordCountTip && hasSeenOnboarding {
+                            showWordCountTip = true
+                        }
                     }
                     .onDisappear {
                         // Reset to default mode after closing
                         UserDefaults.standard.set(WritingEntry.WritingMode.dailyHabit.rawValue, forKey: "writingMode")
                     }
                 }
+            }
+            .alert("Word Count Too Low", isPresented: $showValidationError) {
+                Button("OK") { }
+            } message: {
+                Text(validationErrorMessage)
+            }
+            .sheet(isPresented: $showWordCountTip) {
+                WordCountTipView {
+                    hasSeenWordCountTip = true
+                    showWordCountTip = false
+                }
+                .environmentObject(themeManager)
             }
 
             // New Writing button only appears on Journal tab
@@ -151,6 +182,27 @@ struct ContentView: View {
         }
         .fullScreenCover(isPresented: .constant(!hasSeenOnboarding)) {
             OnboardingView()
+        }
+        // Listen for deep-linking notifications from AppDelegate
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("OpenCompose"))) { _ in
+            selectedTab = 0
+            selectedWritingMode = .dailyHabit
+            showNewWritingView = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("OpenEntry"))) { notification in
+            guard let userInfo = notification.userInfo,
+                  let idString = userInfo["entryId"] as? String,
+                  let uuid = UUID(uuidString: idString) else { return }
+            if let entry = viewModel.entries.first(where: { $0.id == uuid }) {
+                deepLinkEntry = entry
+            }
+        }
+        // Present deep-linked entry
+        .sheet(item: $deepLinkEntry) { entry in
+            NavigationView {
+                EntryDetailView(entry: entry, viewModel: viewModel)
+                    .environmentObject(themeManager)
+            }
         }
     }
 }

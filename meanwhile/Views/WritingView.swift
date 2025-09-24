@@ -46,8 +46,12 @@ struct WritingView: View {
     }
 
     // MARK: - Computed Properties
+    private var currentMinimumWordCount: Int {
+        return selectedGenre.minimumWordCount
+    }
+    
     private var wordCountGoalMet: Bool {
-        wordCount >= minWordCount
+        wordCount >= currentMinimumWordCount
     }
 
     private var isSaveDisabled: Bool {
@@ -183,7 +187,7 @@ struct WritingView: View {
                 .fontWeight(.bold)
             
             if writingMode == .dailyHabit {
-                Text("/ \(minWordCount)")
+                Text("/ \(currentMinimumWordCount)")
             }
             
             Spacer()

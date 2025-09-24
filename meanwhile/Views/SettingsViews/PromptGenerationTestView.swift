@@ -5,6 +5,7 @@ import FoundationModels
 #endif
 
 // Temporarily removed @available(iOS 26.0, *) for development testing
+@available(iOS 26.0, *)
 struct PromptGenerationTestView: View {
     @EnvironmentObject var themeManager: ThemeManager
     @State private var generatedPrompt: String = ""
@@ -90,9 +91,9 @@ struct PromptGenerationTestView: View {
     
     private func checkSystemAvailability() {
 #if canImport(FoundationModels)
-        Task {
+    Task {
+        if #available(iOS 26.0, *) {
             let systemModel = SystemLanguageModel.default
-            
             await MainActor.run {
                 switch systemModel.availability {
                 case .available:
@@ -107,9 +108,14 @@ struct PromptGenerationTestView: View {
                     self.systemStatus = "❌ Foundation Models unavailable"
                 }
             }
+        } else {
+            await MainActor.run {
+                self.systemStatus = "❌ Foundation Models unavailable on iOS <26.0"
+            }
         }
+    }
 #else
-        systemStatus = "❌ Foundation Models unavailable"
+    systemStatus = "❌ Foundation Models unavailable"
 #endif
     }
     
@@ -170,6 +176,10 @@ struct PromptGenerationTestView: View {
     // and correctly configured in the project.
     NavigationView {
         // Temporarily removed iOS 26 availability check for development
-        PromptGenerationTestView()
+        if #available(iOS 26.0, *) {
+            PromptGenerationTestView()
+        } else {
+            // Fallback on earlier versions
+        }
     }
 } 

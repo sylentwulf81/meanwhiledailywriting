@@ -3,7 +3,20 @@
 import Foundation
 import SwiftUI
 import Combine
+import StoreKit
 // Ensure PromptGenre.swift is included in your target.
+
+// MARK: - Validation Errors
+enum ValidationError: LocalizedError {
+    case insufficientWordCount(required: Int, actual: Int)
+    
+    var errorDescription: String? {
+        switch self {
+        case .insufficientWordCount(let required, let actual):
+            return "Your entry needs at least \(required) words. You currently have \(actual) words."
+        }
+    }
+}
 
 @MainActor
 class WritingViewModel: ObservableObject {
@@ -303,6 +316,17 @@ class WritingViewModel: ObservableObject {
     
     @MainActor
     func addEntry(_ entry: WritingEntry) async throws {
+        // Validate word count for daily habit mode
+        if entry.writingMode == .dailyHabit {
+            let wordCount = entry.content.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.count
+            let genre = PromptGenre(rawValue: entry.genre1 ?? "Personal") ?? .personal
+            let minimumWordCount = genre.minimumWordCount
+            
+            if wordCount < minimumWordCount {
+                throw ValidationError.insufficientWordCount(required: minimumWordCount, actual: wordCount)
+            }
+        }
+        
         // Persist entry as normal
         entryStore.saveEntry(entry)
         if !entries.contains(where: { $0.id == entry.id }) {
@@ -312,6 +336,10 @@ class WritingViewModel: ObservableObject {
         }
         print("📝 [User] Added entry and persisted")
         NotificationCenter.default.post(name: Notification.Name("EntriesShouldRefresh"), object: nil)
+        // Check for genre-first achievements when saving
+        Task { @MainActor in
+            await AchievementsManager.shared.checkForAchievements()
+        }
         if useCloudSync && shouldSyncToCloud() {
             Task {
                 do {
@@ -324,6 +352,16 @@ class WritingViewModel: ObservableObject {
             }
         } else {
             print("⏳ Cloud sync skipped due to lockout timer.")
+        }
+
+        // Ask for rating on a "win": first 3 daily habit entries or streak >= 7
+        let defaults = UserDefaults.standard
+        let totalDays = defaults.integer(forKey: "totalWritingDays")
+        let consecutive = defaults.integer(forKey: "consecutiveDaysWriting")
+        if entry.writingMode == .dailyHabit && (totalDays == 3 || consecutive == 7) {
+            if let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
+                SKStoreReviewController.requestReview(in: scene)
+            }
         }
     }
     
@@ -432,11 +470,11 @@ class WritingViewModel: ObservableObject {
     // MARK: - Helper Functions
     
     @MainActor // Ensure UI/state updates are on main thread
-    func saveEntry(prompt: String, content: String) async throws -> Bool {
+    func saveEntry(prompt: String, content: String, genre: PromptGenre = .personal) async throws -> Bool {
         // Content validation
         let wordCount = content.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.count
         
-        if writingMode == .dailyHabit && wordCount < minimumWordCountValue {
+        if writingMode == .dailyHabit && wordCount < genre.minimumWordCount {
             return false // Reject if below minimum word count for daily habit
         }
         

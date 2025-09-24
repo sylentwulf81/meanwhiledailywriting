@@ -8,12 +8,35 @@ enum PromptGenre: String, CaseIterable, Identifiable {
     case romance = "Romance"
     case horror = "Horror"
     case superHero = "Super-Hero"
+    case poetry = "Poetry"
     
     var id: String { self.rawValue }
     
     /// User-friendly display name
     var displayName: String {
         return self.rawValue
+    }
+    
+    /// Minimum word count for this genre
+    var minimumWordCount: Int {
+        switch self {
+        case .personal:
+            return 100
+        case .mystery:
+            return 75
+        case .sciFi:
+            return 75
+        case .fantasy:
+            return 75
+        case .romance:
+            return 75
+        case .horror:
+            return 75
+        case .superHero:
+            return 75
+        case .poetry:
+            return 50
+        }
     }
     
     /// The high-level instruction given to the language model.
@@ -74,6 +97,12 @@ enum PromptGenre: String, CaseIterable, Identifiable {
             Focus on the human side of being a hero, moral dilemmas, or the consequences of having powers. 
             Consider: power struggles, moral choices, personal sacrifices, hero identity crises, or the burden of responsibility.
             Make it feel like a meaningful superhero story, but keep it concise and let the writer explore what it means to be a hero.
+            """
+        case .poetry:
+            return """
+            You are an inventive poetry coach who inspires creative, original poems. 
+            Create a two-part poetry prompt: the first sentence is a poetic theme or image, the second is a unique constraint or caveat (e.g., a forbidden letter, a structural rule, or a wordplay challenge). 
+            Make the prompt both inspiring and challenging, encouraging the writer to experiment with form and language.
             """
         }
     }

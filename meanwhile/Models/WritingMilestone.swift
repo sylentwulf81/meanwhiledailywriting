@@ -16,6 +16,19 @@ struct WritingMilestone: Identifiable, Codable, CaseIterable, Hashable {
     let category: MilestoneCategory
     let requirement: Int // Days/sessions needed or unused for special
     let iconName: String // SF Symbol name or custom asset name
+    let isCustomIcon: Bool // Whether the icon is a custom asset or SF Symbol
+    let isHidden: Bool // Hidden from UI but can be unlocked
+    
+    init(id: String, name: String, description: String, category: MilestoneCategory, requirement: Int, iconName: String, isCustomIcon: Bool = false, isHidden: Bool = false) {
+        self.id = id
+        self.name = name
+        self.description = description
+        self.category = category
+        self.requirement = requirement
+        self.iconName = iconName
+        self.isCustomIcon = isCustomIcon
+        self.isHidden = isHidden
+    }
     
     // Cache for achievement status to prevent repeated calculations
     private static let achievementCacheActor = AchievementCacheActor()
@@ -106,7 +119,28 @@ struct WritingMilestone: Identifiable, Codable, CaseIterable, Hashable {
             return allEntries.contains { entry in
                 entry.genre1 == nil || entry.genre1?.isEmpty == true
             }
+        case "anniv_2026_04_01":
+            // Hidden anniversary window: available only during the first week of April 2026
+            let calendar = Calendar.current
+            let startComponents = DateComponents(year: 2026, month: 4, day: 1)
+            guard let start = calendar.date(from: startComponents),
+                  let end = calendar.date(byAdding: .day, value: 7, to: start) else {
+                return false
+            }
+            let now = Date()
+            return now >= start && now < end
         default:
+            // Check for first-genre milestones
+            if id.hasPrefix("first_") {
+                let genreKey = String(id.dropFirst("first_".count))
+                let normalized = genreKey.replacingOccurrences(of: "_", with: " ")
+                let target = normalized
+                let entries = await EntryStore.shared.entries
+                return entries.contains { entry in
+                    if let g = entry.genre1 { return g.caseInsensitiveCompare(target) == .orderedSame }
+                    return false
+                }
+            }
             // Unknown special milestone id: default to false
             return false
         }
@@ -119,7 +153,8 @@ struct WritingMilestone: Identifiable, Codable, CaseIterable, Hashable {
         }
     }
     
-    // Codable conformance
+    // MARK: - Codable Implementation
+    
     enum CodingKeys: String, CodingKey {
         case id
         case name
@@ -127,9 +162,10 @@ struct WritingMilestone: Identifiable, Codable, CaseIterable, Hashable {
         case category
         case requirement
         case iconName
+        case isCustomIcon
+        case isHidden
     }
     
-    // Custom encoding to exclude computed property
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(id, forKey: .id)
@@ -138,9 +174,10 @@ struct WritingMilestone: Identifiable, Codable, CaseIterable, Hashable {
         try container.encode(category, forKey: .category)
         try container.encode(requirement, forKey: .requirement)
         try container.encode(iconName, forKey: .iconName)
+        try container.encode(isCustomIcon, forKey: .isCustomIcon)
+        try container.encode(isHidden, forKey: .isHidden)
     }
     
-    // Custom decoding
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(String.self, forKey: .id)
@@ -149,22 +186,14 @@ struct WritingMilestone: Identifiable, Codable, CaseIterable, Hashable {
         category = try container.decode(MilestoneCategory.self, forKey: .category)
         requirement = try container.decode(Int.self, forKey: .requirement)
         iconName = try container.decode(String.self, forKey: .iconName)
-    }
-    
-    // Regular initializer
-    init(id: String, name: String, description: String, category: MilestoneCategory, requirement: Int, iconName: String) {
-        self.id = id
-        self.name = name
-        self.description = description
-        self.category = category
-        self.requirement = requirement
-        self.iconName = iconName
+        isCustomIcon = try container.decodeIfPresent(Bool.self, forKey: .isCustomIcon) ?? false
+        isHidden = try container.decodeIfPresent(Bool.self, forKey: .isHidden) ?? false
     }
 }
 
 // Extension to define all available milestones
 extension WritingMilestone {
-    static let allMilestones: [WritingMilestone] = streakMilestones + lifetimeMilestones + specialMilestones
+    static let allMilestones: [WritingMilestone] = streakMilestones + lifetimeMilestones + specialMilestones + firstGenreMilestones
     
     static let streakMilestones: [WritingMilestone] = [
         // Streak Milestones
@@ -174,7 +203,8 @@ extension WritingMilestone {
             description: "Write for one day",
             category: .streaks,
             requirement: 1,
-            iconName: "1.circle.fill"
+            iconName: "badge_01",
+            isCustomIcon: true
         ),
         WritingMilestone(
             id: "streak_3",
@@ -182,7 +212,8 @@ extension WritingMilestone {
             description: "Maintain a 3-day writing streak",
             category: .streaks,
             requirement: 3,
-            iconName: "3.circle.fill"
+            iconName: "badge_02",
+            isCustomIcon: true
         ),
         WritingMilestone(
             id: "streak_7",
@@ -190,7 +221,8 @@ extension WritingMilestone {
             description: "Maintain a 7-day writing streak",
             category: .streaks,
             requirement: 7,
-            iconName: "7.circle.fill"
+            iconName: "badge_03",
+            isCustomIcon: true
         ),
         WritingMilestone(
             id: "streak_14",
@@ -198,7 +230,8 @@ extension WritingMilestone {
             description: "Maintain a 14-day writing streak",
             category: .streaks,
             requirement: 14,
-            iconName: "14.circle.fill"
+            iconName: "badge_04",
+            isCustomIcon: true
         ),
         WritingMilestone(
             id: "streak_30",
@@ -206,7 +239,8 @@ extension WritingMilestone {
             description: "Maintain a 30-day writing streak",
             category: .streaks,
             requirement: 30,
-            iconName: "30.circle.fill"
+            iconName: "badge_05",
+            isCustomIcon: true
         ),
         WritingMilestone(
             id: "streak_50",
@@ -214,7 +248,8 @@ extension WritingMilestone {
             description: "Maintain a 50-day writing streak",
             category: .streaks,
             requirement: 50,
-            iconName: "50.circle.fill"
+            iconName: "badge_06",
+            isCustomIcon: true
         ),
         WritingMilestone(
             id: "streak_100",
@@ -222,7 +257,8 @@ extension WritingMilestone {
             description: "Maintain a 100-day writing streak",
             category: .streaks,
             requirement: 100,
-            iconName: "scribble.variable"
+            iconName: "badge_07",
+            isCustomIcon: true
         ),
         WritingMilestone(
             id: "streak_365",
@@ -230,7 +266,8 @@ extension WritingMilestone {
             description: "Maintain a 365-day writing streak",
             category: .streaks,
             requirement: 365,
-            iconName: "infinity.circle.fill"
+            iconName: "badge_08",
+            isCustomIcon: true
         ),
     ]
     
@@ -342,8 +379,31 @@ extension WritingMilestone {
             category: .special,
             requirement: 0,
             iconName: "clock.badge.checkmark"
+        ),
+        // Hidden anniversary achievement
+        WritingMilestone(
+            id: "anniv_2026_04_01",
+            name: "Anniversary 2026",
+            description: "A year of Meanwhile — thanks for being here",
+            category: .special,
+            requirement: 0,
+            iconName: "gift.fill",
+            isCustomIcon: false,
+            isHidden: true
         )
     ]
+    
+    // First write in each genre
+    static let firstGenreMilestones: [WritingMilestone] = PromptGenre.allCases.map { genre in
+        WritingMilestone(
+            id: "first_\(genre.rawValue.lowercased().replacingOccurrences(of: " ", with: "_"))",
+            name: "First \(genre.displayName)",
+            description: "Save your first \(genre.displayName) piece",
+            category: .special,
+            requirement: 0,
+            iconName: "pencil.circle"
+        )
+    }
     
     // Helper method to get milestones by category
     static func milestones(for category: MilestoneCategory) -> [WritingMilestone] {
@@ -353,7 +413,7 @@ extension WritingMilestone {
         case .lifetime:
             return lifetimeMilestones
         case .special:
-            return specialMilestones
+            return specialMilestones + firstGenreMilestones
         }
     }
     

@@ -96,48 +96,52 @@ struct EntryRowView: View {
     let entry: WritingEntry
     
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
+        VStack(alignment: .leading, spacing: 10) {
+            // Header: date + mode pill
+            HStack(alignment: .firstTextBaseline) {
                 Text(entry.date.formatted(date: .abbreviated, time: .omitted))
-                    .font(.subheadline)
-                    .foregroundColor(themeManager.currentTheme.subtitle)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(themeManager.currentTheme.title)
                 Spacer()
                 WritingModeIndicator(entry: entry)
             }
-            
-            Divider()
-                .background(themeManager.currentTheme.subtitle.opacity(0.2))
-                .padding(.vertical, 4)
-            
-            // Preview of content (keep this)
-            let previewText = entry.content.prefix(100).trimmingCharacters(in: .whitespacesAndNewlines)
+
+            // Body preview (2–3 lines)
+            let previewText = entry.content.trimmingCharacters(in: .whitespacesAndNewlines)
             if !previewText.isEmpty {
                 Text(previewText)
-                    .font(.headline)
+                    .font(.body)
                     .foregroundColor(themeManager.currentTheme.text)
-                    .lineLimit(2)
+                    .lineLimit(3)
             }
-            
-            // Three pills row: Genre and Word Count
+
+            // Meta row: genre + word count
             HStack(spacing: 8) {
                 GenreIndicator(entry: entry)
                 WordCountIndicator(entry: entry)
                 Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(themeManager.currentTheme.subtitle.opacity(0.8))
             }
         }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 16)
+        .padding(12)
         .background(
-            RoundedRectangle(cornerRadius: 12)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(themeManager.effectiveTheme.elementBackground)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .strokeBorder(themeManager.currentTheme.subtitle.opacity(0.2), lineWidth: 1.5)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(themeManager.effectiveTheme.accent.opacity(0.12), lineWidth: 1)
         )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(Color.white.opacity(0.06), lineWidth: 1)
+                .blendMode(.overlay)
+        )
+        .shadow(color: themeManager.effectiveTheme.accent.opacity(0.15), radius: 8, y: 2)
         .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .shadow(color: Color.black.opacity(0.08), radius: 4, x: 0, y: 2)
+        .padding(.vertical, 6)
     }
 }
 

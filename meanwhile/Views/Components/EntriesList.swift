@@ -38,6 +38,9 @@ struct EntriesList: View {
                     } header: {
                         // Month header styled to match FavoritesView
                         MonthHeaderView(month: month)
+                            .padding(.vertical, 4)
+                            .background(.ultraThinMaterial)
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                             .listRowInsets(EdgeInsets())
                     }
                     .textCase(nil) // Prevent automatic uppercase

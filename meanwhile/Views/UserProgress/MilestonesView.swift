@@ -26,7 +26,7 @@ struct MilestonesView: View {
             // Milestones Grid
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 16) {
-                    ForEach(WritingMilestone.milestones(for: selectedCategory)) { milestone in
+                    ForEach(WritingMilestone.milestones(for: selectedCategory).filter { !$0.isHidden }) { milestone in
                         MilestoneCard(milestone: milestone)
                             .onTapGesture {
                                 showingMilestoneDetail = milestone
@@ -59,10 +59,19 @@ struct MilestoneCard: View {
     var body: some View {
         VStack(spacing: 12) {
             // Icon
-            Image(systemName: milestone.iconName)
-                .font(.system(size: 32))
-                .foregroundColor(isAchieved ? themeManager.currentTheme.accent : .gray)
-                .opacity(isAchieved ? 1 : 0.5)
+            Group {
+                if milestone.isCustomIcon {
+                    Image(milestone.iconName + (isAchieved ? "_unlocked" : "_locked"))
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 60, height: 60)
+                } else {
+                    Image(systemName: milestone.iconName)
+                        .font(.system(size: 32))
+                        .foregroundColor(isAchieved ? themeManager.currentTheme.accent : .gray)
+                        .opacity(isAchieved ? 1 : 0.5)
+                }
+            }
             
             // Title
             Text(milestone.name)
@@ -230,11 +239,24 @@ struct MilestoneDetailModal: View {
             } else {
                 VStack(spacing: 20) {
                     // Icon
-                    Image(systemName: milestone.iconName)
-                        .font(.system(size: 60))
-                        .foregroundColor(isAchieved ? themeManager.currentTheme.accent : .gray)
-                        .opacity(isAchieved ? 1 : 0.5)
-                        .padding(.top, 60)
+                    Group {
+                        if milestone.isCustomIcon {
+                            GeometryReader { geometry in
+                                Image(milestone.iconName + (isAchieved ? "_unlocked" : "_locked"))
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(width: min(geometry.size.width * 0.6, 180), height: min(geometry.size.width * 0.6, 180))
+                                    .frame(maxWidth: .infinity) // Center the image
+                            }
+                            .frame(height: 180) // Increase the GeometryReader height to match
+                        } else {
+                            Image(systemName: milestone.iconName)
+                                .font(.system(size: 90)) // Also increase SF Symbol size by 1.5x
+                                .foregroundColor(isAchieved ? themeManager.currentTheme.accent : .gray)
+                                .opacity(isAchieved ? 1 : 0.5)
+                        }
+                    }
+                    .padding(.top, 60)
                     
                     // Title
                     Text(milestone.name)
@@ -410,6 +432,26 @@ fileprivate func getQuoteForMilestone(_ milestone: WritingMilestone) -> (String,
         return ("Don't tell me the moon is shining; show me the glint of light on broken glass.", "Anton Chekhov")
     case "lifetime_1000":
         return ("The purpose of a writer is to keep civilization from destroying itself.", "Albert Camus")
+    // First-genre unlocks
+    case "first_personal":
+        return ("We write to taste life twice, in the moment and in retrospect.", "Anaïs Nin")
+    case "first_mystery":
+        return ("The world is full of obvious things which nobody by any chance ever observes.", "Arthur Conan Doyle")
+    case "first_sci-fi":
+        return ("Any sufficiently advanced technology is indistinguishable from magic.", "Arthur C. Clarke")
+    case "first_fantasy":
+        return ("Not all those who wander are lost.", "J. R. R. Tolkien")
+    case "first_romance":
+        return ("Whatever our souls are made of, his and mine are the same.", "Emily Brontë")
+    case "first_horror":
+        return ("Monsters are real, and ghosts are real too. They live inside us, and sometimes, they win.", "Stephen King")
+    case "first_super-hero":
+        return ("With great power comes great responsibility.", "Stan Lee")
+    case "first_poetry":
+        return ("Poetry is when an emotion has found its thought and the thought has found words.", "Robert Frost")
+    // Hidden anniversary
+    case "anniv_2026_04_01":
+        return ("What we call the beginning is often the end. And to make an end is to make a beginning.", "T. S. Eliot")
     default:
         return ("Keep writing. Your story matters.", "Meanwhile")
     }

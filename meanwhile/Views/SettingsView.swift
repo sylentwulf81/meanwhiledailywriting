@@ -97,6 +97,24 @@ struct SettingsView: View {
                 }
                 .listRowBackground(themeManager.effectiveTheme.elementBackground)
                 
+                // Notifications Section
+                Section("Notifications") {
+                    NavigationLink {
+                        NotificationSettingsView()
+                            .environmentObject(themeManager)
+                    } label: {
+                        HStack {
+                            Text("Notification Settings")
+                            Spacer()
+                            if NotificationManager.shared.isNotificationsDisabled() {
+                                Image(systemName: "bell.slash")
+                                    .foregroundColor(.orange)
+                            }
+                        }
+                    }
+                }
+                .listRowBackground(themeManager.effectiveTheme.elementBackground)
+                
                 // iCloud Section
                 Section("iCloud") {
                     Toggle("Use iCloud Sync", isOn: viewModel.useCloudSyncBinding)

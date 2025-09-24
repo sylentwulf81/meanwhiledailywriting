@@ -95,7 +95,7 @@ class EntryStore {
             .sorted { $0.date > $1.date }
     }
     
-    func hasDailyHabitEntryForToday() -> Bool {
+    func hasDailyHabitEntryForToday() async -> Bool {
         let calendar = Calendar.current
         let hasEntry = entries.contains { entry in
             entry.writingMode == .dailyHabit && calendar.isDateInToday(entry.date)
